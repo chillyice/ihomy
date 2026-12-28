@@ -56,6 +56,7 @@
 
       <template v-else>
         <AppleHealthSync v-if="appleApp" :key="appleOwnerId" :tokens="tokens" @changed="load" />
+        <p v-else class="share-tip">{{ $t('settings.health.appleWebHint') }}</p>
         <div class="connect-row">
           <el-button size="small" type="primary" plain @click="openShortcutImport">{{
             $t('settings.health.connectAppleAction')

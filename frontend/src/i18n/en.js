@@ -6714,6 +6714,9 @@ export default {
         'Once you grant access on the phone, sleep, activity and vitals sync here daily; scopes you do not grant are never read.',
       connectAndroidWeb: 'Health data can only be connected inside the ihomy app — the browser cannot reach it.',
       appDownload: 'Get the app',
+      appleEntry: 'Apple Health sync',
+      appleWebHint:
+        'Use Shortcuts on iPhone to schedule syncs, or import an Apple Health export. Browsers cannot read health data directly.',
       connectApple: 'Connect Apple Health',
       connectAppleHint: 'You can also schedule uploads with Shortcuts or import an Apple Health export below.',
       connectAppleAction: 'Set up Shortcuts',
@@ -7027,7 +7030,7 @@ export default {
     captureUnavailable: 'No camera available on this device',
     captureDone: 'Saved to Quick shots',
     tabEditTitle: 'Bottom bar',
-    tabEditHint: 'Tap a slot, then pick a feature. Long-press the bar to reopen this.',
+    tabEditHint: 'Choose slot 3 or 4, then pick a feature.',
     tabPickFor: 'Pick a feature for slot {n}',
     tabPosition: 'Slot {n}',
     tabDone: 'Done',

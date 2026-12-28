@@ -46,14 +46,28 @@ describe('normalizeMobileTabs', () => {
   it('不足五格用默认值补齐,保持五格', () => {
     const out = normalizeMobileTabs(['blog', 'me'], valid)
     expect(out).toHaveLength(MOBILE_TAB_COUNT)
-    expect(out.slice(0, 2)).toEqual(['blog', 'me'])
+    expect(out).toEqual(DEFAULT_MOBILE_TABS)
     expect(out).not.toContain(undefined)
   })
 
   it('超长配置裁到五格', () => {
     const out = normalizeMobileTabs(['home', 'more', 'me', 'capture', 'album', 'plan', 'blog'], valid)
     expect(out).toHaveLength(MOBILE_TAB_COUNT)
-    expect(out).toEqual(['home', 'more', 'me', 'capture', 'album'])
+    expect(out).toEqual(['home', 'more', 'album', 'capture', 'me'])
+  })
+
+  it('旧默认迁移到新顺序，定制过的第 3、4 格保留', () => {
+    expect(DEFAULT_MOBILE_TABS).toEqual(['home', 'more', 'capture', 'album', 'me'])
+    expect(normalizeMobileTabs(['home', 'album', 'capture', 'plan', 'me'], valid)).toEqual(DEFAULT_MOBILE_TABS)
+    const old = ['blog', 'album', 'blog', 'plan', 'capture']
+    expect(normalizeMobileTabs(old, valid)).toEqual(['home', 'more', 'blog', 'plan', 'me'])
+    expect(normalizeMobileTabs(['me', 'blog', 'home', 'more', 'plan'], valid)).toEqual(DEFAULT_MOBILE_TABS)
+    expect(
+      normalizeMobileTabs(
+        null,
+        valid.filter((c) => c !== 'album'),
+      ),
+    ).toEqual(['home', 'more', 'capture', 'plan', 'me'])
   })
 
   it('未知 code 与重复项被丢弃,用默认补齐', () => {
@@ -86,7 +100,7 @@ describe('parse/serialize', () => {
     expect(parseMobileTabs('not json')).toBeNull()
     expect(parseMobileTabs('{"a":1}')).toBeNull()
     expect(parseMobileTabs('')).toBeNull()
-    expect(parseMobileTabs('["home",2,"me"]')).toEqual(['home', 'me'])
+    expect(parseMobileTabs('["home",2,"me"]')).toEqual(['home', null, 'me'])
   })
 })
 

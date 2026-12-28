@@ -3947,9 +3947,6 @@ html.theme-window
   background: var(--color-card) !important;
   border-color: var(--color-border);
 }
-html.theme-window .mobile-header :is(.back-btn, .home-btn) {
-  color: var(--color-brand);
-}
 .record-shelf,
 .finder-heading,
 .room-heading {
@@ -4272,6 +4269,41 @@ html.elder-mode .settings-card {
   border-width: 2px;
 }
 
+/* 手机：内容滚到焦点时也给固定栏留位，按钮过多只横滑操作组。 */
+html:has(.mobile-layout.has-tabbar) {
+  scroll-padding-block: calc(44px + var(--safe-area-inset-top)) calc(52px + var(--safe-area-inset-bottom));
+}
+.mobile-layout.has-tabbar .page-toolbar {
+  padding: 6px 8px !important;
+  margin-bottom: 8px;
+  gap: 6px;
+}
+.mobile-layout.has-tabbar .page-toolbar :is(.tb-left, .tb-right) {
+  gap: 6px;
+}
+.mobile-layout.has-tabbar .page-toolbar .tb-right {
+  flex-wrap: nowrap;
+  justify-content: safe flex-end;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+.mobile-layout.has-tabbar .page-toolbar .tb-right > * {
+  flex-shrink: 0;
+}
+.mobile-layout.has-tabbar .page-toolbar .el-button + .el-button {
+  margin-left: 0;
+}
+.mobile-layout.has-tabbar
+  .page-toolbar
+  :is(.el-button:not(.is-link), .vt-btn, .el-select__wrapper, .el-input__wrapper, .el-radio-button__inner) {
+  min-height: 36px;
+}
+.mobile-layout.has-tabbar .page-toolbar .el-button:not(.is-link, .is-circle) {
+  padding-inline: 9px;
+}
+
 /* ===== 手机端聊天抽屉(html.chat-sheet-open 由 ChatFloat 挂/摘)=====
    抽屉固定贴在下边缘、高度 52vh(ChatFloat 里的 --chat-sheet-h 同值),会盖住底栏;
    内容页按抽屉高度补下边距,滚到底部也能完整看到最后一行,不必先关掉聊天。
@@ -4282,7 +4314,7 @@ html.chat-sheet-open .mobile-layout .mobile-sub-content {
 }
 /* 聊天室页自己已经占满一屏,不为浮窗抽屉再缩一截(那个下边距是给其它页面滚到底不被遮) */
 html.chat-sheet-open .mobile-layout.is-chat-route .mobile-sub-content {
-  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: var(--mobile-tabbar-space);
 }
 /* 抽屉高度:ChatFloat 的 .chat-float-sheet 与上面的内容页下边距共用这一个值(移动端用 dvh,地址栏收起时更准) */
 html.chat-sheet-open {

@@ -7,28 +7,30 @@
       </div>
       <div class="editor-hint">{{ $t('mobile.tabEditHint') }}</div>
 
-      <!-- 五格预览:点一格,再从下面选功能放进去 -->
+      <!-- 五格预览:选第 3、4 格,再从下面选功能放进去 -->
       <div class="slot-row paper-surface">
-        <div
+        <button
+          type="button"
           v-for="(tab, i) in tabs"
           :key="i"
-          v-a11y-click
+          :disabled="!EDITABLE_TAB_INDICES.includes(i)"
+          :aria-pressed="i === selected"
           class="slot"
           :class="{ picked: i === selected, capture: tab.capture }"
-          :aria-label="$t('mobile.tabPosition', { n: i + 1 })"
+          :aria-label="$t('mobile.tabPosition', { n: i + 1 }) + ' ' + labelOf(tab)"
           @click="selected = i"
         >
           <span class="slot-icon" :class="{ 'is-capture': tab.capture }">
             <el-icon><component :is="iconOf(tab)" /></el-icon>
           </span>
           <span class="slot-label">{{ labelOf(tab) }}</span>
-        </div>
+        </button>
       </div>
 
       <div class="candidate-head">{{ $t('mobile.tabPickFor', { n: selected + 1 }) }}</div>
       <div class="candidate-grid">
         <div
-          v-for="c in candidates"
+          v-for="c in choices"
           :key="c.code"
           v-a11y-click
           class="candidate"
@@ -53,7 +55,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { HomeFilled, Grid, User, Plus } from '@element-plus/icons-vue'
+import { HomeFilled, Grid, User, Camera } from '@element-plus/icons-vue'
+import { EDITABLE_TAB_INDICES } from '@/utils/mobileTabs'
 import { iconComp } from '@/utils/navModules'
 import { useMobileTabs } from '@/composables/useMobileTabs'
 
@@ -72,16 +75,17 @@ const open = computed({
 watch(
   () => props.modelValue,
   (v) => {
-    // 打开时默认落在中间格,和「中间是加号」的第一直觉一致
+    // 打开时默认落在中间格,和「中间是拍摄」的第一直觉一致
     if (v) selected.value = 2
   },
 )
 
-const SHELL_ICON = { home: HomeFilled, more: Grid, me: User, capture: Plus }
+const SHELL_ICON = { home: HomeFilled, more: Grid, me: User, capture: Camera }
 const iconOf = (item) => SHELL_ICON[item.code] || iconComp(item.code)
 const labelOf = (item) => (item.titleKey ? t(item.titleKey) : item.title || '')
 
 const usedAt = (code) => codes.value.indexOf(code)
+const choices = computed(() => candidates.value.filter((c) => usedAt(c.code) < 0 || EDITABLE_TAB_INDICES.includes(usedAt(c.code))))
 const close = () => {
   open.value = false
 }
@@ -93,7 +97,7 @@ const assign = (code) => {
   if (existing >= 0 && existing !== selected.value) next[existing] = next[selected.value]
   next[selected.value] = code
   save(next)
-  if (selected.value < next.length - 1) selected.value += 1
+  if (selected.value === 2) selected.value = 3
 }
 
 const reset = () => {
@@ -130,7 +134,7 @@ const reset = () => {
 }
 .slot-row {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 6px;
   margin-top: 14px;
   padding: 10px 6px;
@@ -140,7 +144,14 @@ const reset = () => {
 html.dark .slot-row {
   background: rgba(255, 255, 255, 0.05);
 }
+.slot:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
 .slot {
+  background: none;
+  color: inherit;
+  font: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -186,7 +197,7 @@ html.dark .slot-row {
   flex: 1;
   overflow-y: auto;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px 6px;
   padding: 12px 0;
   align-content: start;

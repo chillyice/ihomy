@@ -3,7 +3,7 @@ import SwiftUI
 /// 底部导航配置抽屉:对应 Web `MobileTabEditor.vue`。
 /// - 5 格预览,点击选中后从下方功能池里选一个放入;
 /// - 该功能已在别的格 → 两格互换;选完自动后移一格(不自动关闭);
-/// - 恢复默认重置为 `home / album / capture / plan / me` 且选中中间格。
+/// - 恢复默认重置为 `home / more / capture / album / me` 且选中中间格。
 struct MobileTabEditorView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.locale) private var locale
@@ -17,7 +17,11 @@ struct MobileTabEditorView: View {
     }
 
     private var candidates: [MobileTabCandidate] {
-        env.mobileTabs.candidates(env: env)
+        let layout = codes
+        return env.mobileTabs.candidates(env: env).filter { candidate in
+            guard let index = layout.firstIndex(of: candidate.code) else { return true }
+            return MobileNavigation.editableSlots.contains(index)
+        }
     }
 
     private var codes: [String] {
@@ -64,7 +68,7 @@ struct MobileTabEditorView: View {
                 }
                 .padding(.top, 22)
 
-                Text(MobileLocale.t("点一格选中，再选功能放进去；长按底栏也能打开这里", "Tap a slot, then pick a feature. Long-press the bar to reopen this.", locale: locale))
+                Text(MobileLocale.t("选中第 3 或第 4 格，再选择功能。", "Choose slot 3 or 4, then pick a feature.", locale: locale))
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -145,6 +149,8 @@ struct MobileTabEditorView: View {
                     )
                 }
                 .buttonStyle(.plain)
+                .disabled(!MobileNavigation.editableSlots.contains(index))
+                .opacity(MobileNavigation.editableSlots.contains(index) ? 1 : 0.55)
                 .accessibilityLabel(MobileLocale.t("第 \(index + 1) 格", "Slot \(index + 1)", locale: locale))
             }
         }
@@ -221,7 +227,7 @@ struct MobileTabEditorView: View {
         case "home": return "house.fill"
         case "more": return "square.grid.2x2"
         case "me": return "person"
-        case "capture": return "plus"
+        case "capture": return "camera"
         default: return MobileNavigation.iconSymbol(for: code)
         }
     }
@@ -234,8 +240,8 @@ struct MobileTabEditorView: View {
         if selected < next.count {
             next[selected] = code
         }
-        let saved = env.mobileTabs.save(next, env: env)
-        if selected < saved.count - 1 {
+        _ = env.mobileTabs.save(next, env: env)
+        if selected < MobileNavigation.editableSlots.upperBound {
             selected += 1
         }
     }

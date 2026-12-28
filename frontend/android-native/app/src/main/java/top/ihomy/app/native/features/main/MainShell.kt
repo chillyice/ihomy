@@ -66,7 +66,6 @@ import androidx.compose.ui.semantics.onClick as onSemanticClick
 import androidx.compose.ui.semantics.onLongClick as onSemanticLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
-import top.ihomy.app.nativeclient.core.design.captureRingColor
 import top.ihomy.app.nativeclient.core.design.mobileBar
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -199,7 +198,7 @@ import top.ihomy.app.nativeclient.features.wish.WishScreen
 
 /**
  * 登录后的主壳,按设备拆两套外壳(判据见 [LocalDeviceLayout],对齐 web utils/platform.js):
- * - 手机:仿 web MobileLayout —— 首页/更多/我的三 Tab 外壳 + 可自定义五格底栏(长按编辑、账号同步),
+ * - 手机:仿 web MobileLayout —— 首页/更多/我的三 Tab 外壳 + 五格底栏（第 3、4 格可换）(长按编辑、账号同步),
  *   其余底栏功能直接压入原生页面栈;仅命中入口路径时高亮。
  * - 平板:仿 web WarmLayout —— 顶栏(品牌 + 返回 + 晨暮开关)+ 230dp 侧栏(用户块 + 可折叠分组导航)
  *   + 暖居折纸外框 studio 与纸纹主区。
@@ -992,14 +991,13 @@ private fun PhoneTabBar(
     onEdit: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val captureBorder = captureRingColor(palette)
     val activeIndex = tabs.indexOfFirst { it.code == activeCode }
     val currentPick by rememberUpdatedState(onPick)
     Column(modifier = Modifier.fillMaxWidth().mobileBar(palette, top = false)) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(52.dp),
         ) {
             val slotWidth = maxWidth / tabs.size.coerceAtLeast(1)
             val indicatorX by animateDpAsState(
@@ -1069,21 +1067,13 @@ private fun PhoneTabBar(
                         if (spec.capture) {
                             Box(
                                 modifier = Modifier.fillMaxHeight(),
-                                contentAlignment = Alignment.TopCenter,
+                                contentAlignment = Alignment.Center,
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .offset(y = (-14).dp)
-                                        .size(50.dp)
-                                        .shadow(
-                                            elevation = 8.dp,
-                                            shape = CircleShape,
-                                            ambientColor = palette.brand.copy(alpha = 0.42f),
-                                            spotColor = palette.brand.copy(alpha = 0.42f),
-                                        )
-                                        .clip(CircleShape)
-                                        .background(Brush.linearGradient(listOf(palette.brand, palette.primary)))
-                                        .border(3.dp, captureBorder, CircleShape),
+                                        .size(width = 40.dp, height = 36.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .background(palette.brand),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     if (capturing) {
@@ -1096,7 +1086,7 @@ private fun PhoneTabBar(
                                         EpGlyphIcon(
                                             glyph = EpGlyph.Camera,
                                             tint = Color.White,
-                                            size = 26.dp,
+                                            size = 22.dp,
                                         )
                                     }
                                 }

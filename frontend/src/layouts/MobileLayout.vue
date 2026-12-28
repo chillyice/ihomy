@@ -1,6 +1,10 @@
 <template>
   <div
     class="mobile-layout"
+    @touchstart.passive="onTouchStart"
+    @touchmove.passive="onTouchMove"
+    @touchend.passive="onTouchEnd"
+    @touchcancel="onTouchCancel"
     :class="{ 'has-tabbar': showTabBar, 'window-wide-host': windowHost && !isMobile, 'is-chat-route': isChatRoute }"
   >
     <!-- 首页路由:三 Tab 模式 -->
@@ -9,10 +13,6 @@
       <div
         class="mobile-tab-content"
         :class="{ 'has-island-brand': showIslandBrand }"
-        @touchstart.passive="onTouchStart"
-        @touchmove.passive="onTouchMove"
-        @touchend.passive="onTouchEnd"
-        @touchcancel="onTouchCancel"
       >
         <span v-if="iphone" ref="insetProbe" class="inset-probe" aria-hidden="true" />
         <div v-if="showIslandBrand" class="island-strip">
@@ -30,7 +30,7 @@
       </div>
     </template>
 
-    <!-- 子页面:顶部返回栏 + router-view(页面切换带方向感的淡入) -->
+    <!-- 子页面:顶部标题栏 + router-view(页面切换带方向感的淡入) -->
     <template v-else>
       <!-- 游戏沉浸态:页头与底栏全部收起,整屏交给游戏;返回键由左上角浮动按钮提供 -->
       <MobileHeader v-if="!isGameRoute && (!windowHost || isMobile)" :title="pageTitle">
@@ -47,7 +47,7 @@
       </div>
     </template>
 
-    <!-- 底部导航:五格可自定义,站内页面常驻(沉浸页/游戏/登录页除外) -->
+    <!-- 底部导航:第 3、4 格可自定义,站内页面常驻(沉浸页/游戏/登录页除外) -->
     <MobileTabBar v-if="showTabBar" :items="tabs" :active-code="activeCode" :capturing="capturing" @pick="onTabPick" @edit="openEditor" />
     <MobileTabEditor v-model="editorOpen" />
 
@@ -155,6 +155,11 @@ const SWIPE_IGNORE_SELECTOR = [
   '.el-slider',
   '.el-carousel',
   '.chat-float-sheet',
+  '.mobile-tabbar',
+  'canvas',
+  '[role="slider"]',
+  '[data-no-swipe]',
+  '.el-popper',
 ].join(', ')
 
 const startTabSwitch = (next, transition = 'mobile-tab') => {
@@ -185,16 +190,15 @@ const canStartSwipe = (target) => {
 const onTouchStart = (e) => {
   touchState = null
   if (props.windowHost && !isMobile.value) return
-  // 多指(缩放/双指滑动)与屏幕最左右 24px(Safari 前进后退手势区)都不接
-  if (e.touches.length !== 1) return
+  if (isGameRoute.value || route.meta.immersive || e.touches.length !== 1 || !canStartSwipe(e.target)) return
   const t = e.touches[0]
-  if (t.clientX < 24 || t.clientX > window.innerWidth - 24) return
-  if (!canStartSwipe(e.target)) return
-  touchState = { x: t.clientX, y: t.clientY, at: Date.now() }
+  const edge = t.clientX <= 32
+  if (edge ? isHomeRoute.value && activeTab.value === 'home' : !isHomeRoute.value || t.clientX > window.innerWidth - 24) return
+  touchState = { x: t.clientX, y: t.clientY, at: Date.now(), edge, route: route.fullPath, tab: activeTab.value }
 }
 
 const onTouchMove = (e) => {
-  if (!touchState || e.touches.length !== 1) return
+  if (!touchState || e.touches.length !== 1) return onTouchCancel()
   const t = e.touches[0]
   const dx = t.clientX - touchState.x
   const dy = t.clientY - touchState.y
@@ -210,16 +214,20 @@ const onTouchEnd = (e) => {
   const start = touchState
   touchState = null
   const t = e.changedTouches[0]
-  if (!start || !t) return
+  if (!start || !t || e.touches.length || route.fullPath !== start.route || activeTab.value !== start.tab) return
   const dx = t.clientX - start.x
   const dy = t.clientY - start.y
   if (Date.now() - start.at > 650) return
   // 横向位移足够、且明显大于纵向,才认成切 Tab
   if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.2) return
-  const idx = tabOrder.value.indexOf(activeTab.value)
+  if (start.edge) {
+    if (dx >= 64 && dx > 1.6 * Math.abs(dy)) navigateBack(router)
+    return
+  }
+  const idx = TAB_ORDER.indexOf(activeTab.value)
   const nextIdx = dx < 0 ? idx + 1 : idx - 1
-  if (nextIdx < 0 || nextIdx >= tabOrder.value.length) return
-  startTabSwitch(tabOrder.value[nextIdx], dx < 0 ? 'mobile-tab-next' : 'mobile-tab-prev')
+  if (nextIdx < 0 || nextIdx >= TAB_ORDER.length) return
+  startTabSwitch(TAB_ORDER[nextIdx], dx < 0 ? 'mobile-tab-next' : 'mobile-tab-prev')
 }
 
 // 首页判据与页头标题键都在 utils/mobileNav.js(纯函数,带单测);路由把 '/' 重定向到 '/home',两者都要认
@@ -381,14 +389,24 @@ onMounted(ensureSynced)
 
 <style scoped>
 .mobile-layout {
-  min-height: 100vh;
+  --mobile-header-space: calc(44px + var(--safe-area-inset-top));
+  --mobile-tabbar-space: calc(52px + var(--safe-area-inset-bottom));
+  min-height: 100dvh;
 }
-/* 这两个 padding 是跨文件高度契约:56px 必须与 MobileTabBar 的高度一致、48px 与 MobileHeader 一致,
-   改任一处都要同步改这里,否则内容会被底栏压住或顶部露出(含 safe-area 刘海/小白条) */
+/* 滚动时盖住首页状态栏，灵动岛下方的品牌条和筛选栏各自吸顶。 */
+.mobile-layout:not(.window-wide-host) .mobile-tab-content::before {
+  content: '';
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--safe-area-inset-top);
+  background: var(--color-bg);
+  z-index: var(--z-nav);
+  pointer-events: none;
+}
 .mobile-tab-content {
   padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
-  min-height: 100vh;
+  padding-bottom: calc(var(--mobile-tabbar-space));
+  min-height: 100dvh;
 }
 .inset-probe {
   position: absolute;
@@ -425,9 +443,8 @@ onMounted(ensureSynced)
   border-radius: 6px;
 }
 .mobile-sub-content {
-  --mobile-header-space: calc(48px + var(--safe-area-inset-top, env(safe-area-inset-top, 0px)));
   padding-top: var(--mobile-header-space);
-  min-height: 100vh;
+  min-height: 100dvh;
 }
 /* 游戏沉浸态:撤掉页头占位,整屏交给游戏(安全区由游戏页自身内边距处理) */
 .mobile-sub-content.is-game-stage {
@@ -436,9 +453,9 @@ onMounted(ensureSynced)
   height: 100dvh;
   overflow: hidden;
 }
-/* 子页面也常驻底栏:留出与首页同一份高度,避免最后一行被加号挡住 */
+/* 子页面也常驻底栏:留出与首页同一份高度,避免最后一行被底栏挡住 */
 .has-tabbar .mobile-sub-content {
-  padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(var(--mobile-tabbar-space));
 }
 /* 聊天室:内容区锁成一屏(顶栏与底栏之间),外壳不滚,滚动只留在消息区内部 */
 .mobile-layout.is-chat-route {
@@ -475,8 +492,8 @@ onMounted(ensureSynced)
   padding: 0;
   min-height: 100dvh;
 }
-/* 回顶按钮让开底栏:底栏高 56px,再留 14px 呼吸位,避免压住「我的」Tab 的点击区 */
+/* 回顶按钮让开底栏:与底栏同高,再留 14px 呼吸位,避免压住「我的」Tab 的点击区 */
 .mobile-layout :deep(.back-to-top) {
-  bottom: calc(56px + env(safe-area-inset-bottom, 0px) + 14px);
+  bottom: calc(var(--mobile-tabbar-space) + 14px);
 }
 </style>

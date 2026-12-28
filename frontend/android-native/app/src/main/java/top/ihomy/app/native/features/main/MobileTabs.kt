@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +60,10 @@ import top.ihomy.app.nativeclient.core.models.HomeModule
 const val MOBILE_TAB_COUNT = 5
 const val MOBILE_TABS_LOCAL_KEY = "ihomy:mobile:tabs:v1"
 const val MOBILE_TABS_SERVER_KEY = "mobile.tabs.v1"
-val DEFAULT_MOBILE_TABS = listOf("home", "album", "capture", "plan", "me")
+val DEFAULT_MOBILE_TABS = listOf("home", "more", "capture", "album", "me")
+private val legacyTabs = listOf("home", "album", "capture", "plan", "me")
+private val editableSlots = 2..3
+private val fixedCodes = DEFAULT_MOBILE_TABS.filterIndexed { index, _ -> index !in editableSlots }
 
 /** 可渲染的底栏入口:shellTab 非空表示三 Tab 外壳页(home/more/me),capture 是动作不是页面 */
 data class MobileTabItem(
@@ -93,8 +97,14 @@ fun normalizeMobileTabs(codes: List<String>?, validCodes: List<String> = DEFAULT
     val validSet = valid.toSet()
     val out = arrayOfNulls<String>(MOBILE_TAB_COUNT)
     val used = mutableSetOf<String>()
-    val input = codes.orEmpty()
-    for (i in 0 until MOBILE_TAB_COUNT) {
+    for (i in out.indices) {
+        if (i !in editableSlots) {
+            out[i] = DEFAULT_MOBILE_TABS[i]
+            used.add(DEFAULT_MOBILE_TABS[i])
+        }
+    }
+    val input = codes.orEmpty().takeUnless { it.take(MOBILE_TAB_COUNT) == legacyTabs }.orEmpty()
+    for (i in editableSlots) {
         val code = input.getOrNull(i)
         if (code != null && code in validSet && used.add(code)) out[i] = code
     }
@@ -103,7 +113,7 @@ fun normalizeMobileTabs(codes: List<String>?, validCodes: List<String> = DEFAULT
         val code = DEFAULT_MOBILE_TABS.getOrNull(i)
         if (code != null && code in validSet && used.add(code)) out[i] = code
     }
-    val fillers = DEFAULT_MOBILE_TABS.filter { it in validSet } + valid
+    val fillers = (DEFAULT_MOBILE_TABS + "plan").filter { it in validSet } + valid
     for (code in fillers) {
         val idx = out.indexOfFirst { it == null }
         if (idx < 0) break
@@ -168,7 +178,7 @@ class MobileTabsState(
 
     fun assign(index: Int, code: String, candidates: List<MobileTabItem>) {
         val next = normalized(candidates).toMutableList()
-        if (index !in next.indices) return
+        if (index !in editableSlots || code in fixedCodes) return
         val existing = next.indexOf(code)
         if (existing >= 0 && existing != index) next[existing] = next[index]
         next[index] = code
@@ -324,7 +334,7 @@ fun MobileTabEditorSheet(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "点一个位置,再从下面选功能放进去;已占用的功能会自动互换",
+                    text = "选中第 3 或第 4 格，再选择功能。",
                     color = palette.text2,
                     fontSize = 12.sp,
                 )
@@ -351,7 +361,8 @@ fun MobileTabEditorSheet(
                                     color = if (picked) palette.brand else Color.Transparent,
                                     shape = RoundedCornerShape(10.dp),
                                 )
-                                .clickable { selected = i }
+                                .graphicsLayer { alpha = if (i in editableSlots) 1f else 0.55f }
+                                .clickable(enabled = i in editableSlots) { selected = i }
                                 .padding(horizontal = 2.dp, vertical = 6.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -395,7 +406,7 @@ fun MobileTabEditorSheet(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    items(candidates, key = { it.code }) { item ->
+                    items(candidates.filterNot { it.code in fixedCodes }, key = { it.code }) { item ->
                         val usedAt = codes.indexOf(item.code)
                         Box(
                             modifier = Modifier.fillMaxWidth(),
@@ -407,7 +418,7 @@ fun MobileTabEditorSheet(
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable {
                                         onAssign(selected, item.code)
-                                        if (selected < MOBILE_TAB_COUNT - 1) selected += 1
+                                        if (selected < editableSlots.last) selected += 1
                                     }
                                     .padding(vertical = 2.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,

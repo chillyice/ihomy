@@ -374,28 +374,8 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-@Composable
-private fun HeaderGlyphButton(glyph: EpGlyph, label: String, onClick: () -> Unit) {
-    val palette = LocalPalette.current
-    val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .size(44.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .semantics { contentDescription = label }
-            .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        EpGlyphIcon(
-            glyph = glyph,
-            tint = if (palette.isDark) Color(0xFFE8DCC8) else palette.text,
-            size = 18.dp,
-        )
-    }
-}
-
 /**
- * 页头:手机沿用 web MobileHeader(48dp + 安全区、书布/半透底、44dp 返回与首页键、16sp 标题);
+ * 页头:手机 44dp 标题与页面操作，返回交给系统手势。
  * 平板沿用 web 桌面页头(主区内的 22sp 页码式标题,不带固定条)。
  */
 @Composable
@@ -460,7 +440,6 @@ fun PageHeader(
         return
     }
 
-    val goHome = LocalGoHome.current
     val headerOnDark = palette.isDark
     Column(
         modifier = modifier
@@ -470,17 +449,11 @@ fun PageHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(start = 8.dp, end = 12.dp),
+                .height(44.dp)
+                .padding(start = 16.dp, end = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            if (onBack != null) {
-                HeaderGlyphButton(EpGlyph.ArrowLeft, "返回", onBack)
-            }
-            if (onBack != null && goHome != null) {
-                HeaderGlyphButton(EpGlyph.HomeFilled, "首页", goHome)
-            }
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,

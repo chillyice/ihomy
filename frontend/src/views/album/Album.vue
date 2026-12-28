@@ -21,15 +21,17 @@
               </svg>
             </template>
           </el-input>
-          <el-select v-model="sourceFilter" class="album-filter-source" size="small" :placeholder="t('album.filterSource')">
-            <el-option value="" :label="t('album.allSources')" />
-            <el-option value="LOCAL" :label="t('album.localUpload')" />
-            <el-option v-for="s in sourceOptions" :key="s.value" :value="s.value" :label="s.label" />
-          </el-select>
-          <el-select v-model="visibilityFilter" class="album-filter-vis" size="small" :placeholder="t('album.filterType')">
-            <el-option value="" :label="t('album.allTypes')" />
-            <el-option v-for="o in visibilityOptions" :key="o.value" :value="o.value" :label="o.label" />
-          </el-select>
+          <div class="album-filter-pair">
+            <el-select v-model="sourceFilter" class="album-filter-source" size="small" :placeholder="t('album.filterSource')">
+              <el-option value="" :label="t('album.allSources')" />
+              <el-option value="LOCAL" :label="t('album.localUpload')" />
+              <el-option v-for="s in sourceOptions" :key="s.value" :value="s.value" :label="s.label" />
+            </el-select>
+            <el-select v-model="visibilityFilter" class="album-filter-vis" size="small" :placeholder="t('album.filterType')">
+              <el-option value="" :label="t('album.allTypes')" />
+              <el-option v-for="o in visibilityOptions" :key="o.value" :value="o.value" :label="o.label" />
+            </el-select>
+          </div>
         </div>
         <div class="tb-right">
           <template v-if="!isMobile">
@@ -819,6 +821,9 @@ html.theme-warm .album-grid {
   gap: 18px;
 }
 
+.album-filter-pair {
+  display: contents;
+}
 .album-search {
   width: 200px;
 }
@@ -830,7 +835,26 @@ html.theme-warm .album-grid {
 }
 
 @media (max-width: 768px) {
-  /* 手机工具栏:搜索独占一行,筛选两个一行,操作收进「更多」+ 新建 */
+  /* 搜索与操作并排，两个筛选器平分第二行。 */
+  :global(.mobile-layout .page-toolbar > .album-tb-left) {
+    display: contents;
+  }
+  :global(.mobile-layout .page-toolbar > .album-tb-left + .tb-right) {
+    max-width: 62%;
+  }
+  :global(.mobile-layout .page-toolbar .album-tb-left .album-search) {
+    flex: 1 1 0;
+    min-width: 0;
+    --el-input-height: 36px;
+  }
+  .album-filter-pair {
+    order: 1;
+    flex: 1 0 100%;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
   .album-tb-left {
     display: grid;
     grid-template-columns: 1fr 1fr;

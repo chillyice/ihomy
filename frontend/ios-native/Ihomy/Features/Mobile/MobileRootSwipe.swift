@@ -12,6 +12,7 @@ struct MobileRootSwipeView: UIViewRepresentable {
     let tabOrder: [String]
     let tabBarVisible: Bool
     let onSwitch: (String) -> Void
+    var onEdgeBack: (() -> Void)? = nil
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -48,6 +49,7 @@ struct MobileRootSwipeView: UIViewRepresentable {
         private var tabOrder: [String] = []
         private var tabBarVisible = false
         private var onSwitch: ((String) -> Void)?
+        private var onEdgeBack: (() -> Void)?
 
         func update(with config: MobileRootSwipeView) {
             isEnabled = config.isEnabled
@@ -55,6 +57,8 @@ struct MobileRootSwipeView: UIViewRepresentable {
             tabOrder = config.tabOrder
             tabBarVisible = config.tabBarVisible
             onSwitch = config.onSwitch
+            onEdgeBack = config.onEdgeBack
+            recognizer?.edgeOnly = onEdgeBack != nil
             recognizer?.isSwipeEnabled = config.isEnabled
             recognizer?.tabBarVisible = config.tabBarVisible
         }
@@ -72,6 +76,7 @@ struct MobileRootSwipeView: UIViewRepresentable {
             gesture.delaysTouchesBegan = false
             gesture.delaysTouchesEnded = false
             gesture.delegate = self
+            gesture.edgeOnly = onEdgeBack != nil
             gesture.isSwipeEnabled = isEnabled
             gesture.tabBarVisible = tabBarVisible
             gesture.onSwipe = { [weak self] dx in
@@ -92,7 +97,12 @@ struct MobileRootSwipeView: UIViewRepresentable {
         }
 
         private func handleSwipe(dx: CGFloat) {
-            guard isEnabled, let index = tabOrder.firstIndex(of: activeRoot) else { return }
+            guard isEnabled else { return }
+            if let onEdgeBack {
+                if dx >= 64 { onEdgeBack() }
+                return
+            }
+            guard let index = tabOrder.firstIndex(of: activeRoot) else { return }
             let nextIndex = dx < 0 ? index + 1 : index - 1
             guard nextIndex >= 0, nextIndex < tabOrder.count else { return }
             let next = tabOrder[nextIndex]
@@ -124,6 +134,7 @@ final class MobileRootSwipeHostView: UIView {
 }
 
 final class MobileRootSwipeGestureRecognizer: UIGestureRecognizer {
+    var edgeOnly = false
     var isSwipeEnabled = false
     var tabBarVisible = false
     var onSwipe: ((CGFloat) -> Void)?
@@ -140,7 +151,7 @@ final class MobileRootSwipeGestureRecognizer: UIGestureRecognizer {
     private let maxDuration: TimeInterval = 0.65
     private let minHorizontalDistance: CGFloat = 48
     private let directionRatio: CGFloat = 1.2
-    private let tabBarHeight: CGFloat = 56
+    private let tabBarHeight = MobileChromeMetrics.tabBarHeight
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
         let activeCount = event.allTouches?.filter {
@@ -154,7 +165,8 @@ final class MobileRootSwipeGestureRecognizer: UIGestureRecognizer {
 
         let point = touch.location(in: window)
         let bounds = window.bounds
-        guard bounds.width > 0, point.x >= edgeInset, point.x <= bounds.width - edgeInset else {
+        let allowedStart = edgeOnly ? point.x <= 32 : point.x >= edgeInset && point.x <= bounds.width - edgeInset
+        guard bounds.width > 0, allowedStart else {
             resetTracking()
             return
         }
@@ -219,7 +231,7 @@ final class MobileRootSwipeGestureRecognizer: UIGestureRecognizer {
         let elapsed = touch.timestamp - startTime
         let shouldFire = elapsed <= maxDuration
             && abs(dx) >= minHorizontalDistance
-            && abs(dx) >= abs(dy) * directionRatio
+            && abs(dx) >= abs(dy) * (edgeOnly ? 1.6 : directionRatio)
         resetTracking()
         if shouldFire {
             onSwipe?(dx)

@@ -1,5 +1,5 @@
 <template>
-  <div class="mobile-tabbar" :class="{ 'has-capture': captureIndex >= 0 }">
+  <div class="mobile-tabbar">
     <!-- 滑动指示条:跟着当前 Tab 平移;没命中任何入口(拍摄/详情页)时隐藏 -->
     <span
       v-if="activeIndex >= 0"
@@ -46,7 +46,6 @@ const props = defineProps({
 const emit = defineEmits(['pick', 'edit'])
 const { t } = useI18n()
 
-const captureIndex = computed(() => props.items.findIndex((i) => i.capture))
 const activeIndex = computed(() => props.items.findIndex((i) => i.code === props.activeCode))
 
 const SHELL_ICON = { home: HomeFilled, more: Grid, me: User }
@@ -85,24 +84,18 @@ const onPick = (code) => {
 </script>
 
 <style scoped>
-/* 固定底栏:高度 56px 与 MobileLayout 的 padding-bottom 是同一契约,须同步改。
-   这里用 backdrop-filter 是刻意保留的例外——只在固定的窄条上生效、不随长页面滚动。 */
 .mobile-tabbar {
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  height: calc(56px + env(safe-area-inset-bottom, 0px));
+  height: var(--mobile-tabbar-space);
   padding-bottom: env(safe-area-inset-bottom, 0px);
   display: flex;
   align-items: stretch;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(20px) saturate(1.1);
-  -webkit-backdrop-filter: blur(20px) saturate(1.1);
-  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  background: var(--color-card);
+  border-top: 1px solid var(--color-border);
   z-index: var(--z-nav);
-  /* 中间加号要凸出栏外,不能被裁掉 */
-  overflow: visible;
 }
 /* 顶部 3px 指示条跟着 Tab 滑动;本身不吃指针事件 */
 .tab-indicator {
@@ -121,10 +114,6 @@ const onPick = (code) => {
   height: 3px;
   border-radius: 0 0 3px 3px;
   background: var(--leaf-accent);
-}
-html.dark .mobile-tabbar {
-  background: rgba(var(--color-card-rgb), 0.92);
-  border-top-color: rgba(255, 255, 255, 0.08);
 }
 .tab-item {
   flex: 1;
@@ -166,40 +155,21 @@ html.dark .mobile-tabbar {
   text-overflow: ellipsis;
 }
 
-/* 中间「拍摄」:凸出档条半截的圆形加号,视觉重心落在栏外 */
-.tab-item.is-capture {
-  position: relative;
-  justify-content: center;
-}
 .capture-btn {
-  width: 50px;
-  height: 50px;
-  margin-top: -34px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 40px;
+  height: 36px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
   color: #fff;
-  font-size: 26px;
-  background: linear-gradient(160deg, var(--color-brand), var(--color-primary, var(--color-brand)));
-  box-shadow:
-    0 6px 16px rgba(var(--color-brand-rgb, 184, 140, 110), 0.42),
-    0 2px 6px rgba(0, 0, 0, 0.12);
-  /* 与底栏同色描边,让凸出的圆和栏体之间有干净的缝 */
-  border: 3px solid rgba(255, 255, 255, 0.92);
-  transition:
-    transform 0.24s var(--ease-spring),
-    box-shadow 0.24s ease;
+  background: var(--color-brand);
+  transition: transform 0.2s var(--ease-spring);
 }
-html.dark .capture-btn {
-  border-color: rgba(var(--color-card-rgb), 0.92);
-}
-.tab-item.is-capture:active .capture-btn {
-  transform: scale(0.92);
-  box-shadow: 0 3px 10px rgba(var(--color-brand-rgb, 184, 140, 110), 0.34);
+.tab-item:active .capture-btn {
+  transform: scale(0.94);
 }
 .capture-btn .el-icon {
-  font-size: 26px;
+  font-size: 22px;
 }
 .capture-spinner {
   width: 20px;

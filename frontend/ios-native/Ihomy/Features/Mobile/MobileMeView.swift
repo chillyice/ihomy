@@ -373,6 +373,20 @@ struct MobileMeView: View {
             .buttonStyle(MeRowButtonStyle(isDark: isDark))
 
             Button {
+                env.router.pushMobile(.settingsSection("health"))
+            } label: {
+                rowContent(
+                    icon: .health,
+                    title: MobileLocale.t("Apple 健康同步", "Apple Health sync", locale: locale),
+                    palette: palette,
+                    showsDivider: true
+                ) {
+                    arrowRight(palette: palette)
+                }
+            }
+            .buttonStyle(MeRowButtonStyle(isDark: isDark))
+
+            Button {
                 env.router.pushMobile(.member)
             } label: {
                 rowContent(
@@ -443,6 +457,7 @@ struct MobileMeView: View {
         case language
         case client
         case settings
+        case health
         case members
         case profile
 
@@ -455,6 +470,7 @@ struct MobileMeView: View {
             case .language: return "globe"
             case .client: return "iphone"
             case .settings: return "gearshape"
+            case .health: return "heart.fill"
             case .members: return "person.2.fill"
             case .profile: return "person.crop.circle"
             }
@@ -469,6 +485,7 @@ struct MobileMeView: View {
             case .language: return "🌐"
             case .client: return "📱"
             case .settings: return "⚙️"
+            case .health: return "❤️"
             case .members: return "👥"
             case .profile: return "👤"
             }

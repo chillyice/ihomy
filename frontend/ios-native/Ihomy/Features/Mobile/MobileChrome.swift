@@ -8,13 +8,13 @@ import Observation
 enum MobileChromeMetrics {
     static let islandStripHeight: CGFloat = 44
     static let islandMinTopInset: CGFloat = 54
-    static let headerHeight: CGFloat = 48
-    static let tabBarHeight: CGFloat = 56
+    static let headerHeight: CGFloat = 44
+    static let tabBarHeight: CGFloat = 52
     static let pageBottomInset: CGFloat = 80
     static let coverCornerRadius: CGFloat = 14
     static let backToTopThreshold: CGFloat = 400
     static let backToTopSize: CGFloat = 46
-    /// Web `.mobile-layout :deep(.back-to-top) { bottom: 56px + safe-bottom + 14px }`。
+    /// Web `.mobile-layout :deep(.back-to-top) { bottom: 52px + safe-bottom + 14px }`。
     static let backToTopBottomGap: CGFloat = 14
 
     static func keyWindow() -> UIWindow? {

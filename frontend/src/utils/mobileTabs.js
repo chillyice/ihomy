@@ -1,16 +1,18 @@
-// 移动端底部导航(纵屏)的纯逻辑:默认五格、可整格替换、配置的读取/整理。
+// 移动端底部导航(纵屏)的纯逻辑:默认五格、仅第 3、4 格可换、配置的读取/整理。
 //
 // 设计口径:
-// - 五格全部可换(中间那格默认是「拍摄」加号,也可以换成任意功能)。
+// - 首页、更多和我的固定。
 // - 配置只存「功能 code」,路由/图标/文案在渲染时解析——后端模块改了标题也不会把配置写死。
 // - 槽位数固定 5:多退少补,未知 code 回落默认;同一功能不允许占两格(重复的换成默认)。
 // - 本机 localStorage 是即时缓存,登录后与账号同步(键见 LOCAL_KEY / SERVER_KEY,同步层 utils/userPref.js)。
 import { buildNavItems, NAV_PATHS } from './navModules'
 
 export const MOBILE_TAB_COUNT = 5
+export const EDITABLE_TAB_INDICES = [2, 3]
 
-// 默认五格:首页 / 相册 / 拍摄(中间加号) / 日程 / 我的
-export const DEFAULT_MOBILE_TABS = ['home', 'album', 'capture', 'plan', 'me']
+// 默认五格:首页 / 更多 / 拍摄 / 相册 / 我的
+export const DEFAULT_MOBILE_TABS = ['home', 'more', 'capture', 'album', 'me']
+const LEGACY_DEFAULT = ['home', 'album', 'capture', 'plan', 'me']
 
 // 不入 sys_home_module 的虚拟入口:三 Tab 外壳(home/more/me)与拍摄
 export const VIRTUAL_MOBILE_TABS = [
@@ -57,9 +59,14 @@ export function normalizeMobileTabs(codes, validCodes = DEFAULT_MOBILE_TABS) {
   const out = new Array(MOBILE_TAB_COUNT).fill(null)
   const used = new Set()
 
-  // 1) 原样落位:未知 code 与重复项先留空,避免后面的合法项整体前移(否则中间加号会跑位)
-  const input = Array.isArray(codes) ? codes : []
-  for (let i = 0; i < MOBILE_TAB_COUNT; i++) {
+  // 先占住固定位置，防止旧偏好把固定入口挪到可编辑格。
+  for (const i of [0, 1, 4]) {
+    const code = DEFAULT_MOBILE_TABS[i]
+    out[i] = code
+    used.add(code)
+  }
+  const input = Array.isArray(codes) && !LEGACY_DEFAULT.every((code, i) => codes[i] === code) ? codes : []
+  for (const i of EDITABLE_TAB_INDICES) {
     const code = input[i]
     if (validSet.has(code) && !used.has(code)) {
       out[i] = code
@@ -76,7 +83,7 @@ export function normalizeMobileTabs(codes, validCodes = DEFAULT_MOBILE_TABS) {
     }
   }
   // 3) 还有空位:先用默认清单,再用全部候选
-  const fillers = [...DEFAULT_MOBILE_TABS.filter((c) => validSet.has(c)), ...valid]
+  const fillers = [...DEFAULT_MOBILE_TABS, 'plan', ...valid].filter((c) => validSet.has(c))
   for (const code of fillers) {
     const idx = out.indexOf(null)
     if (idx < 0) break
@@ -94,7 +101,7 @@ export function parseMobileTabs(raw) {
   try {
     const parsed = JSON.parse(raw)
     if (!Array.isArray(parsed)) return null
-    return parsed.filter((x) => typeof x === 'string')
+    return parsed.map((x) => (typeof x === 'string' ? x : null))
   } catch (e) {
     return null
   }

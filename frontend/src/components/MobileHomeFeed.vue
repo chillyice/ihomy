@@ -188,15 +188,9 @@ watch(
 .filter-bar {
   position: sticky;
   top: calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) + var(--island-brand-height, 0px));
-  z-index: 10;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-}
-html.dark .filter-bar {
-  background: rgba(var(--color-card-rgb), 0.92);
-  border-bottom-color: rgba(255, 255, 255, 0.06);
+  z-index: var(--z-sticky);
+  background: var(--color-card);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .filter-scroll {
