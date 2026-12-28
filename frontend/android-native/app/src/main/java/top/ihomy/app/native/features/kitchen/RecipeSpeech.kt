@@ -198,15 +198,23 @@ internal class RecipeSpeech(private val context: Context) {
                 }
                 override fun onResults(results: Bundle?) {
                     if (sr !== recognizer || !canListen()) return
-                    val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                    val candidates = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                    val text = candidates.firstOrNull()
                     dropRecognizer()
                     val confidence = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()
-                    val match = text?.let { filter.accept(it, noisy, confidence, SystemClock.elapsedRealtime()) }
+                    val match = filter.accept(text.orEmpty(), noisy, confidence, SystemClock.elapsedRealtime(), candidates.take(3).drop(1))
                     if (match != null) {
                         refreshIdle()
                         message("")
                         command(match)
-                    } else if (!noisy && !text.isNullOrBlank()) message("没听清，可以说「下一步」或「再读一遍」")
+                    } else if (filter.retry) {
+                        val hint = "没听清，请带上小厨再说一次"
+                        message(hint)
+                        if (reading) say(hint)
+                    } else if (noisy) {
+                        schedule(350)
+                        return
+                    } else if (!text.isNullOrBlank()) message("没听清，可以说「下一步」或「再读一遍」")
                     schedule()
                 }
                 override fun onError(error: Int) {
@@ -236,7 +244,13 @@ internal class RecipeSpeech(private val context: Context) {
             sr.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-CN")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, if (noisy) 3 else 1)
+                if (noisy && Build.VERSION.SDK_INT >= 33) {
+                    putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, arrayListOf(
+                        "小厨下一步", "小厨上一步", "小厨再读一遍", "小厨读用料", "小厨全部用料",
+                        "小厨开始计时", "小厨暂停计时", "小厨继续计时", "小厨还剩多久", "关闭语音",
+                    ))
+                }
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             })
         }.onFailure { stopMic("无法开启语音识别，请检查系统语音服务") }

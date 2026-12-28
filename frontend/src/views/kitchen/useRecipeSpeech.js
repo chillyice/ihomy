@@ -5,6 +5,8 @@ import { cookCommand } from './recipeCommands'
 export function useRecipeSpeech(language, voice, onCommand) {
   const noisy = ref(false)
   let lastAction, acceptedAt
+  let lastRetry = -Infinity
+  let hintsUnsupported = false
   const reading = ref(false)
   const microphone = ref(false)
   const listening = ref(false)
@@ -62,6 +64,78 @@ export function useRecipeSpeech(language, voice, onCommand) {
     if (canListen()) restart = setTimeout(listen, delay)
   }
 
+  function setHints(current) {
+    if (!noisy.value || hintsUnsupported || !window.SpeechRecognitionPhrase || !('phrases' in current)) return false
+    const hints =
+      current.lang === 'en-US'
+        ? [
+            'Chef next step',
+            'Chef previous step',
+            'Chef repeat',
+            'Chef ingredients',
+            'Chef start timer',
+            'Chef pause timer',
+            'Chef resume timer',
+            'Chef time left',
+            'stop listening',
+          ]
+        : [
+            '小厨下一步',
+            '小厨上一步',
+            '小厨再读一遍',
+            '小厨读用料',
+            '小厨全部用料',
+            '小厨开始计时',
+            '小厨暂停计时',
+            '小厨继续计时',
+            '小厨还剩多久',
+            '关闭语音',
+          ]
+    try {
+      current.phrases = hints.map((text) => new window.SpeechRecognitionPhrase(text, 3))
+      return true
+    } catch {
+      hintsUnsupported = true
+      return false
+    }
+  }
+
+  function noisyCommand(result, english) {
+    const text = result[0]?.transcript ?? ''
+    if (text.length > 80) return
+    const prefix = english ? /^\s*chef[\s,.!?]+/i : /^\s*小\s*厨[\s，,。！？!、]*/
+    const phrase = text.replace(prefix, '')
+    const addressed = text !== phrase
+    const body = english || addressed ? phrase : text.replace(/^\s*小\s*[初出橱楚][\s，,。！？!、]*/, '')
+    const command = cookCommand(body)
+    if (command?.action === 'micOff') return cookCommand(phrase)
+    if (!command || text === body) return
+    const same = (other) => command.action === other.action && command.value === other.value
+    // 备选只能印证称呼，禁止用次选替换主结果的意思或计时数字。
+    const others = []
+    for (let i = 1; i < 3; i++) {
+      const candidate = result[i]?.transcript
+      if (!candidate || candidate.length > 80 || !prefix.test(candidate)) continue
+      const other = cookCommand(candidate.replace(prefix, ''))
+      if (other) others.push(other)
+    }
+    if (!addressed && !others.some(same)) return
+    const now = performance.now()
+    if (lastAction && same(lastAction) && now - acceptedAt < 1800) return
+    const confidence = result[0].confidence
+    if ((confidence > 0 && confidence < 0.55) || others.some((other) => !same(other))) {
+      if (now - lastRetry >= 8000) {
+        lastRetry = now
+        message('retryCommand')
+        if (reading.value) say(voice('retryCommand'))
+      }
+      return
+    }
+    lastAction = command
+    acceptedAt = now
+    return command
+  }
+
   function listen() {
     if (!canListen()) return
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -73,7 +147,13 @@ export function useRecipeSpeech(language, voice, onCommand) {
       current.lang = language()
       current.continuous = false
       current.interimResults = false
-      current.maxAlternatives = 1
+      current.maxAlternatives = noisy.value ? 3 : 1
+      const hinted = setHints(current)
+      function retryWithoutHints() {
+        hintsUnsupported = true
+        dropEngine()
+        schedule(350)
+      }
       current.onstart = () => {
         if (engine !== current) return
         clearTimeout(listenTimeout)
@@ -97,17 +177,8 @@ export function useRecipeSpeech(language, voice, onCommand) {
         const text = result[0]?.transcript ?? ''
         const prefix = language() === 'en-US' ? /^\s*chef[\s,.!?]+/i : /^\s*小\s*厨[\s，,。！？!、]*/
         const phrase = text.replace(prefix, '')
-        const command = text.length <= 80 && cookCommand(phrase)
-        // 仅记录动作和参数。没有置信度的浏览器也能使用前缀和重复保护。
-        if (noisy.value && command?.action !== 'micOff') {
-          const confidence = result[0]?.confidence
-          if (!command || text === phrase || (confidence > 0 && confidence < 0.55)) return schedule()
-          const key = command.action + '/' + (command.value ?? '')
-          const now = performance.now()
-          if (lastAction === key && now - acceptedAt < 1800) return schedule()
-          lastAction = key
-          acceptedAt = now
-        }
+        const command = noisy.value ? noisyCommand(result, current.lang === 'en-US') : text.length <= 80 && cookCommand(phrase)
+        if (!command && noisy.value) return schedule(350)
         if (command) {
           refreshIdle()
           message()
@@ -124,13 +195,19 @@ export function useRecipeSpeech(language, voice, onCommand) {
       }
       current.onerror = ({ error }) => {
         if (engine !== current) return
+        if (hinted && error === 'phrases-not-supported') return retryWithoutHints()
         if (error === 'no-speech' || error === 'aborted') return ended()
         if (error === 'not-allowed' || error === 'service-not-allowed') stopMic('denied')
         else stopMic(error === 'network' ? 'network' : 'failed')
       }
       current.onend = ended
       listenTimeout = setTimeout(() => stopMic('failed'), 30000)
-      current.start()
+      try {
+        current.start()
+      } catch (error) {
+        if (hinted && error.name === 'NotSupportedError') return retryWithoutHints()
+        throw error
+      }
     } catch (error) {
       stopMic(error.name === 'NotAllowedError' ? 'denied' : 'failed')
     }
@@ -142,6 +219,7 @@ export function useRecipeSpeech(language, voice, onCommand) {
     message()
     stopSpeech()
     lastAction = undefined
+    lastRetry = -Infinity
     microphone.value = true
     intro = true
     refreshIdle()

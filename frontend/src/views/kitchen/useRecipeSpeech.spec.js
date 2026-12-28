@@ -81,8 +81,10 @@ describe('recipe speech lifecycle', () => {
       if (speech.microphone.value) engines.at(-1).onstart()
     }
     for (const text of ['下一步', '小厨不要下一步', '问小厨下一步', '小厨', '小厨计时1,5分钟']) hear(text)
-    hear('小厨下一步', 0.4)
     expect(speech.notice.value).toBe('')
+    speech.reading.value = false
+    hear('小厨下一步', 0.4)
+    expect(speech.notice.value).toBe('retryCommand')
     expect(onCommand).not.toHaveBeenCalled()
     hear('小 厨，下一步', 0)
     hear('小厨下1步')
@@ -97,6 +99,54 @@ describe('recipe speech lifecycle', () => {
       { action: 'start', value: 90 },
       { action: 'micOff' },
     ])
+  })
+
+  it('checks noisy alternatives without guessing the action and limits spoken retries', () => {
+    afterIntro()
+    speech.noisy.value = true
+    function hear(...words) {
+      const result = words.map((transcript) => ({ transcript }))
+      result.isFinal = true
+      engines.at(-1).onresult({ resultIndex: 0, results: [result] })
+      if (!speech.speaking.value) {
+        vi.advanceTimersByTime(750)
+        engines.at(-1).onstart()
+      }
+    }
+    for (const text of ['下一步', '小厨不要下一步', '小厨下一步再放盐', '小初上一步']) hear(text, '小厨下一步')
+    expect(onCommand).not.toHaveBeenCalled()
+    expect(parts).toHaveLength(1)
+    hear('小厨计时三分钟', '小厨计时十分钟')
+    expect(parts.at(-1).text).toBe('retryCommand')
+    expect(speech.listening.value).toBe(false)
+    parts.at(-1).onend()
+    vi.advanceTimersByTime(750)
+    engines.at(-1).onstart()
+    hear('小厨下一步', '小厨上一步')
+    expect(parts).toHaveLength(2)
+    expect(onCommand).not.toHaveBeenCalled()
+    hear('小初下一步', '小厨下1步')
+    hear('小厨计时三分钟', '小厨计时3分钟')
+    hear('关闭语音', '小厨下一步')
+    expect(onCommand.mock.calls.map(([cmd]) => cmd)).toEqual([{ action: 'next' }, { action: 'start', value: 180 }, { action: 'micOff' }])
+  })
+
+  it('uses kitchen hints only where supported and retries without hints', () => {
+    window.webkitSpeechRecognition.prototype.phrases = []
+    window.SpeechRecognitionPhrase = class {
+      constructor(text) {
+        this.text = text
+      }
+    }
+    speech.noisy.value = true
+    speech.startMic()
+    expect(engines[0].maxAlternatives).toBe(3)
+    expect(engines[0].phrases[0].text).toBe('小厨下一步')
+    engines[0].onerror({ error: 'phrases-not-supported' })
+    vi.advanceTimersByTime(350)
+    expect(engines[1].phrases).toEqual([])
+    engines[1].onstart()
+    expect(onCommand).toHaveBeenCalledWith({ action: 'read' })
   })
 
   it('never extends the idle timeout for unaddressed kitchen chatter', () => {

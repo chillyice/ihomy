@@ -34,6 +34,7 @@ export default {
     failed: 'Voice control unavailable. Check your microphone and speech service, then retry.',
     idle: 'Mic turned off after three minutes without a command.',
     noVoice: 'Unable to read aloud. Check installed voices and media volume.',
+    retryCommand: 'Please repeat your command, starting with Chef.',
     unclear: 'Try saying “Next step” or “Repeat”.',
     manual: 'Tap the play button to start playback.',
     help: 'Try saying previous step, next step, repeat, ingredients, start timer, time left, or turn off mic.',

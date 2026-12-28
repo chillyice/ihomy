@@ -5,14 +5,37 @@ struct KitchenCommandFilter {
     private var last: KitchenCookCommand?
     private var acceptedAt: TimeInterval = 0
 
-    mutating func accept(_ text: String, noisy: Bool, confidence: Float?, now: TimeInterval) -> KitchenCookCommand? {
+    private var lastRetry: TimeInterval?
+    private(set) var retry = false
+
+    mutating func accept(_ text: String, noisy: Bool, confidence: Float?, now: TimeInterval, alternatives: [String] = []) -> KitchenCookCommand? {
+        retry = false
         guard text.count <= 80 else { return nil }
-        let phrase = text.replacingOccurrences(of: #"^\s*小\s*厨[\s，,。！？!、]*"#, with: "", options: .regularExpression)
-        guard let command = KitchenCookCommand.parse(phrase) else { return nil }
-        guard noisy, command != .micOff else { return command }
-        guard phrase != text else { return nil }
-        if let confidence, confidence > 0, confidence < 0.55 { return nil }
+        func strip(_ value: String) -> String {
+            value.replacingOccurrences(of: #"^\s*小\s*厨[\s，,。！？!、]*"#, with: "", options: .regularExpression)
+        }
+        let phrase = strip(text)
+        if !noisy { return KitchenCookCommand.parse(phrase) }
+        let addressed = phrase != text
+        let body = addressed ? phrase : text.replacingOccurrences(of: #"^\s*小\s*[初出橱楚][\s，,。！？!、]*"#, with: "", options: .regularExpression)
+        guard let command = KitchenCookCommand.parse(body) else { return nil }
+        if command == .micOff { return KitchenCookCommand.parse(phrase) }
+        guard body != text else { return nil }
+        // 只允许候选印证称呼，不替换主结果的动作或数字。
+        let others = alternatives.prefix(2).compactMap { value -> KitchenCookCommand? in
+            guard value.count <= 80 else { return nil }
+            let candidate = strip(value)
+            return candidate != value ? KitchenCookCommand.parse(candidate) : nil
+        }
+        guard addressed || others.contains(command) else { return nil }
         if command == last, now - acceptedAt < 1.8 { return nil }
+        if (confidence.map { $0 > 0 && $0 < 0.55 } ?? false) || others.contains(where: { $0 != command }) {
+            if lastRetry.map({ now - $0 >= 8 }) ?? true {
+                retry = true
+                lastRetry = now
+            }
+            return nil
+        }
         last = command
         acceptedAt = now
         return command

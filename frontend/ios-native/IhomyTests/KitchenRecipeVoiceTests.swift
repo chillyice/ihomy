@@ -20,6 +20,25 @@ final class KitchenRecipeVoiceTests: XCTestCase {
         XCTAssertEqual(filter.accept("下一步", noisy: false, confidence: nil, now: 3), .next)
     }
 
+    func testKitchenAlternatives() {
+        var filter = KitchenCommandFilter()
+        func hear(_ text: String, _ other: String, _ now: Double = 0) -> KitchenCookCommand? {
+            filter.accept(text, noisy: true, confidence: nil, now: now, alternatives: [other])
+        }
+        for text in ["下一步", "小厨不要下一步", "小厨下一步再放盐", "小初上一步"] {
+            XCTAssertNil(hear(text, "小厨下一步"))
+        }
+        XCTAssertNil(hear("小厨计时三分钟", "小厨计时十分钟"))
+        XCTAssertTrue(filter.retry)
+        XCTAssertNil(hear("小厨下一步", "小厨上一步", 0.7))
+        XCTAssertFalse(filter.retry)
+        XCTAssertEqual(hear("小初下一步", "小厨下1步", 1.5), .next)
+        XCTAssertNil(hear("小厨第三步", "小厨第四步", 8))
+        XCTAssertTrue(filter.retry)
+        XCTAssertEqual(hear("小厨计时三分钟", "小厨计时3分钟", 9), .start(180))
+        XCTAssertEqual(hear("关闭语音", "小厨下一步"), .micOff)
+    }
+
     func testOnlyAcceptsWholeCommands() {
         let cases: [String: KitchenCookCommand] = [
             "请，帮我 下一步！": .next, "回到上一步。": .previous, "跳到第二十三步": .step(23), "第８步": .step(8),

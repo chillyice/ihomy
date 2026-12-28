@@ -13,13 +13,33 @@ internal class KitchenCommandFilter {
     private var last: CookCommand? = null
     private var acceptedAt = 0L
 
-    fun accept(text: String, noisy: Boolean, confidence: Float?, now: Long): CookCommand? {
+    private val similar = Regex("^\\s*小\\s*[初出橱楚][\\s，,。！？!、]*")
+    private var lastRetry: Long? = null
+    var retry = false
+        private set
+
+    fun accept(text: String, noisy: Boolean, confidence: Float?, now: Long, alternatives: List<String> = emptyList()): CookCommand? {
+        retry = false
         if (text.length > 80) return null
-        val addressed = prefix.containsMatchIn(text)
-        val command = cookCommand(text.replaceFirst(prefix, "")) ?: return null
-        if (!noisy || command.action == CookAction.MIC_OFF) return command
-        if (!addressed || (confidence != null && confidence > 0f && confidence < 0.55f)) return null
+        val phrase = text.replaceFirst(prefix, "")
+        if (!noisy) return cookCommand(phrase)
+        val addressed = phrase != text
+        val command = cookCommand(if (addressed) phrase else text.replaceFirst(similar, "")) ?: return null
+        if (command.action == CookAction.MIC_OFF) return cookCommand(phrase)
+        if (!addressed && !similar.containsMatchIn(text)) return null
+        // 仅用候选核对动作和参数，不能从备选中捡出一句主结果没有的口令。
+        val others = alternatives.take(2).mapNotNull {
+            if (it.length <= 80 && prefix.containsMatchIn(it)) cookCommand(it.replaceFirst(prefix, "")) else null
+        }
+        if (!addressed && command !in others) return null
         if (last == command && now - acceptedAt in 0L until 1800L) return null
+        if ((confidence != null && confidence > 0f && confidence < 0.55f) || others.any { it != command }) {
+            if (lastRetry?.let { now - it >= 8000 } != false) {
+                retry = true
+                lastRetry = now
+            }
+            return null
+        }
         last = command
         acceptedAt = now
         return command

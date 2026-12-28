@@ -19,6 +19,23 @@ class RecipeVoiceTest {
     }
 
     @Test
+    fun noisyAlternativesMustAgreeAndNeverOverrideTheSentence() {
+        val filter = KitchenCommandFilter()
+        fun hear(text: String, other: String, ms: Long = 0) = filter.accept(text, true, null, ms, listOf(other))
+        for (text in listOf("下一步", "小厨不要下一步", "小厨下一步再放盐", "小初上一步"))
+            assertNull(hear(text, "小厨下一步"))
+        assertNull(hear("小厨计时三分钟", "小厨计时十分钟"))
+        assertTrue(filter.retry)
+        assertNull(hear("小厨下一步", "小厨上一步", 700))
+        assertFalse(filter.retry)
+        assertEquals(CookAction.NEXT, hear("小初下一步", "小厨下1步", 1500)?.action)
+        assertNull(hear("小厨第三步", "小厨第四步", 8000))
+        assertTrue(filter.retry)
+        assertEquals(180, hear("小厨计时三分钟", "小厨计时3分钟", 9000)?.value)
+        assertEquals(CookAction.MIC_OFF, hear("关闭语音", "小厨下一步")?.action)
+    }
+
+    @Test
     fun onlyAWholeCommandCanAct() {
         assertEquals(CookCommand(CookAction.NEXT), cookCommand("请，帮我 下一步！"))
         assertEquals(CookCommand(CookAction.PREVIOUS), cookCommand("回到上一步。"))
