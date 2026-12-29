@@ -345,7 +345,7 @@ public class AiService {
                         mapper.writeValueAsBytes(body), c.timeoutMs());
             }
             if (!resp.ok()) {
-                log.warn("[AI] 图片生成返回异常 status={} body={}", resp.status(), truncate(resp.body(), 500));
+                log.warn("[AI] 图片生成返回异常 status={}", resp.status());
                 throw new BizException(ResultCode.INTERNAL_ERROR, "AI 生图暂时不可用,请稍后重试");
             }
             JsonNode data = mapper.readTree(resp.body()).path("data");
