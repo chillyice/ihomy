@@ -121,8 +121,9 @@ private struct HealthContentView: View {
         HealthCatalog.isoText(report?.anchorDate) == "—" ? "" : HealthCatalog.isoText(report?.anchorDate)
     }
 
-    private var canNextDay: Bool {
-        !reportAnchor.isEmpty && reportAnchor < today
+    private var latestReportDay: String {
+        guard let latest = HealthCatalog.parseDay(report?.latestDate) else { return today }
+        return min(latest.isoDay, today)
     }
 
     // MARK: Body
@@ -223,8 +224,10 @@ private struct HealthContentView: View {
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                                     .strokeBorder(active ? palette.border : Color.clear, lineWidth: 1)
                             )
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
             }
             .padding(4)
@@ -243,7 +246,11 @@ private struct HealthContentView: View {
                 ErrorBanner(message: "健康报表加载失败") { Task { await reloadAll() } }
             }
         } else if let report, report.hasSyncedData {
-            reportBar(palette: palette)
+            HealthReportBar(day: reportAnchor.isEmpty ? "" : reportPick, latest: latestReportDay,
+                            onPick: selectReportDay) {
+                cardDraft = reportCards
+                cardDialog = true
+            }
             if reportLoading {
                 ProgressView().tint(palette.brand).frame(maxWidth: .infinity)
             }
@@ -259,75 +266,6 @@ private struct HealthContentView: View {
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
             }
         }
-    }
-
-    private func reportBar(palette: ThemePalette) -> some View {
-        HStack(spacing: 6) {
-            Button {
-                reportStep(-1)
-            } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 30, height: 30)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(palette.textSecondary)
-            .disabled(reportAnchor.isEmpty)
-
-            DatePicker(
-                "",
-                selection: Binding(
-                    get: { HealthCatalog.parseDay(reportPick.isEmpty ? reportAnchor : reportPick) ?? Date() },
-                    set: { newDate in
-                        let day = newDate.isoDay
-                        reportPick = day
-                        Task { await loadReport(date: day) }
-                    }
-                ),
-                displayedComponents: .date
-            )
-            .labelsHidden()
-            .datePickerStyle(.compact)
-            .disabled(reportAnchor.isEmpty)
-
-            Button {
-                reportStep(1)
-            } label: {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .frame(width: 30, height: 30)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(palette.textSecondary)
-            .disabled(!canNextDay)
-
-            Button("最新") {
-                Task { await loadReport(date: nil) }
-            }
-            .font(.system(size: 12))
-            .foregroundStyle(palette.brand)
-            .buttonStyle(.plain)
-            .disabled(reportAnchor.isEmpty || reportPick == today)
-
-            Spacer(minLength: 4)
-
-            Button {
-                cardDraft = reportCards
-                cardDialog = true
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "slider.horizontal.3")
-                    Text("自定义卡片")
-                }
-                .font(.system(size: 12))
-                .foregroundStyle(palette.brand)
-            }
-            .buttonStyle(.plain)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
     }
 
     private func cardDialogSheet(palette: ThemePalette) -> some View {
@@ -599,31 +537,13 @@ private struct HealthContentView: View {
                 }
             }
             HStack(spacing: 8) {
-                DatePicker(
-                    "",
-                    selection: Binding(
-                        get: { HealthCatalog.parseDay(sleepRange.from) ?? Date() },
-                        set: { newDate in
-                            applySleepRange(from: newDate.isoDay, to: sleepRange.to)
-                        }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .datePickerStyle(.compact)
+                HealthDateButton(title: "睡眠开始日期", date: HealthCatalog.parseDay(sleepRange.from) ?? Date()) { newDate in
+                    applySleepRange(from: newDate.isoDay, to: sleepRange.to)
+                }
                 Text("至").font(.system(size: 12)).foregroundStyle(palette.textSecondary)
-                DatePicker(
-                    "",
-                    selection: Binding(
-                        get: { HealthCatalog.parseDay(sleepRange.to) ?? Date() },
-                        set: { newDate in
-                            applySleepRange(from: sleepRange.from, to: newDate.isoDay)
-                        }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .datePickerStyle(.compact)
+                HealthDateButton(title: "睡眠结束日期", date: HealthCatalog.parseDay(sleepRange.to) ?? Date()) { newDate in
+                    applySleepRange(from: sleepRange.from, to: newDate.isoDay)
+                }
             }
         }
     }
@@ -763,31 +683,13 @@ private struct HealthContentView: View {
                 }
             }
             HStack(spacing: 8) {
-                DatePicker(
-                    "",
-                    selection: Binding(
-                        get: { HealthCatalog.parseDay(range.from) ?? Date() },
-                        set: { newDate in
-                            applyMetricRange(pane, from: newDate.isoDay, to: range.to)
-                        }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .datePickerStyle(.compact)
+                HealthDateButton(title: "指标开始日期", date: HealthCatalog.parseDay(range.from) ?? Date()) { newDate in
+                    applyMetricRange(pane, from: newDate.isoDay, to: range.to)
+                }
                 Text("至").font(.system(size: 12)).foregroundStyle(palette.textSecondary)
-                DatePicker(
-                    "",
-                    selection: Binding(
-                        get: { HealthCatalog.parseDay(range.to) ?? Date() },
-                        set: { newDate in
-                            applyMetricRange(pane, from: range.from, to: newDate.isoDay)
-                        }
-                    ),
-                    displayedComponents: .date
-                )
-                .labelsHidden()
-                .datePickerStyle(.compact)
+                HealthDateButton(title: "指标结束日期", date: HealthCatalog.parseDay(range.to) ?? Date()) { newDate in
+                    applyMetricRange(pane, from: range.from, to: newDate.isoDay)
+                }
             }
         }
     }
@@ -855,6 +757,7 @@ private struct HealthContentView: View {
                 .padding(.vertical, compact ? 4 : 6)
                 .background(active ? chipBg : palette.card, in: Capsule())
                 .overlay(Capsule().strokeBorder(active ? barColor : palette.border, lineWidth: 1))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(active ? .isSelected : [])
@@ -947,7 +850,7 @@ private struct HealthContentView: View {
         reportCards = sanitized
         cardDialog = false
         let account = env.session.familyScopeKey
-        let anchor = report?.anchorDate
+        let anchor = reportPick
         if let data = try? JSONEncoder().encode(sanitized), let raw = String(data: data, encoding: .utf8) {
             UserDefaults.standard.set(raw, forKey: cardPrefLocal)
             Task {
@@ -980,11 +883,10 @@ private struct HealthContentView: View {
         }
     }
 
-    private func reportStep(_ delta: Int) {
-        guard !reportAnchor.isEmpty else { return }
-        let next = HealthRangeUtil.shiftDay(reportAnchor, delta)
-        if next > today { return }
-        Task { await loadReport(date: next) }
+    private func selectReportDay(_ day: String?) {
+        // 连续翻日按已选日期步进，旧请求由 reportRequest 拦截。
+        reportPick = day ?? latestReportDay
+        Task { await loadReport(date: day) }
     }
 
     private func goDetail(targetTab: String, metric: String?) {
@@ -1011,7 +913,7 @@ private struct HealthContentView: View {
         defer { loading = false }
         await loadConsent()
         guard !Task.isCancelled else { return }
-        await loadReport(date: reportPick.isEmpty ? nil : reportPick)
+        await loadReport(date: reportPick.isEmpty || reportPick == latestReportDay ? nil : reportPick)
         guard !Task.isCancelled else { return }
         switch tab {
         case .report:

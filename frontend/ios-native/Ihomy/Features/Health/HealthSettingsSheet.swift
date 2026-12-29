@@ -202,13 +202,9 @@ struct HealthSettingsSheet: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.text)
                 HStack(spacing: 10) {
-                    DatePicker("开始", selection: $exportFrom, displayedComponents: .date)
-                        .font(.system(size: 13))
-                        .labelsHidden()
+                    HealthDateButton(title: "导出开始日期", date: exportFrom) { exportFrom = $0 }
                     Text("至").font(.system(size: 12)).foregroundStyle(palette.textSecondary)
-                    DatePicker("结束", selection: $exportTo, displayedComponents: .date)
-                        .font(.system(size: 13))
-                        .labelsHidden()
+                    HealthDateButton(title: "导出结束日期", date: exportTo) { exportTo = $0 }
                     Spacer()
                 }
                 let clamped = HealthRangeUtil.clampRange(from: exportFrom.isoDay, to: exportTo.isoDay)

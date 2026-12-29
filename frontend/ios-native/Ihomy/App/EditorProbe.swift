@@ -17,6 +17,8 @@ struct EditorProbe: View {
     @State private var wish = false
     @State private var book = false
     @State private var scheduleReceipt = "idle"
+    @State private var reportDay = "2026-03-20"
+    @State private var customizeTaps = 0
     private let testingTools = ProcessInfo.processInfo.arguments.contains("--tools-editor")
     private let testingSchedule = ProcessInfo.processInfo.arguments.contains("--schedule-editor")
     private let testingColor = ProcessInfo.processInfo.arguments.contains("--color-editor")
@@ -24,7 +26,24 @@ struct EditorProbe: View {
     var body: some View {
         GeometryReader { area in
             Group {
-                if testingTools {
+                if ProcessInfo.processInfo.arguments.contains("--health-dates") {
+                    NavigationStack {
+                        ScrollView {
+                            LazyVStack {
+                                HealthReportBar(day: reportDay, latest: "2026-03-20",
+                                                onPick: { reportDay = $0 ?? "2026-03-20" },
+                                                onCustomize: { customizeTaps += 1 })
+                                Text("customize: \(customizeTaps)")
+                                    .accessibilityIdentifier("health.customize.count")
+                            }
+                            .padding()
+                        }
+                        .background {
+                            MobileRootSwipeView(isEnabled: true, activeRoot: "", tabOrder: [],
+                                                tabBarVisible: false, onSwitch: { _ in }, onEdgeBack: {})
+                        }
+                    }
+                } else if testingTools {
                     NavigationStack {
                         ToolsHomeView().ihomyRouteDestinations()
                     }
