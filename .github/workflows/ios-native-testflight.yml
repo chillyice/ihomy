@@ -56,6 +56,18 @@ jobs:
             if(!/^\d+$/.test(appId))throw Error('unexpected app')
             console.log('ASC_RESULT APP '+appId)
             if(appId!=='6851974382')throw Error('wrong app')
+            const recent=await get('builds',{'filter[app]':appId,include:'preReleaseVersion',sort:'-uploadedDate',limit:5})
+            for(const r of recent.data){
+              const v=recent.included?.find(p=>p.id===r.relationships?.preReleaseVersion?.data?.id)
+              console.log('ASC_RESULT RECENT',v?.attributes.version,r.attributes.version,r.attributes.processingState,r.attributes.uploadedDate)
+            }
+            try{
+              const u=await get('apps/'+appId+'/buildUploads',{limit:20})
+              for(const r of u.data){
+                const a=r.attributes
+                console.log('ASC_RESULT UPLOAD',a.cfBundleShortVersionString,a.cfBundleVersion,a.createdDate,JSON.stringify(a.state).slice(0,1000))
+              }
+            }catch(e){console.log('ASC_RESULT UPLOAD_QUERY',e.message.slice(0,20))}
             stage='CHECK_BUILD'
             const version='19.48', number='22'
             const associate=process.env.ASSIGN_BUILD==='yes'
