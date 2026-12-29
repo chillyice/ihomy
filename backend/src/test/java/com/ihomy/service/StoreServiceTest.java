@@ -52,6 +52,17 @@ class StoreServiceTest {
         store.act(new StoreService.Command(action,target,version,null));
     }
 
+    @Test void profileKeepsOrdinaryCasesButNotAiDecisionDetails() {
+        var existing = active("CONSENT",1);
+        var report = new Entry(50,"REPORT",11,1,9,"PENDING","PRIVACY:DM:101");
+        var primary = new Entry(51,"AI_P_ASSISTANT_CONTEXT",11,1,0,"ACTIVE","private-decision");
+        var backup = new Entry(52,"AI_F_CHAT",11,1,0,"REVOKED","private-revision");
+        when(db.mine(1,11)).thenReturn(List.of(existing,primary,report,backup));
+        var profile = store.profile();
+        assertEquals(List.of(existing,report), profile.get("cases"));
+        assertEquals(true,profile.get("consent"));
+    }
+
     @Test void messageReportBindsSessionAndOnlyKeepsReasonAndLocator() {
         var cmd = new StoreService.Command("REPORT_MESSAGE",9L,"PRIVACY:DM:101:1:11",null);
         store.act(cmd);

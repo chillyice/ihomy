@@ -252,6 +252,12 @@ struct StoreAccountContent: View {
                 if policy != nil && profile != nil {
                     Group {
                         agreementCard(palette: palette)
+                        if !env.session.isReview, let profile, profile.member == true, profile.suspended != true,
+                           let userID = profile.userId, let familyID = profile.familyId, familyID > 0,
+                           userID == env.session.user?.id, familyID == env.session.user?.familyId {
+                            AiConsentCard(userID: userID, familyID: familyID, generation: env.session.sessionGeneration)
+                                .id(env.session.familyScopeKey + "/" + String(env.session.sessionGeneration))
+                        }
                         protectionCard(palette: palette)
                         safetyCard(palette: palette)
                         exportCard(palette: palette)

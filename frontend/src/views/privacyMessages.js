@@ -32,6 +32,29 @@ const general = {
   ],
   active: ['已完成确认', 'Confirmed'],
   loading: ['正在读取账号状态…', 'Loading account status…'],
+  aiTitle: ['AI 数据授权', 'AI data permissions'],
+  aiIntro: [
+    '家庭自行配置模型。只有你同意后，ihomy 才会把相应用途的数据发往所示地址。备用模型也需授权。',
+    'Your household configures its models. ihomy sends data to the address shown only with your permission for that purpose. Backup models also require permission.',
+  ],
+  aiEffects: [
+    '撤回会停止后续发送，保留历史记录，已发出的内容无法收回。',
+    'Withdrawal stops future sharing. Your history stays available. It cannot recall data already sent.',
+  ],
+  aiView: ['查看授权', 'View permissions'],
+  aiMain: ['主模型', 'Primary model'],
+  aiBackup: ['备用模型', 'Backup model'],
+  aiEmpty: ['当前家庭没有绑定外部模型。', 'No external model is linked to this household.'],
+  aiRetry: ['暂时无法确认授权状态，请刷新后核对。', 'Permission status is unavailable. Refresh to check again.'],
+  aiAllow: ['同意发送', 'Allow sharing'],
+  aiRevoke: ['撤回授权', 'Withdraw permission'],
+  aiConfirm: ['同意发送给此模型？', 'Allow sharing with this model?'],
+  aiWithdraw: ['撤回此项授权？', 'Withdraw this permission?'],
+  aiStatusASK: ['未授权', 'Not authorized'],
+  aiStatusREVOKED: ['已撤回', 'Withdrawn'],
+  aiStatusALLOWED: ['已同意', 'Allowed'],
+  aiStatusCHANGED: ['配置或说明已变更，请重新确认', 'Configuration or disclosure changed. Review it again.'],
+  aiStatusUNAVAILABLE: ['当前不可用', 'Currently unavailable'],
 }
 
 export function privacyMessages(locale) {

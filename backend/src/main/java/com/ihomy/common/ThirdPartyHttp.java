@@ -96,6 +96,7 @@ public final class ThirdPartyHttp {
                 conn.setRequestMethod(method);
                 conn.setConnectTimeout(timeoutMs);
                 conn.setReadTimeout(timeoutMs);
+                if ("ai".equals(service) || "baidu-asr".equals(service)) conn.setInstanceFollowRedirects(false);
                 if (headers != null) {
                     headers.forEach(conn::setRequestProperty);
                 }
@@ -208,6 +209,7 @@ public final class ThirdPartyHttp {
             conn.setRequestMethod(method);
             conn.setConnectTimeout(timeoutMs);
             conn.setReadTimeout(timeoutMs);
+            if ("ai".equals(service) || "baidu-asr".equals(service)) conn.setInstanceFollowRedirects(false);
             if (headers != null) {
                 headers.forEach(conn::setRequestProperty);
             }

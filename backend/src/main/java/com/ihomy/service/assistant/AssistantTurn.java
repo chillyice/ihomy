@@ -32,6 +32,22 @@ public class AssistantTurn {
             健康数据只能查本人；账本查询按本人权限，权限不足时如实转达。一次最多准备三项操作，不要替用户重复提交。
             """;
 
+    public static final class ContextRequired extends BizException {
+        private ContextRequired() {
+            super(ResultCode.BAD_REQUEST, "如需模型结合家庭资料回答，请在 AI 数据授权中单独同意「助手敏感上下文」");
+        }
+    }
+
+    /** 历史回答可能引用旧工具结果，不能仅按关键词删减。工具回合也不能重发原问题。 */
+    public static List<Map<String, Object>> questionOnly(List<?> messages) {
+        if (messages.isEmpty() || !(messages.getLast() instanceof Map<?, ?> last)
+                || !"user".equals(last.get("role")) || !(last.get("content") instanceof String text)) {
+            throw new ContextRequired();
+        }
+        return List.of(Map.of("role", "system", "content", INSTRUCTIONS),
+                Map.of("role", "user", "content", text));
+    }
+
     record Draft(String name, Map<String,Object> args, String preview) {}
     record Reply(String text, List<Map<String,Object>> runs, List<Draft> drafts, List<String> notices, int rounds) {}
 
@@ -59,6 +75,10 @@ public class AssistantTurn {
             rounds++;
             try {
                 answer = ai.chatWithTools(user.getFamilyId(), messages, definitions, deadline);
+            } catch (ContextRequired missing) {
+                reply = "未向模型发送家庭记录。你仍可在对应页面查看。";
+                notices.add(missing.getMessage());
+                break;
             } catch (BizException e) {
                 if (runs.isEmpty() && drafts.isEmpty()) throw e;
                 notices.add(e.getMessage());

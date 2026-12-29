@@ -41,6 +41,8 @@ export const storeApi = {
   agreement: () => request.get('/store/agreement'),
   acceptAgreement: (version) => request.post('/store/agreement', { accepted: true, version }),
   profile: () => request.get('/store/profile'),
+  aiConsent: () => request.get('/store/ai-consent'),
+  changeAiConsent: (decision) => request.post('/store/ai-consent', decision),
   createAlbum: (data) => request.post('/store/albums', data),
   inbox: (cursor = 0) => request.get('/store/inbox', { params: { cursor } }),
   decision: (id, data) => request.post('/store/review/' + id, data),

@@ -26,7 +26,8 @@ class AiImageFailurePrivacyTest {
         when(model.timeoutMs()).thenReturn(1000);
         when(config.resolveChain(10L, AiConst.FEATURE_IMAGE))
                 .thenReturn(new FamilyAiConfigService.Chain(model, null));
-        var service = new AiService(config, null, null, mock(AiLogMapper.class), null, null);
+        var service = new AiService(config, null, null, mock(AiLogMapper.class), null, null,
+                mock(AiConsentService.class));
         var request = new AiImageDTO();
         request.setPrompt("private-image-description");
         var logger = (Logger) LoggerFactory.getLogger(AiService.class);

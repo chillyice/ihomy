@@ -261,7 +261,14 @@ internal fun SettingsPrivacyPanel(onLogout: () -> Unit) {
         }
 
         if (profile != null) {
-            val p = profile!!
+        val p = profile!!
+        val accountId = user?.id ?: 0L
+        val householdId = user?.familyId ?: 0L
+        if (p.bool("member") && !p.bool("suspended") && householdId > 0 &&
+            privacyDataMatches(policy, p, accountId, householdId)
+        ) {
+            AiConsentCard(accountId, householdId, busy)
+        }
             if (p.containsKey("member") && (p.bool("member") || p.bool("suspended") || families.isNotEmpty())) {
                 SettingsCard(title = "家庭安全授权") {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -5,6 +5,7 @@ import { Refresh, Document } from '@element-plus/icons-vue'
 import { useUserStore } from '@/stores/user'
 import { storeApi } from '@/api'
 import { usePrivacyMessages } from './usePrivacyMessages'
+import AiConsentCard from './AiConsentCard.vue'
 import Safety from '../../store/Safety.vue'
 import { confirmAction } from '../../store/confirm'
 import { version } from '../../store/policy'
@@ -129,6 +130,11 @@ onMounted(async () => {
       <AgreementText v-if="policyData?.agreement" :policy="policyData" />
     </el-dialog>
     <fieldset v-if="profile" :key="scope" :disabled="busy">
+      <AiConsentCard
+        v-if="profile.member && !profile.suspended && profile.familyId > 0"
+        :user-id="profile.userId"
+        :family-id="profile.familyId"
+      />
       <section v-if="profile.member || profile.suspended || profile.families.length" class="card settings-card">
         <div class="section-label">{{ t('store.protection') }}</div>
         <div class="privacy-line">

@@ -89,4 +89,23 @@ class ItemAiServiceTest {
         verify(synonyms).canonicalOf("钥匙");
         verifyNoMoreInteractions(synonyms);
     }
+
+    @Test
+    void decliningExternalParsingStillTriesLocalKeywordsWithoutContactingTheBackup() {
+        var local = mock(ItemLocalParser.class);
+        var search = new ItemAiService(ai, configs, local, synonyms, mock(HouseMapper.class),
+                rooms, cabinets, items, access, shares);
+        var main = new FamilyAiConfigService.AiConfig("https://main.invalid", "synthetic", "example",
+                1000, "LLM", "OPENAI", null);
+        var fallback = new FamilyAiConfigService.AiConfig("https://backup.invalid", "synthetic", "example",
+                1000, "LLM", "OPENAI", null);
+        when(access.visibleFilter(actor)).thenReturn(new VisibleFilter(3L, null, List.of(), true));
+        when(configs.resolveChain(3L, "ITEM_FIND")).thenReturn(new FamilyAiConfigService.Chain(main, fallback));
+        when(ai.chatJson(eq(3L), eq("ITEM_FIND"), eq(main), anyString(), anyString()))
+                .thenThrow(new AiConsentService.Required());
+        var result = search.findWithinFamily(actor, "钥匙");
+        assertThat(result.get("aiParsed")).isEqualTo(false);
+        assertThat(result.get("keywords")).isEqualTo(List.of("钥匙"));
+        verify(ai, never()).chatJson(eq(3L), eq("ITEM_FIND"), eq(fallback), anyString(), anyString());
+    }
 }

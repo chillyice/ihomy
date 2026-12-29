@@ -22,6 +22,19 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class StoreController {
     private final StoreService store;
+    private final AiConsentService aiConsent;
+
+    @GetMapping("/ai-consent")
+    public Result<AiConsentService.Page> aiConsent() {
+        return Result.success(aiConsent.list());
+    }
+
+    @OperationLog(module="STORE", operationType="UPDATE", description="更新本人 AI 数据授权", saveArgs=false)
+    @PostMapping("/ai-consent")
+    public Result<Void> changeAiConsent(@RequestBody @Valid AiConsentService.Change change) {
+        aiConsent.change(change);
+        return Result.success();
+    }
 
     public record Agreement(@AssertTrue boolean accepted, @NotBlank @Size(max=64) String version) {}
 

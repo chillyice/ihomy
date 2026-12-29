@@ -63,4 +63,22 @@ class AssistantTurnTest {
         assertTrue(reply.drafts().isEmpty());
         verify(tools,never()).prepare(anyString(),anyMap());
     }
+
+    @Test
+    void withheldToolContextEndsTheRoundWithoutSendingTheResultOrRepeatingTheQuestion() {
+        when(tools.read("get_health_summary", Map.of())).thenReturn(Map.of("steps", 1200));
+        when(ai.chatWithTools(eq(7L), anyList(), anyList(), anyLong()))
+                .thenReturn(call("get_health_summary"))
+                .thenAnswer(i -> {
+                    List<Map<String,Object>> messages = i.getArgument(1);
+                    AssistantTurn.questionOnly(messages);
+                    fail("Tool results must stay local when context is not authorized");
+                    return null;
+                });
+        var reply = turn.run(user, "看一下步数", "/health", List.of(), () -> {});
+        assertEquals(1, reply.runs().size());
+        assertTrue(reply.text().contains("未向模型发送"));
+        assertTrue(reply.notices().getFirst().contains("助手敏感上下文"));
+        verify(ai, times(2)).chatWithTools(eq(7L), anyList(), anyList(), anyLong());
+    }
 }

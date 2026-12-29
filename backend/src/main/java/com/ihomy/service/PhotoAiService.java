@@ -115,7 +115,9 @@ public class PhotoAiService {
         Photo photo = photoMapper.selectById(photoId);
         if (photo == null || !familyId.equals(photo.getFamilyId())) return;
         if (notBlank(photo.getTitle()) || notBlank(photo.getDescription())) return;
-        save(photoId, generate(photo));
+        // 上传时由 AlbumService 从当前用户写入 authorId。后台线程只取该成员的授权。
+        if (photo.getAuthorId() == null) return;
+        AiConsentService.runFor(photo.getAuthorId(), familyId, () -> save(photoId, generate(photo)));
     }
 
     private void save(Long photoId, Caption caption) {

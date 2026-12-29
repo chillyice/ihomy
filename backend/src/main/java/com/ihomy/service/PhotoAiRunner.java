@@ -24,6 +24,8 @@ public class PhotoAiRunner {
         for (Long id : photoIds) {
             try {
                 photoAiService.autoCaption(familyId, id);
+            } catch (AiConsentService.Required ignored) {
+                // 不同意或已撤回时，照片上传照常完成。
             } catch (Exception e) {
                 log.warn("[照片AI] 自动生成失败 photoId={} err={}", id, e.getMessage());
             }

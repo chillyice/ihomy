@@ -106,10 +106,15 @@ public class ItemAiService {
         Long familyId = filter.getFamilyId();
         String q = requireText(query, "请描述要找的物品");
         FamilyAiConfigService.Chain chain = familyAiConfigService.resolveChain(familyId, AiConst.FEATURE_ITEM_FIND);
-        Map<String, Object> result = findWith(filter, q, chain.primary(), sharedHouseIds);
-        if (hasMatches(result) || !chain.hasFallback()) return result;
-        log.info("[AI找物] 主模型无命中,回退兜底模型 family={}", familyId);
-        return findWith(filter, q, chain.fallback(), sharedHouseIds);
+        try {
+            Map<String, Object> result = findWith(filter, q, chain.primary(), sharedHouseIds);
+            if (hasMatches(result) || !chain.hasFallback()) return result;
+            log.info("[AI找物] 主模型无命中,回退兜底模型 family={}", familyId);
+            return findWith(filter, q, chain.fallback(), sharedHouseIds);
+        } catch (AiConsentService.Required ignored) {
+            // 保留本地关键词查找，拒绝授权不触发跨模型重试。
+            return keywordMatches(filter, q, sharedHouseIds, null, false);
+        }
     }
 
     /** 按单个模型配置找物:LOCAL/未配置 → 纯本地;LLM → 本地优先,无命中才 LLM */
@@ -139,10 +144,18 @@ public class ItemAiService {
         JsonNode plan = null;
         try {
             plan = aiService.chatJson(familyId, AiConst.FEATURE_ITEM_FIND, cfg, FIND_SYSTEM_PROMPT, "用户找物描述:" + q);
+        } catch (AiConsentService.Required denied) {
+            throw denied;
         } catch (Exception e) {
             aiParsed = false;
-            log.warn("[AI找物] AI 解析不可用,回退原文关键词 family={} query={}", familyId, q);
+            log.warn("[AI找物] AI 解析不可用,回退原文关键词 family={}", familyId);
         }
+        return keywordMatches(filter, q, sharedHouseIds, plan, aiParsed);
+    }
+
+    private Map<String, Object> keywordMatches(VisibleFilter filter, String q, List<Long> sharedHouseIds,
+                                                JsonNode plan, boolean aiParsed) {
+        Long familyId = filter.getFamilyId();
         List<String> parsed = plan == null ? List.of() : strings(plan.get("keywords"));
         String type = plan == null ? null : normTypeOrNull(plan.path("type"));
         List<String> keywords = parsed.isEmpty() ? List.of(q.trim()) : parsed; // AI 拆解失败回退原文
@@ -218,6 +231,7 @@ public class ItemAiService {
             try {
                 return llmPut(viewer, q, chain.primary());
             } catch (RuntimeException e) {
+                if (e instanceof AiConsentService.Required) throw e;
                 if (chain.hasFallback() && isLlm(chain.fallback())) {
                     log.warn("[AI放物] 主模型失败,回退兜底模型 err={}", e.getMessage());
                     return llmPut(viewer, q, chain.fallback());

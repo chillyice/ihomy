@@ -95,7 +95,10 @@ public class StoreService {
         out.put("minor", c.self!=null && c.self.minor());
         out.put("consent", c.active("CONSENT"));
         out.put("families", cases.families(c.user));
-        out.put("cases", c.mine);
+        // AI 决定含内部版本信息，客户端只通过本人专用接口读取展示字段。
+        out.put("cases", c.mine.stream()
+                .filter(e -> !e.kind().startsWith("AI_P_") && !e.kind().startsWith("AI_F_"))
+                .toList());
         out.put("members", c.open() ? c.people : List.of());
         return out;
     }

@@ -4,6 +4,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.ihomy.common.AiConst;
+import com.ihomy.service.assistant.AssistantTurn;
 import com.ihomy.common.BizException;
 import com.ihomy.common.ResultCode;
 import com.ihomy.common.ThirdPartyHttp;
@@ -44,12 +45,22 @@ public class AiService {
     private final AiLogMapper aiLogMapper;
     private final StringRedisTemplate redis;
     private final AlbumService albumService;
+    private final AiConsentService consent;
     private final ObjectMapper mapper = new ObjectMapper();
 
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {};
 
     /** 天气生图家庭级冷却:窗口内最多尝试一次(成功/失败都占窗口),避免多设备重复与故障重试风暴 */
     private static final Duration WEATHER_IMAGE_COOLDOWN = Duration.ofHours(16);
+
+    // 不把校验失败当作模型故障，否则会自动把内容交给另一个接收方。
+    void requireConsent(Long familyId, String feature, FamilyAiConfigService.AiConfig model) {
+        try {
+            consent.require(familyId, feature, model);
+        } catch (RuntimeException unavailable) {
+            throw new AiConsentService.Required();
+        }
+    }
 
     /** 各能力配置状态(Playground):能力→available/model,另附统一超时;模型名非敏感(仅模型标识) */
     public Map<String, Object> status(Long familyId) {
@@ -82,6 +93,7 @@ public class AiService {
         try {
             return doChat(familyId, AiConst.FEATURE_CHAT, chain.primary(), messages, false, temperature);
         } catch (RuntimeException e) {
+            if (e instanceof AiConsentService.Required) throw e;
             if (chain.hasFallback()) {
                 log.warn("[AI对话] 主模型失败,回退兜底模型 err={}", e.getMessage());
                 return doChat(familyId, AiConst.FEATURE_CHAT, chain.fallback(), messages, false, temperature);
@@ -111,6 +123,7 @@ public class AiService {
         try {
             return parseJson(doChat(familyId, featureCode, chain.primary(), messages, true, 0.3));
         } catch (RuntimeException e) {
+            if (e instanceof AiConsentService.Required) throw e;
             if (chain.hasFallback()) {
                 log.warn("[AI看图] 主模型失败,回退兜底模型 err={}", e.getMessage());
                 return parseJson(doChat(familyId, featureCode, chain.fallback(), messages, true, 0.3));
@@ -167,7 +180,6 @@ public class AiService {
             String url = stripTrailingSlash(c.baseUrl()) + "/chat/completions";
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("model", c.model().trim());
-            body.put("messages", messages);
             body.put("temperature", temperature == null ? 0.2 : temperature);
             if (!tools.isEmpty()) {
                 body.put("tools", tools);
@@ -179,11 +191,25 @@ public class AiService {
             Map<String, String> headers = Map.of(
                     "Content-Type", "application/json",
                     "Authorization", "Bearer " + decryptIfEnc(c.apiKey()));
+            if (AiConst.FEATURE_ASSISTANT.equals(featureCode)) {
+                boolean context;
+                try {
+                    context = consent.authorizeAssistant(familyId, c);
+                } catch (RuntimeException denied) {
+                    throw new AiConsentService.Required();
+                }
+                // 在选定主或备用接收方之后才生成请求体，不能复用另一个模型的决定。
+                body.put("messages", context ? messages : AssistantTurn.questionOnly(messages));
+            } else {
+                requireConsent(familyId, featureCode, c);
+                body.put("messages", messages);
+            }
             ThirdPartyHttp.Resp resp = ThirdPartyHttp.request("ai", "POST", url, headers,
                     mapper.writeValueAsBytes(body), Math.min(c.timeoutMs(), maxTimeout));
             // 部分兼容端点不支持 response_format,400 且报文提到该字段时去掉重试一次
             if (resp.status() == 400 && jsonMode && resp.body() != null && resp.body().contains("response_format")) {
                 body.remove("response_format");
+                requireConsent(familyId, featureCode, c);
                 resp = ThirdPartyHttp.request("ai", "POST", url, headers,
                         mapper.writeValueAsBytes(body), c.timeoutMs());
             }
@@ -238,21 +264,36 @@ public class AiService {
 
     /** OpenAI 兼容图片生成:指定 featureCode(如 WEATHER_IMAGE 天气生图),按该功能绑定的模型解析 */
     public List<Map<String, Object>> images(Long familyId, String featureCode, AiImageDTO dto) {
-        // 天气生图家庭级 16 小时冷却:命中时不调模型,回家里「AI 生图」相册的最新一张
-        // (带 cached 标记,客户端只展示、不重复入册);一张都没有才回空列表,由前端自带兜底继续显示
-        if (AiConst.FEATURE_WEATHER_IMAGE.equals(featureCode) && !acquireWeatherImageSlot(familyId)) {
-            String latest = albumService.latestWeatherImageUrl(familyId);
-            return latest == null ? List.of() : List.of(Map.of("url", latest, "cached", true));
-        }
+        // 未授权的访问只能读冷却期内的旧图，不能占用全家 16 小时的生成窗口。
+        boolean weather = AiConst.FEATURE_WEATHER_IMAGE.equals(featureCode);
+        if (weather && weatherImageCooling(familyId)) return cachedWeatherImage(familyId);
         FamilyAiConfigService.Chain chain = familyAiConfigService.resolveChain(familyId, featureCode);
+        if (weather) {
+            requireConsent(familyId, featureCode, chain.primary());
+            if (!acquireWeatherImageSlot(familyId)) return cachedWeatherImage(familyId);
+        }
         try {
             return doImages(familyId, featureCode, chain.primary(), dto);
         } catch (RuntimeException e) {
+            if (e instanceof AiConsentService.Required) throw e;
             if (chain.hasFallback()) {
                 log.warn("[AI图片] 主模型失败,回退兜底模型 err={}", e.getMessage());
                 return doImages(familyId, featureCode, chain.fallback(), dto);
             }
             throw e;
+        }
+    }
+
+    private List<Map<String, Object>> cachedWeatherImage(Long familyId) {
+        String latest = albumService.latestWeatherImageUrl(familyId);
+        return latest == null ? List.of() : List.of(Map.of("url", latest, "cached", true));
+    }
+
+    private boolean weatherImageCooling(Long familyId) {
+        try {
+            return Boolean.TRUE.equals(redis.hasKey("ihomy:ai:weather:cooldown:" + familyId));
+        } catch (RuntimeException ignored) {
+            return false; // 沿用原有 setIfAbsent 处理 Redis 故障，仍须通过授权。
         }
     }
 
@@ -336,11 +377,13 @@ public class AiService {
                     "Content-Type", "application/json",
                     "Authorization", "Bearer " + decryptIfEnc(c.apiKey()));
             String url = stripTrailingSlash(c.baseUrl()) + "/images/generations";
+            requireConsent(familyId, featureCode, c);
             ThirdPartyHttp.Resp resp = ThirdPartyHttp.request("ai", "POST", url, headers,
                     mapper.writeValueAsBytes(body), c.timeoutMs());
             // 个别端点不支持 response_format,400 且报文提到该字段时去掉重试一次
             if (resp.status() == 400 && resp.body() != null && resp.body().contains("response_format")) {
                 body.remove("response_format");
+                requireConsent(familyId, featureCode, c);
                 resp = ThirdPartyHttp.request("ai", "POST", url, headers,
                         mapper.writeValueAsBytes(body), c.timeoutMs());
             }
@@ -427,6 +470,7 @@ public class AiService {
             }
             return out;
         } catch (RuntimeException e) {
+            if (e instanceof AiConsentService.Required) throw e;
             if (chain.hasFallback()) {
                 log.warn("[AI语音] 主模型失败,回退兜底模型 err={}", e.getMessage());
                 return doTranscribe(chain.fallback(), familyId, audio, language, rate);
@@ -447,7 +491,7 @@ public class AiService {
         try {
             Map<String, Object> out = baidu
                     ? transcribeBaidu(c, familyId, audio, rate)
-                    : transcribeOpenAi(c, audio, language, rate);
+                    : transcribeOpenAi(c, familyId, audio, language, rate);
             success = true;
             return out;
         } catch (BizException e) {
@@ -463,7 +507,7 @@ public class AiService {
     }
 
     /** OpenAI 兼容语音识别:multipart(/audio/transcriptions),音频流式写入请求体,不整包入堆 */
-    private Map<String, Object> transcribeOpenAi(FamilyAiConfigService.AiConfig c, MultipartFile audio,
+    private Map<String, Object> transcribeOpenAi(FamilyAiConfigService.AiConfig c, Long familyId, MultipartFile audio,
                                                  String language, Integer rate) throws Exception {
         if (audio == null || audio.isEmpty()) {
             throw new BizException(ResultCode.BAD_REQUEST, "请上传音频文件");
@@ -483,6 +527,7 @@ public class AiService {
                 "Content-Type", "multipart/form-data; boundary=" + boundary,
                 "Authorization", "Bearer " + decryptIfEnc(c.apiKey()));
         String url = stripTrailingSlash(c.baseUrl()) + "/audio/transcriptions";
+        requireConsent(familyId, AiConst.FEATURE_ASR, c);
         ThirdPartyHttp.Resp resp = ThirdPartyHttp.requestStreaming("ai", "POST", url, headers, contentLength, out -> {
             out.write(head);
             try (InputStream in = audio.getInputStream()) {
@@ -525,6 +570,7 @@ public class AiService {
         } catch (IOException e) {
             throw new BizException(ResultCode.INTERNAL_ERROR, "音频读取失败,请重试");
         }
+        requireConsent(familyId, AiConst.FEATURE_ASR, c);
         String text = baiduAsrClient.recognize(
                 stripTrailingSlash(c.baseUrl()),
                 decryptIfEnc(c.apiKey()),
@@ -534,7 +580,7 @@ public class AiService {
                 r,
                 "ihomy-family-" + familyId,
                 bytes,
-                c.timeoutMs());
+                c.timeoutMs(), () -> requireConsent(familyId, AiConst.FEATURE_ASR, c));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("text", text);
         return out;

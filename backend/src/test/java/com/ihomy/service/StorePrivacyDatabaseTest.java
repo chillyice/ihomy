@@ -52,6 +52,33 @@ class StorePrivacyDatabaseTest {
         }
     }
 
+    private void verifyAssistantConsent(StoreCaseMapper cases, PrivacyAgreement agreement) {
+        var principal = mock(SecurityHelper.class);
+        when(principal.current()).thenReturn(new com.ihomy.security.LoginUser(88101L,"local","OWNER",88101L));
+        var catalog = mock(AiConsentCatalog.class);
+        var slot = new AiConsentCatalog.Slot("ASSISTANT",false);
+        var target = new AiConsentCatalog.Target(1,"Local","https://example.invalid","CHAT","OPENAI",
+                "https://example.invalid/v1","sample");
+        when(catalog.load(eq(88101L),nullable(String.class))).thenReturn(java.util.Map.of(slot,target));
+        var permissions = new AiConsentService(catalog,principal,cases,agreement,
+                new org.springframework.mock.env.MockEnvironment());
+        java.util.function.Function<String,AiConsentService.Option> option = purpose -> permissions.list().options()
+                .stream().filter(o -> o.feature().equals(purpose)).findFirst().orElseThrow();
+        java.util.function.BiConsumer<String,String> decide = (purpose,action) -> permissions.change(
+                new AiConsentService.Change(88101,88101,purpose,false,action,option.apply(purpose).revision()));
+
+        String sensitive = AiConsentCatalog.CONTEXT;
+        assertFalse(option.apply(sensitive).canAllow());
+        decide.accept("ASSISTANT","ALLOW");
+        decide.accept(sensitive,"ALLOW");
+        assertEquals("ALLOWED",option.apply(sensitive).status());
+        decide.accept(sensitive,"REVOKE");
+        assertEquals("REVOKED",option.apply(sensitive).status());
+        assertEquals("ALLOWED",option.apply("ASSISTANT").status());
+        assertTrue(cases.mine(88101,88102).stream().noneMatch(row -> row.kind().startsWith("AI_")));
+        assertTrue(cases.mine(88102,88101).stream().noneMatch(row -> row.kind().startsWith("AI_")));
+    }
+
     private void scenario(SqlSession session,java.sql.Statement stmt) throws Exception {
         var db=session.getMapper(StorePrivacyMapper.class);
         var cases=session.getMapper(StoreCaseMapper.class);
@@ -122,6 +149,7 @@ class StorePrivacyDatabaseTest {
         ReflectionTestUtils.setField(service,"uploadDir",root.toString());
         assertEquals(2,cases.members(88101).size());
         assertEquals(2,cases.families(88101).size());
+        verifyAssistantConsent(cases,agreement);
         assertTrue(db.readable(88102,88101,"/files/pictures/shared.jpg"));
         assertFalse(db.readable(88102,88102,"/files/pictures/shared.jpg"));
         ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -163,6 +191,7 @@ class StorePrivacyDatabaseTest {
         try {
             service.execute(cases.lock(entry.id()));
             assertNull(cases.lockUser(88101));
+        assertTrue(cases.mine(88101,88101).stream().noneMatch(row -> row.kind().startsWith("AI_")));
             assertNull(agreement.accessState(88101,88101L));
             try(var rs=stmt.executeQuery("SELECT (SELECT COUNT(*) FROM family_health_sample WHERE user_id=88101),"
                     +"(SELECT COUNT(*) FROM family_health_sample WHERE user_id=88102),"

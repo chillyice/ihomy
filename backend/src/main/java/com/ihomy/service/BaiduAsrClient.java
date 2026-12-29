@@ -60,7 +60,7 @@ public class BaiduAsrClient {
      * @param audio    原始音频字节
      */
     public String recognize(String baseUrl, String apiKey, String secretKey, String devPid,
-                            String format, int rate, String cuid, byte[] audio, int timeoutMs) {
+                            String format, int rate, String cuid, byte[] audio, int timeoutMs, Runnable beforeAudio) {
         if (audio == null || audio.length == 0) {
             throw new BizException(ResultCode.BAD_REQUEST, "请上传音频文件");
         }
@@ -76,6 +76,7 @@ public class BaiduAsrClient {
         body.put("len", audio.length);
         Map<String, String> headers = Map.of("Content-Type", "application/json");
         try {
+            beforeAudio.run(); // 取访问凭据期间可能已撤回，发送录音前再核对。
             ThirdPartyHttp.Resp resp = ThirdPartyHttp.request("baidu-asr", "POST", baseUrl, headers,
                     mapper.writeValueAsBytes(body), timeoutMs);
             if (!resp.ok()) {

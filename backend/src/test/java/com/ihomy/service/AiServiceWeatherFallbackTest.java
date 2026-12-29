@@ -32,7 +32,9 @@ class AiServiceWeatherFallbackTest {
     private final AiLogMapper aiLogMapper = mock(AiLogMapper.class);
     private final StringRedisTemplate redis = mock(StringRedisTemplate.class);
     private final AlbumService albumService = mock(AlbumService.class);
-    private final AiService service = new AiService(familyAi, parameterService, baiduAsr, aiLogMapper, redis, albumService);
+    private final AiConsentService consent = mock(AiConsentService.class);
+    private final AiService service = new AiService(familyAi, parameterService, baiduAsr, aiLogMapper,
+            redis, albumService, consent);
 
     @SuppressWarnings("unchecked")
     private final ValueOperations<String, String> ops = mock(ValueOperations.class);
@@ -43,8 +45,7 @@ class AiServiceWeatherFallbackTest {
     }
 
     private void occupySlot() {
-        when(ops.setIfAbsent(eq("ihomy:ai:weather:cooldown:2"), anyString(), any(Duration.class)))
-                .thenReturn(false);
+        when(redis.hasKey("ihomy:ai:weather:cooldown:2")).thenReturn(true);
     }
 
     @Test
@@ -68,5 +69,18 @@ class AiServiceWeatherFallbackTest {
 
         assertThat(service.images(2L, AiConst.FEATURE_WEATHER_IMAGE, new AiImageDTO())).isEmpty();
         verifyNoInteractions(familyAi);
+    }
+
+    @Test
+    void anotherMemberWinningTheSlotAfterAuthorizationStillUsesTheCachedImage() {
+        var model = mock(FamilyAiConfigService.AiConfig.class);
+        when(familyAi.resolveChain(2L, AiConst.FEATURE_WEATHER_IMAGE))
+                .thenReturn(new FamilyAiConfigService.Chain(model, null));
+        when(ops.setIfAbsent(eq("ihomy:ai:weather:cooldown:2"), anyString(), any(Duration.class)))
+                .thenReturn(false);
+        when(albumService.latestWeatherImageUrl(2L)).thenReturn("/files/example.jpg");
+        var result = service.images(2L, AiConst.FEATURE_WEATHER_IMAGE, new AiImageDTO());
+        assertThat(result.getFirst()).containsEntry("cached", true);
+        org.mockito.Mockito.verify(consent).require(2L, AiConst.FEATURE_WEATHER_IMAGE, model);
     }
 }
