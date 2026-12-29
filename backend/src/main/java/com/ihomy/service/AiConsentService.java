@@ -9,6 +9,7 @@ import com.ihomy.security.SecurityHelper;
 import com.ihomy.service.AiConsentCatalog.Slot;
 import com.ihomy.service.AiConsentCatalog.Target;
 import com.ihomy.service.FamilyAiConfigService.AiConfig;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
@@ -34,8 +35,15 @@ public class AiConsentService {
                          @NotNull Boolean fallback, @NotNull @Pattern(regexp="ALLOW|REVOKE") String action,
                          @NotNull @Pattern(regexp="[0-9a-f]{64}") String revision) {}
 
+    public record BatchEntry(@NotBlank @Size(max=24) String feature, @NotNull Boolean fallback,
+                             @NotNull @Pattern(regexp="[0-9a-f]{64}") String revision) {}
+
+    public record AllowAll(@Positive long userId, @Positive long familyId,
+                           @NotEmpty @Size(max=18) List<@NotNull @Valid BatchEntry> entries) {}
+
     public record Option(String feature, boolean fallback, String purpose, String data, String purposeEn, String dataEn,
-                         String name, String origin, String status, boolean canAllow, boolean canRevoke, String revision) {}
+                         String name, String origin, String status, boolean canAllow, boolean canRevoke, String revision,
+                         boolean batchable) {}
 
     public record Page(long userId, long familyId, List<Option> options) {}
 
@@ -87,29 +95,55 @@ public class AiConsentService {
         if (actor.family == 0 || environment.matchesProfiles("apple-review")) {
             return new Page(actor.user, actor.family, List.of());
         }
-        var state = state(actor);
-        var targets = catalog.load(actor.family, null);
-        List<Option> options = new ArrayList<>();
+        return new Page(actor.user, actor.family, choices(state(actor)).stream().map(Choice::option).toList());
+    }
+
+    private List<Choice> choices(State state) {
+        var targets = catalog.load(state.actor.family, null);
+        List<Choice> options = new ArrayList<>();
         var purposes = new ArrayList<>(AiConst.FEATURES);
         purposes.add(AiConsentCatalog.CONTEXT);
         for (String feature : purposes) {
             for (boolean fallback : List.of(false, true)) {
                 Slot slot = new Slot(feature, fallback);
                 var target = targets.get(new Slot(AiConsentCatalog.binding(feature), fallback));
-                var value = choice(state, slot, target).option;
-                if (target != null || value.canRevoke) options.add(value);
+                var value = choice(state, slot, target);
+                if (target != null || value.option.canRevoke) options.add(value);
             }
         }
-        return new Page(actor.user, actor.family, options);
+        return options;
+    }
+
+    private Actor lockedActor(long userId, long familyId) {
+        var actor = current();
+        if (actor.user != userId || actor.family != familyId || actor.family <= 0
+                || environment.matchesProfiles("apple-review") || cases.lockUser(actor.user) == null) {
+            throw new BizException(ResultCode.FORBIDDEN);
+        }
+        return actor;
+    }
+
+    /** 核对使用者看到的完整清单，所有版本通过校验之后才开始写入。 */
+    @Transactional
+    public void allowAll(AllowAll command) {
+        var actor = lockedActor(command.userId, command.familyId);
+        var available = choices(state(actor)).stream().filter(c -> c.option.batchable).toList();
+        var expected = new HashSet<BatchEntry>();
+        for (var c : available) {
+            var row = c.option;
+            expected.add(new BatchEntry(row.feature, row.fallback, row.revision));
+        }
+        var entries = command.entries;
+        if (expected.isEmpty() || entries == null || entries.size() != expected.size()
+                || !expected.equals(new HashSet<>(entries))) {
+            throw new BizException(ResultCode.CONFLICT, "授权清单已变化，请刷新后重新确认");
+        }
+        for (var c : available) save(actor, c, true);
     }
 
     @Transactional
     public void change(Change command) {
-        var actor = current();
-        if (actor.user != command.userId || actor.family != command.familyId || actor.family <= 0
-                || environment.matchesProfiles("apple-review") || cases.lockUser(actor.user) == null) {
-            throw new BizException(ResultCode.FORBIDDEN);
-        }
+        var actor = lockedActor(command.userId, command.familyId);
         if (!AiConsentCatalog.USES.containsKey(command.feature) || command.fallback == null) {
             throw new BizException(ResultCode.BAD_REQUEST);
         }
@@ -125,9 +159,15 @@ public class AiConsentService {
         if (allow ? !option.canAllow : !"REVOKE".equals(command.action) || !option.canRevoke) {
             throw new BizException(ResultCode.BAD_REQUEST, "当前无法执行这项授权操作");
         }
+        save(actor, choice, allow);
+    }
+
+    private void save(Actor actor, Choice choice, boolean allow) {
+        var slot = new Slot(choice.option.feature, choice.option.fallback);
         // 随机代次让另一台设备撤回后，先前的同意请求无法再次生效。
         String note = (allow ? choice.fingerprint : "") + "." + UUID.randomUUID();
-        cases.save(new Entry(0, slot.kind(), actor.family, actor.user, 0, allow ? "ACTIVE" : "REVOKED", note));
+        int changed = cases.save(new Entry(0, slot.kind(), actor.family, actor.user, 0, allow ? "ACTIVE" : "REVOKED", note));
+        if (changed <= 0) throw new BizException(ResultCode.CONFLICT, "授权未保存，请刷新后重试");
     }
 
     private Choice choice(State state, Slot slot, Target target) {
@@ -154,8 +194,11 @@ public class AiConsentService {
                 previous == null ? "" : previous.note());
         String status = !usable ? "UNAVAILABLE" : granted ? "ALLOWED" : active ? "CHANGED"
                 : previous != null ? "REVOKED" : "ASK";
+        boolean canAllow = usable && !granted;
+        // 批量入口仅覆盖本次展示的普通功能。助手敏感上下文始终逐项确认。
+        boolean batchable = canAllow && !AiConsentCatalog.CONTEXT.equals(slot.feature());
         Option option = new Option(slot.feature(), slot.fallback(), use.purpose(), use.data(),
-                use.purposeEn(), use.dataEn(), name, origin, status, usable && !granted, active, revision);
+                use.purposeEn(), use.dataEn(), name, origin, status, canAllow, active, revision, batchable);
         return new Choice(option, fingerprint);
     }
 

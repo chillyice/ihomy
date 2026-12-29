@@ -83,6 +83,83 @@ class AiConsentServiceTest {
         assertThatThrownBy(() -> service.require(2L, "CHAT", actual)).isInstanceOf(Required.class);
     }
 
+    private AiConsentService.AllowAll pendingBatch() {
+        var entries = service.list().options().stream().filter(Option::batchable)
+                .map(o -> new AiConsentService.BatchEntry(o.feature(),o.fallback(),o.revision())).toList();
+        return new AiConsentService.AllowAll(7,2,entries);
+    }
+
+    @Test
+    void allowAllConfirmsBothDisplayedDestinationsWithoutGrantingSensitiveContext() {
+        var ordinary = new Slot("ASSISTANT",false);
+        var sensitive = new Slot(AiConsentCatalog.CONTEXT,false);
+        targets.put(ordinary,target(12L,model));
+        var request = pendingBatch();
+        assertThat(request.entries()).hasSize(3);
+        service.allowAll(request);
+        assertThat(row(primary).status()).isEqualTo("ALLOWED");
+        assertThat(row(backup).status()).isEqualTo("ALLOWED");
+        assertThat(row(ordinary).status()).isEqualTo("ALLOWED");
+        assertThat(service.authorizeAssistant(2L,model)).isFalse();
+        assertThat(row(sensitive).canAllow()).isTrue();
+        assertThat(row(sensitive).batchable()).isFalse();
+        assertThat(pendingBatch().entries()).isEmpty();
+        assertThatThrownBy(() -> service.allowAll(request)).isInstanceOf(BizException.class);
+        service.change(decision(sensitive,"ALLOW"));
+        service.change(decision(primary,"REVOKE"));
+        var onlyWithdrawn = pendingBatch();
+        assertThat(onlyWithdrawn.entries()).hasSize(1);
+        assertThat(row(primary).status()).isEqualTo("REVOKED");
+        service.allowAll(onlyWithdrawn);
+        assertThat(row(primary).status()).isEqualTo("ALLOWED");
+        assertThat(service.authorizeAssistant(2L,model)).isTrue();
+    }
+
+    @Test
+    void staleMissingDuplicateAndExtraSlotsNeverStartWriting() {
+        var request = pendingBatch();
+        var entry = request.entries().getFirst();
+        var other = request.entries().getLast();
+        var fake = new AiConsentService.BatchEntry(AiConsentCatalog.CONTEXT,false,entry.revision());
+        for (var entries : List.of(List.<AiConsentService.BatchEntry>of(), List.of(entry),
+                List.of(entry,entry), List.of(entry,fake), List.of(entry,other,fake))) {
+            var command = new AiConsentService.AllowAll(7,2,entries);
+            assertThatThrownBy(() -> service.allowAll(command)).isInstanceOf(BizException.class);
+        }
+        targets.put(backup,target(14L,model));
+        assertThatThrownBy(() -> service.allowAll(request)).isInstanceOf(BizException.class);
+        targets.put(backup,target(13L,alternative));
+        targets.put(new Slot("ASSISTANT",false),target(12L,model));
+        assertThatThrownBy(() -> service.allowAll(request)).isInstanceOf(BizException.class);
+        verify(cases,never()).save(any());
+    }
+
+    @Test
+    void batchRejectsAnotherMemberFamilyReviewOrChangedPrivacyState() {
+        var entries = pendingBatch().entries();
+        assertThatThrownBy(() -> service.allowAll(new AiConsentService.AllowAll(8,2,entries)))
+                .isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> service.allowAll(new AiConsentService.AllowAll(7,3,entries)))
+                .isInstanceOf(BizException.class);
+        var request = new AiConsentService.AllowAll(7,2,entries);
+        when(agreement.accessState(7,2L)).thenReturn("GUARDIAN");
+        assertThatThrownBy(() -> service.allowAll(request)).isInstanceOf(BizException.class);
+        when(agreement.accessState(7,2L)).thenReturn("ACTIVE");
+        when(environment.matchesProfiles("apple-review")).thenReturn(true);
+        assertThatThrownBy(() -> service.allowAll(request)).isInstanceOf(BizException.class);
+        verify(cases,never()).save(any());
+    }
+
+    @Test
+    void withdrawnSinceOpeningDialogCannotBeSilentlyReenabled() {
+        var request = pendingBatch();
+        service.change(decision(backup,"ALLOW"));
+        service.change(decision(backup,"REVOKE"));
+        assertThatThrownBy(() -> service.allowAll(request)).isInstanceOf(BizException.class);
+        assertThat(row(primary).status()).isEqualTo("ASK");
+        assertThat(row(backup).status()).isEqualTo("REVOKED");
+    }
+
     @Test
     void modelConfigurationAndOwnerRightsAreNotConsent() {
         assertThat(row(primary).status()).isEqualTo("ASK");

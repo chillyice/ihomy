@@ -26,6 +26,25 @@ class AiConsentCardTest {
     }
 
     @Test
+    fun allowAllUsesOnlyDisplayedOrdinarySlotsAndNoModelDetails() {
+        val chat = first.copy(batchable = true)
+        val backup = chat.copy(fallback = true, status = "REVOKED")
+        val context = chat.copy(feature = "ASSISTANT_CONTEXT")
+        val allowed = first.copy(feature = "IMAGE", status = "ALLOWED", canAllow = false, canRevoke = true)
+        val page = AiConsentPage(1, 2, listOf(chat, backup, context, allowed))
+        assertEquals(listOf(chat, backup), page.batchRows())
+        val body = requireNotNull(page.allowAll(1, 2))
+        assertEquals(listOf(false, true), body.entries.map { it.fallback })
+        val json = Json.encodeToString(body)
+        assertFalse(json.contains("example.invalid"))
+        assertFalse(json.contains("ASSISTANT_CONTEXT"))
+        assertNull(page.allowAll(3, 2))
+        assertNull(page.allowAll(1, 3))
+        assertNull(page.copy(options = listOf(first, context, allowed)).allowAll(1, 2))
+        assertNull(page.copy(options = listOf(chat, chat)).allowAll(1, 2))
+    }
+
+    @Test
     fun sendsOnlyTheChoiceForTheDisplayedSlot() {
         val body = first.copy(fallback = true).change(1, 2, true)
         assertEquals("ALLOW", body.action)

@@ -1,4 +1,4 @@
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 function valid(row) {
   if (
@@ -33,6 +33,9 @@ export function useAiConsent({ userId, familyId, current, api }) {
   const busy = ref(false)
   const pending = ref(null)
   const failed = ref(false)
+  const batch = computed(() =>
+    (options.value ?? []).filter((row) => row.batchable === true && row.canAllow && row.feature !== 'ASSISTANT_CONTEXT'),
+  )
   let disposed = false
   const active = () => !disposed && userId > 0 && familyId > 0 && current(userId, familyId)
   async function load(change) {
@@ -42,7 +45,8 @@ export function useAiConsent({ userId, familyId, current, api }) {
     failed.value = false
     options.value = null
     try {
-      if (change) await api.changeAiConsent(change)
+      if (change?.entries) await api.allowAllAiConsent(change)
+      else if (change) await api.changeAiConsent(change)
       if (!active()) return
       const page = await api.aiConsent()
       if (!active()) return
@@ -67,15 +71,30 @@ export function useAiConsent({ userId, familyId, current, api }) {
     pending.value = { row, allow }
   }
 
+  function chooseAll() {
+    if (!active() || busy.value || pending.value || !batch.value.length) return
+    pending.value = { rows: [...batch.value], allow: true }
+  }
+
   function cancel() {
     pending.value = null
   }
 
   async function confirm() {
     if (!pending.value) return
-    const { row, allow } = pending.value
+    const { row, rows, allow } = pending.value
     cancel()
-    if (!active() || !options.value?.includes(row)) return
+    if (!active()) return
+    if (rows) {
+      if (!rows.length || batch.value.length !== rows.length || rows.some((item, index) => item !== batch.value[index])) return
+      await load({
+        userId,
+        familyId,
+        entries: rows.map(({ feature, fallback, revision }) => ({ feature, fallback, revision })),
+      })
+      return
+    }
+    if (!options.value?.includes(row)) return
     await load({
       userId,
       familyId,
@@ -93,6 +112,8 @@ export function useAiConsent({ userId, familyId, current, api }) {
     refresh: () => load(),
     pending,
     choose,
+    batch,
+    chooseAll,
     cancel,
     confirm,
     dispose: () => {

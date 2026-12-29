@@ -9,6 +9,28 @@ struct AiConsentPage: Decodable {
         user > 0 && family > 0 && userId == user && familyId == family
             && options.allSatisfy(\.valid) && Set(options.map(\.id)).count == options.count
     }
+
+    var batchRows: [AiConsentOption] {
+        options.filter { $0.batchable == true && $0.canAllow && $0.feature != "ASSISTANT_CONTEXT" }
+    }
+
+    func allowAll(user: Int64, family: Int64) -> AiConsentAll? {
+        guard matches(user: user, family: family) else { return nil }
+        let entries = batchRows.map { AiConsentAll.Entry(feature: $0.feature, fallback: $0.fallback, revision: $0.revision) }
+        return entries.isEmpty ? nil : AiConsentAll(userId: user, familyId: family, entries: entries)
+    }
+}
+
+struct AiConsentAll: Encodable, Equatable {
+    struct Entry: Encodable, Equatable {
+        let feature: String
+        let fallback: Bool
+        let revision: String
+    }
+
+    let userId: Int64
+    let familyId: Int64
+    let entries: [Entry]
 }
 
 struct AiConsentOption: Decodable, Identifiable {
@@ -24,6 +46,8 @@ struct AiConsentOption: Decodable, Identifiable {
     let canAllow: Bool
     let canRevoke: Bool
     let revision: String
+
+    let batchable: Bool?
 
     var id: String { feature + (fallback ? "/backup" : "/main") }
     var valid: Bool {
@@ -68,6 +92,12 @@ struct AiConsentCard: View {
         var id: String { row.id + (allow ? "/allow" : "/revoke") }
     }
 
+    private struct BatchReview: Identifiable {
+        let id = UUID()
+        let page: AiConsentPage
+    }
+
+    @State private var reviewing: BatchReview?
     @State private var rows: [AiConsentOption]?
     @State private var loading = false
     @State private var failed = false
@@ -82,6 +112,16 @@ struct AiConsentCard: View {
     private var effects: String {
         IhomyL10n.t("撤回会停止后续发送，保留历史记录，已发出的内容无法收回。",
                     "Withdrawal stops future sharing. Your history stays available. It cannot recall data already sent.")
+    }
+
+    private var batchHint: String {
+        IhomyL10n.t("仅同意清单中列出的用途和模型。助手敏感上下文仍需单独授权。",
+                    "Only the listed uses and models are included. Sensitive assistant context requires separate permission.")
+    }
+
+    private var batchPage: AiConsentPage? {
+        guard let rows else { return nil }
+        return AiConsentPage(userId: userID, familyId: familyID, options: rows)
     }
 
     var body: some View {
@@ -105,6 +145,14 @@ struct AiConsentCard: View {
                 Text(IhomyL10n.t("暂时无法确认授权状态，请刷新后核对。", "Permission status is unavailable. Refresh to check again."))
                     .font(.footnote).foregroundStyle(palette.warning)
             }
+            if current, let page = batchPage, !page.batchRows.isEmpty {
+                Button(IhomyL10n.t("同意全部（\(page.batchRows.count) 项）", "Allow all (\(page.batchRows.count))")) {
+                    if current && !loading { reviewing = BatchReview(page: page) }
+                }
+                .buttonStyle(.bordered)
+                .tint(palette.brand)
+                Text(batchHint).font(.footnote).foregroundStyle(palette.textSecondary)
+            }
             if let rows, current {
                 if rows.isEmpty {
                     Text(IhomyL10n.t("当前家庭没有绑定外部模型。", "No external model is linked to this household."))
@@ -115,6 +163,9 @@ struct AiConsentCard: View {
                     option(row, palette: palette)
                 }
             }
+        }
+        .sheet(item: $reviewing) { review in
+            reviewAll(review, palette: palette)
         }
         .alert(item: $pending) { item in
             let row = item.row
@@ -133,6 +184,57 @@ struct AiConsentCard: View {
                             : .destructive(Text(IhomyL10n.t("撤回授权", "Withdraw permission")), action: submit),
                          secondaryButton: .cancel(Text(IhomyL10n.t("取消", "Cancel"))))
         }
+    }
+
+    private func reviewAll(_ review: BatchReview, palette: ThemePalette) -> some View {
+        let items = review.page.batchRows
+        return NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text(batchHint).font(.subheadline)
+                    if items.contains(where: { $0.status == "REVOKED" }) {
+                        Text(IhomyL10n.t("这会重新授权清单中已撤回的项目。",
+                                        "Previously withdrawn items on this list will be enabled again."))
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.warning)
+                    }
+                    ForEach(items) { row in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(verbatim: label(row)).font(.subheadline.weight(.semibold))
+                            Text(status(row)).font(.footnote.weight(.medium))
+                            Text(verbatim: recipient(row)).font(.footnote)
+                            Text(verbatim: IhomyL10n.t(row.data, row.dataEn)).font(.footnote)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(palette.backgroundSecondary.opacity(0.7),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    Text(effects).font(.footnote).foregroundStyle(palette.textSecondary)
+                }
+                .foregroundStyle(palette.text)
+                .padding()
+            }
+            .navigationTitle(IhomyL10n.t("同意以下全部用途？", "Allow all listed uses?"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button(IhomyL10n.t("取消", "Cancel")) { reviewing = nil }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(IhomyL10n.t("同意全部", "Allow all")) {
+                        guard reviewing?.id == review.id else { return }
+                        reviewing = nil
+                        guard current, !loading,
+                              let body = review.page.allowAll(user: userID, family: familyID),
+                              body == batchPage?.allowAll(user: userID, family: familyID) else { return }
+                        Task { await load(all: body) }
+                    }
+                    .disabled(!current || loading)
+                }
+            }
+        }
+        .tint(palette.brand)
     }
 
     private func label(_ row: AiConsentOption) -> String {
@@ -178,14 +280,18 @@ struct AiConsentCard: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func load(_ change: AiConsentChange? = nil) async {
+    private func load(_ change: AiConsentChange? = nil, all: AiConsentAll? = nil) async {
         guard current, !loading else { return }
+        reviewing = nil
+        pending = nil
         loading = true
         failed = false
         rows = nil
         defer { loading = false }
         do {
-            if let change {
+            if let all {
+                try await env.api.postVoid("/store/ai-consent/all", body: all)
+            } else if let change {
                 try await env.api.postVoid("/store/ai-consent", body: change)
             }
             guard current, !Task.isCancelled else { return }

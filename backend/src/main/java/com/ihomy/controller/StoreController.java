@@ -36,6 +36,13 @@ public class StoreController {
         return Result.success();
     }
 
+    @OperationLog(module="STORE", operationType="UPDATE", description="同意清单中的全部 AI 数据授权", saveArgs=false)
+    @PostMapping("/ai-consent/all")
+    public Result<Void> allowAllAiConsent(@RequestBody @Valid AiConsentService.AllowAll command) {
+        aiConsent.allowAll(command);
+        return Result.success();
+    }
+
     public record Agreement(@AssertTrue boolean accepted, @NotBlank @Size(max=64) String version) {}
 
     @GetMapping("/agreement")

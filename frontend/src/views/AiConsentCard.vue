@@ -9,7 +9,7 @@ import { useAiConsent } from './useAiConsent'
 const props = defineProps({ userId: { type: Number, required: true }, familyId: { type: Number, required: true } })
 const user = useUserStore()
 const { t, locale } = useI18n({ useScope: 'global' })
-const { options, busy, failed, refresh, pending, choose, confirm, cancel, dispose } = useAiConsent({
+const { options, busy, failed, refresh, pending, choose, batch, chooseAll, confirm, cancel, dispose } = useAiConsent({
   userId: props.userId,
   familyId: props.familyId,
   current: (id, family) => !isDemoSite && user.isLoggedIn && user.userInfo?.id === id && user.userInfo.familyId === family,
@@ -31,6 +31,10 @@ const label = (row) => [purpose(row), t(row.fallback ? 'store.aiBackup' : 'store
     <p class="privacy-note">{{ t('store.aiEffects') }}</p>
     <p v-if="failed" class="privacy-note" role="alert">{{ t('store.aiRetry') }}</p>
     <p v-else-if="options?.length === 0" class="privacy-note" role="status">{{ t('store.aiEmpty') }}</p>
+    <div v-if="batch.length" class="ai-batch">
+      <el-button type="primary" plain :disabled="busy" @click="chooseAll">{{ t('store.aiAllCount', { count: batch.length }) }}</el-button>
+      <p class="privacy-note">{{ t('store.aiAllHint') }}</p>
+    </div>
     <div v-for="row in options" :key="row.feature + row.fallback" class="privacy-item" role="group" :aria-label="label(row)">
       <div class="privacy-line">
         <div class="privacy-copy">
@@ -54,26 +58,31 @@ const label = (row) => [purpose(row), t(row.fallback ? 'store.aiBackup' : 'store
     </div>
     <el-dialog
       :model-value="!!pending"
-      :title="t(pending?.allow ? 'store.aiConfirm' : 'store.aiWithdraw')"
+      :title="t(pending?.rows ? 'store.aiAllTitle' : pending?.allow ? 'store.aiConfirm' : 'store.aiWithdraw')"
       class="dialog-sm"
       append-to-body
       destroy-on-close
       :close-on-click-modal="false"
       @update:model-value="cancel"
     >
-      <div v-if="pending" class="ai-disclosure">
-        <strong>{{ label(pending.row) }}</strong>
-        <p v-if="pending.row.name" class="recipient">
-          <bdi>{{ pending.row.name }}</bdi>
-        </p>
-        <p v-if="pending.row.origin" class="recipient" dir="ltr">{{ pending.row.origin }}</p>
-        <p>{{ data(pending.row) }}</p>
+      <div v-if="pending" class="ai-disclosure" tabindex="0">
+        <p v-if="pending.rows">{{ t('store.aiAllHint') }}</p>
+        <strong v-if="pending.rows?.some((row) => row.status === 'REVOKED')">{{ t('store.aiAllRegrant') }}</strong>
+        <div v-for="row in pending.rows ?? [pending.row]" :key="row.feature + row.fallback" class="ai-model">
+          <strong>{{ label(row) }}</strong>
+          <p v-if="pending.rows">{{ t('store.aiStatus' + row.status) }}</p>
+          <p v-if="row.name" class="recipient">
+            <bdi>{{ row.name }}</bdi>
+          </p>
+          <p v-if="row.origin" class="recipient" dir="ltr">{{ row.origin }}</p>
+          <p>{{ data(row) }}</p>
+        </div>
         <p>{{ t('store.aiEffects') }}</p>
       </div>
       <template #footer>
         <el-button @click="cancel">{{ t('store.cancel') }}</el-button>
         <el-button v-if="pending" :type="pending.allow ? 'primary' : 'danger'" @click="confirm">{{
-          t(pending.allow ? 'store.aiAllow' : 'store.aiRevoke')
+          t(pending.rows ? 'store.aiAll' : pending.allow ? 'store.aiAllow' : 'store.aiRevoke')
         }}</el-button>
       </template>
     </el-dialog>
@@ -83,6 +92,18 @@ const label = (row) => [purpose(row), t(row.fallback ? 'store.aiBackup' : 'store
 <style scoped>
 .recipient {
   overflow-wrap: anywhere;
+}
+.ai-batch {
+  margin-block: 12px;
+}
+.ai-model {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ai-model + .ai-model {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
 }
 .ai-disclosure {
   display: grid;

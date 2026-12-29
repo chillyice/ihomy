@@ -59,7 +59,8 @@ class StorePrivacyDatabaseTest {
         var slot = new AiConsentCatalog.Slot("ASSISTANT",false);
         var target = new AiConsentCatalog.Target(1,"Local","https://example.invalid","CHAT","OPENAI",
                 "https://example.invalid/v1","sample");
-        when(catalog.load(eq(88101L),nullable(String.class))).thenReturn(java.util.Map.of(slot,target));
+        when(catalog.load(eq(88101L),nullable(String.class))).thenReturn(java.util.Map.of(
+                slot,target,new AiConsentCatalog.Slot("CHAT",false),target));
         var permissions = new AiConsentService(catalog,principal,cases,agreement,
                 new org.springframework.mock.env.MockEnvironment());
         java.util.function.Function<String,AiConsentService.Option> option = purpose -> permissions.list().options()
@@ -69,7 +70,15 @@ class StorePrivacyDatabaseTest {
 
         String sensitive = AiConsentCatalog.CONTEXT;
         assertFalse(option.apply(sensitive).canAllow());
-        decide.accept("ASSISTANT","ALLOW");
+        var batch = permissions.list().options().stream().filter(AiConsentService.Option::batchable)
+                .map(o -> new AiConsentService.BatchEntry(o.feature(),o.fallback(),o.revision())).toList();
+        assertEquals(2,batch.size());
+        var all = new AiConsentService.AllowAll(88101,88101,batch);
+        permissions.allowAll(all);
+        assertEquals("ALLOWED",option.apply("CHAT").status());
+        assertEquals("ASK",option.apply(sensitive).status());
+        assertFalse(option.apply(sensitive).batchable());
+        assertThrows(BizException.class, () -> permissions.allowAll(all));
         decide.accept(sensitive,"ALLOW");
         assertEquals("ALLOWED",option.apply(sensitive).status());
         decide.accept(sensitive,"REVOKE");

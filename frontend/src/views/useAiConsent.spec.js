@@ -23,7 +23,7 @@ function setup() {
       },
     ],
   }
-  const api = { aiConsent: vi.fn(async () => page), changeAiConsent: vi.fn() }
+  const api = { aiConsent: vi.fn(async () => page), changeAiConsent: vi.fn(), allowAllAiConsent: vi.fn() }
   const current = vi.fn(() => true)
   const state = useAiConsent({ userId: 7, familyId: 2, current, api })
   return { page, api, current, state }
@@ -112,9 +112,61 @@ describe('personal AI data permissions', () => {
     expect(state.failed.value).toBe(true)
   })
 
+  it('only confirms the displayed batch, leaving sensitive context, unavailable and granted rows alone', async () => {
+    const { state, api, page } = setup()
+    const chat = { ...page.options[0], batchable: true }
+    const backup = { ...chat, fallback: true, status: 'REVOKED', revision: 'c'.repeat(64) }
+    const context = { ...chat, feature: 'ASSISTANT_CONTEXT' }
+    const allowed = { ...chat, feature: 'IMAGE', status: 'ALLOWED', canAllow: false, canRevoke: true }
+    const missing = { ...chat, feature: 'ASR', status: 'UNAVAILABLE', canAllow: false }
+    page.options = [chat, backup, context, allowed, missing]
+    await state.refresh()
+    expect(state.batch.value).toHaveLength(2)
+    state.chooseAll()
+    expect(state.pending.value.rows).toEqual([chat, backup])
+    state.cancel()
+    await state.confirm()
+    expect(api.allowAllAiConsent).not.toHaveBeenCalled()
+    state.chooseAll()
+    await Promise.all([state.confirm(), state.confirm()])
+    expect(api.allowAllAiConsent).toHaveBeenCalledExactlyOnceWith({
+      userId: 7,
+      familyId: 2,
+      entries: [
+        { feature: 'CHAT', fallback: false, revision: chat.revision },
+        { feature: 'CHAT', fallback: true, revision: backup.revision },
+      ],
+    })
+    expect(api.changeAiConsent).not.toHaveBeenCalled()
+    expect(api.aiConsent).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not batch on an old server, after a scope switch, or on an uncertain retry', async () => {
+    const { state, api, current, page } = setup()
+    await state.refresh()
+    state.chooseAll()
+    expect(state.pending.value).toBeNull()
+    page.options[0].batchable = true
+    await state.refresh()
+    state.chooseAll()
+    current.mockReturnValue(false)
+    await state.confirm()
+    expect(api.allowAllAiConsent).not.toHaveBeenCalled()
+    current.mockReturnValue(true)
+    state.chooseAll()
+    api.allowAllAiConsent.mockRejectedValueOnce(new Error('stale'))
+    await state.confirm()
+    expect(state.failed.value).toBe(true)
+    expect(state.batch.value).toEqual([])
+    await state.refresh()
+    expect(api.allowAllAiConsent).toHaveBeenCalledTimes(1)
+    expect(api.changeAiConsent).not.toHaveBeenCalled()
+  })
+
   it('provides both languages for all server statuses', () => {
     for (const locale of ['zh-CN', 'en']) {
       const messages = privacyMessages(locale)
+      for (const key of ['aiAll', 'aiAllCount', 'aiAllTitle', 'aiAllHint', 'aiAllRegrant']) expect(messages[key]).toBeTruthy()
       for (const status of ['ASK', 'ALLOWED', 'REVOKED', 'CHANGED', 'UNAVAILABLE']) {
         expect(messages['aiStatus' + status]).toBeTruthy()
       }
