@@ -15,6 +15,10 @@
         <circle cx="8" cy="4" r="1.2" />
         <circle cx="12" cy="4" r="1.2" />
       </svg>
+      <span v-if="!thumbCollapsed">{{ $t('item.floorPlanThumb') }}</span>
+      <svg class="fp-thumb-chevron" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4 10l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+      </svg>
     </button>
     <template v-if="!thumbCollapsed">
       <svg
@@ -30,7 +34,7 @@
       >
         <polygon v-for="r in rooms" :key="'tr' + r.id" :points="pts(r.poly)" class="fp-thumb-room" />
         <rect v-for="f in furnitures" :key="'tf' + f.id" :x="f.x" :y="f.y" :width="f.w" :height="f.h" class="fp-thumb-furn" />
-        <circle v-for="it in thumbHighlightItems" :key="'ti' + it.id" :cx="it.ax" :cy="it.ay" r="3" class="fp-thumb-item" />
+        <circle v-for="it in thumbHighlightItems" :key="'ti' + it.id" :cx="it.ax" :cy="it.ay" :r="pinRadius" class="fp-thumb-item" />
         <rect
           v-if="thumbViewport"
           :x="thumbViewport.x"
@@ -107,14 +111,18 @@ const thumbBounds = computed(() => {
   if (!isFinite(minX)) return null
   return { minX, minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) }
 })
-const thumbViewBox = computed(() => {
+// 外墙和边缘命中点留出一圈空白，单房间也能看清轮廓。
+const thumbDimensions = computed(() => {
   const b = thumbBounds.value
-  return b ? `${b.minX} ${b.minY} ${b.w} ${b.h}` : '0 0 1 1'
+  if (!b) return [0, 0, 1, 1]
+  const pad = Math.max(b.w, b.h) * 0.075
+  return [b.minX - pad, b.minY - pad, b.w + pad * 2, b.h + pad * 2]
 })
+const thumbViewBox = computed(() => thumbDimensions.value.join(' '))
 // 缩略图中高亮物品(搜索结果)的绝对坐标
 const thumbHighlightItems = computed(() => {
-  const hit = new Set(props.highlightItemIds)
-  return props.items.filter((it) => hit.has(it.id) && it.ax !== 0 && it.ay !== 0)
+  const hit = new Set(props.highlightItemIds.map(String))
+  return props.items.filter((it) => hit.has(String(it.id)) && Number.isFinite(it.ax) && Number.isFinite(it.ay))
 })
 // 当前可视区域(世界坐标),在缩略图上以红框标示
 const thumbViewport = computed(() => {
@@ -130,22 +138,41 @@ const thumbFrame = computed(() => {
   const h = props.wrapHeight || THUMB_H + 128
   // 横屏高度不足时把聊天入口的预留区移到右边，避免缩略图只剩几像素高。
   const grip = w <= 768 || h < 320 ? 44 : 24
-  const wideShort = h < 190 && w >= 380
+  const wideShort = h < 272 && w >= 380
   const bottom = wideShort ? 12 : 64
   const right = wideShort ? 64 : 0
   // 沿用图纸的 3:2 比例。矮屏按剩余高度缩窄，窄屏让出左侧操作和房间名称。
   const availableHeight = Math.max(1, h - grip - bottom - 14)
   const reservedWidth = 3 * 44 + 24 + 10 // 与原生端一致，预留三个触控位和内外间距
-  const mapWidth = Math.min(THUMB_W, Math.max(80, w - reservedWidth), Math.max(80, (availableHeight * THUMB_W) / THUMB_H))
+  const preferred = Math.min(THUMB_W, Math.max(104, Math.round(w * 0.34)))
+  const mapWidth = Math.min(preferred, Math.max(80, w - reservedWidth), Math.max(80, (availableHeight * THUMB_W) / THUMB_H))
   const width = Math.min(thumbCollapsed.value ? 80 : mapWidth, Math.max(1, w - right - 24))
   const mapHeight = thumbCollapsed.value ? 0 : Math.min(availableHeight, (width * THUMB_H) / THUMB_W)
   const height = mapHeight + grip + 2
   const left = thumbMoved.value ? thumbPos.value.x : w - width - right - 12
   const top = thumbMoved.value ? thumbPos.value.y : 12
-  const y = Math.max(0, Math.min(h - height - bottom, top))
-  const x = Math.max(0, Math.min(w - width - right, Math.max(y < 64 ? 64 : 0, left)))
+  // 竖屏将小地图放在图层工具栏下方。横屏高度不足时向右避让，手柄收起后也可重新点开。
+  const maxY = Math.max(0, h - height - bottom)
+  const maxX = Math.max(0, w - width - right)
+  const corner = 72
+  const beside = w <= 760 ? 248 : 292
+  const x = Math.min(maxX, Math.max(maxY < corner ? beside : 68, left))
+  const y = Math.min(maxY, Math.max(x < beside ? corner : 0, top))
   return { x, y, width, grip, mapHeight }
 })
+// 按世界坐标反算约 3.5 像素的半径，大户型中也能辨认寻物点。
+const pinRadius = computed(() => {
+  const { width, mapHeight } = thumbFrame.value
+  const [, , w, h] = thumbDimensions.value
+  return 3.5 * Math.max(w / Math.max(1, width - 2), h / Math.max(1, mapHeight))
+})
+watch(
+  () => props.wrapWidth > props.wrapHeight,
+  () => {
+    // 屏幕旋转后原来贴边的位置可能恰好盖在房间中央。
+    thumbMoved.value = false
+  },
+)
 const thumbStyle = computed(() => {
   const { x, y, width } = thumbFrame.value
   return { left: `${x}px`, top: `${y}px`, width: `${width}px` }
@@ -222,9 +249,26 @@ const onThumbMapEnd = (e) => {
   padding: 0;
   align-items: center;
   justify-content: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
   cursor: grab;
   border-radius: 10px 10px 0 0;
   background: rgba(184, 140, 110, 0.12);
+}
+.fp-thumb-drag span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fp-thumb-drag svg {
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.fp-thumb.is-collapsed .fp-thumb-chevron {
+  transform: rotate(180deg);
 }
 .fp-thumb.is-collapsed .fp-thumb-drag {
   border-radius: 10px;
@@ -242,16 +286,21 @@ const onThumbMapEnd = (e) => {
 .fp-thumb-map {
   width: 100%;
   display: block;
+  border-radius: 0 0 10px 10px;
   cursor: pointer;
 }
+.fp-thumb-map > * {
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
 .fp-thumb-room {
-  fill: rgba(184, 140, 110, 0.15);
-  stroke: rgba(139, 115, 85, 0.5);
-  stroke-width: 1;
+  fill: rgba(var(--color-brand-rgb), 0.12);
+  stroke: var(--color-text-secondary);
+  stroke-width: 1.3;
 }
 .fp-thumb-furn {
   fill: rgba(176, 74, 58, 0.2);
-  stroke: rgba(176, 74, 58, 0.5);
+  stroke: var(--color-text-secondary);
   stroke-width: 0.8;
 }
 .fp-thumb-item {

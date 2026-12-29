@@ -54,10 +54,11 @@ if [[ "$TARGET" != web* ]]; then python ci_android_login.py; fi
 # Persist all findings. A missing page or a flagged route must never count as a successful run.
 if [[ "$GROUPS_TO_CHECK" != "$hosted" ]]; then collect "$native" || status=1; fi
 if [[ "$TARGET" == web* || "$GROUPS_TO_CHECK" == "$hosted" ]]; then
+  # 手机和平板都在大批 WebView 页面之间释放模拟器资源，重启前仍检查崩溃和 ANR。
   collect standalone,embedded || status=1
-  if [[ "$TARGET" == android-tablet-* ]]; then bash ci_avd.sh restart; fi
+  if [[ "$TARGET" == android-* ]]; then bash ci_avd.sh restart; fi
   collect game-pages || status=1
-  if [[ "$TARGET" == android-tablet-* ]]; then bash ci_avd.sh restart; fi
+  if [[ "$TARGET" == android-* ]]; then bash ci_avd.sh restart; fi
   collect matches,players,links || status=1
 fi
 if [[ "$TARGET" == web ]]; then python check_pwa.py || status=1; fi

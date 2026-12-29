@@ -35,6 +35,8 @@ TARGET = {
     "home": "家人动态|家庭动态|家庭首页|QA Family",
     "weather": "湿度|预报|气温|体感温度",
     "book": "账本|本月|收入|支出",
+    # 游戏大厅已改用原生分类卡片，管理入口与具体游戏仍由 WebView 承载。
+    "games": r"(?=.*一起玩与管理)(?=.*动作\s*·\s*[1-9]\d*)(?=.*益智\s*·\s*[1-9]\d*)(?=.*棋类\s*·\s*[1-9]\d*)",
     "book-new": r"(?=.*记一笔)(?=.*金额)(?=.*转账)(?=.*日期)(?=.*保存)",
     "plan": "日历|清单",
     "agenda": "近期|清单",
@@ -256,7 +258,7 @@ def inspect_tree(tree, label, package):
 FORMAT_LINKS = {"/bit-pouch/tools/markup", "/bit-pouch/tools/json", "/bit-pouch/tools/format"}
 
 
-VIEWPORT_TOOLS = {"/games", "/kada", "/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
+VIEWPORT_TOOLS = {"/kada", "/tools/light-lab", "/tools/gba", "/tools/flash", "/wallpaper"}
 CARD_LOBBIES = {"/games/guandan", "/games/baohuang", "/games/gouji"}
 BOARDS = {"/games/2048", "/games/huarong", "/games/eight-ball", "/games/chinese-checkers", "/games/gomoku", "/games/mahjong"}
 CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES}, **{path: " board" for path in BOARDS},
@@ -264,7 +266,7 @@ CONTENT_PROOF = {**{path: " card" for path in CARD_LOBBIES}, **{path: " board" f
                  "/games/mahjong3d": " rules", "/games/embed/bubble": " menu", "/wallpaper": " clock", "/kada": " product"}
 # 仅列入 WebView 中检查了具体内容的页面。普通页面仍以无障碍文字检测误跳转。
 CONTENT_VERIFIED = {
-    "tools-light-lab", "games-homestead", "wallpaper", "kada", "games",
+    "tools-light-lab", "games-homestead", "wallpaper", "kada",
     "games-2048", "games-huarong", "games-pool", "games-eight-ball", "games-chinese-checkers", "games-gomoku", "games-mahjong",
     "games-play", "games-web", "games-flash", "games-ludo", "games-sudoku", "games-mahjong3d",
     "games-embed-space-cadet", "games-embed-bubble", "games-petlink", "games-spider",
@@ -322,7 +324,7 @@ def confirmed_render(log, path, mode, started):
     """只接受同进程、打开页面之后、最终路由和明暗都匹配的绘制记录。"""
     if path == PAGES["more"]["library-reader"] and mode.startswith("phone-"):
         path = "/library/reader"
-    elif path not in FORMAT_LINKS and path not in VIEWPORT_TOOLS and not re.fullmatch(r"/games/[a-z0-9/-]+", path):
+    elif path not in FORMAT_LINKS and path not in VIEWPORT_TOOLS and not re.fullmatch(r"/games(?:/[a-z0-9/-]+)?", path):
         return False
     expected = {"/games/pool": "/games/eight-ball", "/games/solitaire": "/games/cards/klondike",
                 "/games/spider": "/games/cards/spider"}.get(path, path)
@@ -525,10 +527,10 @@ class ReviewDevice:
             self.shell(f"{self.guard}; input tap {tap_position(matches[0])}; sleep .4")
 
         if label == "book-new":
-            start = wait_for("增加10 元", "转账", "保存")
-            tap(start, "增加10 元")
-            added = wait_for("10.00", "减少10 元")
-            tap(added, "减少10 元")
+            start = wait_for("增加 10 元", "转账", "保存")
+            tap(start, "增加 10 元")
+            added = wait_for("10.00", "减少 10 元")
+            tap(added, "减少 10 元")
             changed = wait_for("0.01", "转账")
             tap(changed, "转账")
             moved = wait_for("转出账户", "转入账户", "支出")

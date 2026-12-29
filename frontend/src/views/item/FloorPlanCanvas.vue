@@ -1,5 +1,10 @@
 <template>
-  <div class="fp-canvas" ref="wrapRef" :class="['sheet-' + styleMode, { 'sheet-underlay': !!shownImageUrl, 'sheet-pan': spaceHeld }]">
+  <div
+    class="fp-canvas"
+    ref="wrapRef"
+    :style="wrapSize.h ? { '--fp-layer-room': Math.max(56, wrapSize.h - 78) + 'px' } : null"
+    :class="['sheet-' + styleMode, { 'sheet-underlay': !!shownImageUrl, 'sheet-pan': spaceHeld }]"
+  >
     <svg
       ref="svgRef"
       tabindex="-1"
@@ -723,7 +728,7 @@
     </div>
     <!-- 缩略图(迷你地图):右上角悬浮,可折叠成横条;拖拽手柄单击切换折叠/展开,拖动移动位置 -->
     <FloorPlanThumb
-      v-if="showThumb && !drawingTool && wrapSize.w >= 520 && wrapSize.h >= 320"
+      v-if="showThumb && !drawingTool && wrapSize.w > 0 && wrapSize.h > 0"
       :rooms="roomsLocal"
       :furnitures="renderedFurniture"
       :items="absItems"
@@ -1116,6 +1121,8 @@ const wrapSize = ref({ w: 0, h: 0 })
 
 // 缩略图平移画板:回写世界平移量(等价原缩略图内部直接修改 view.tx/ty)
 const onThumbPan = ({ tx, ty }) => {
+  stopFocusTween()
+  manualView = true
   view.value.tx = tx
   view.value.ty = ty
 }
@@ -2865,13 +2872,21 @@ defineExpose({
   closeSnaps,
   hasGesture: () => !!drag.value || pointers.size > 0,
   interruptGesture,
-  snapshotView: () => ({ ...view.value }),
+  // 自动适配只记模式。手动视图记世界坐标中心，切层期间即使旋转屏幕也能找回原位置。
+  snapshotView: () => {
+    if (!manualView) return { fit: true }
+    const { k, tx, ty } = view.value
+    const { w, h } = wrapSize.value
+    return { k, x: (w / 2 - tx) / k, y: (h / 2 - ty) / k }
+  },
   restoreView: (v) => {
-    if (v?.k > 0) {
-      stopFocusTween()
-      manualView = true
-      view.value = { ...v }
-    }
+    if (v?.fit) return fit()
+    if (!(v?.k > 0)) return
+    if (imgLoading.value) return focusPoint(v.x, v.y, v.k)
+    stopFocusTween()
+    manualView = true
+    const { w, h } = wrapSize.value
+    view.value = { k: v.k, tx: w / 2 - v.x * v.k, ty: h / 2 - v.y * v.k }
   },
 
   resumeOutline,
@@ -3031,6 +3046,7 @@ defineExpose({
   overflow-wrap: anywhere;
 }
 .fp-canvas {
+  --fp-layer-room: 310px;
   min-width: 0;
   min-height: 0;
   flex: 1;
@@ -3059,6 +3075,11 @@ defineExpose({
 }
 .fp-floor-enter-from-above {
   animation: fpFloorEnterFromAbove 0.5s ease-out 0.05s both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fp-svg[class*='fp-floor-'] {
+    animation: none;
+  }
 }
 @keyframes fpFloorExitUp {
   0% {

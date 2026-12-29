@@ -98,12 +98,15 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
   color: white;
   font-weight: 600;
 }
+.plan-layers:has(.plan-layer-pop) {
+  z-index: calc(var(--z-content) + 1);
+}
 .plan-layer-pop {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   width: min(244px, 76vw);
-  max-height: min(65dvh, 310px);
+  max-height: min(65dvh, 310px, var(--fp-layer-room));
   padding: 10px;
   overflow: auto;
   overscroll-behavior: contain;
@@ -142,11 +145,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside, true)
   .plan-layers {
     top: 6px;
     left: 6px;
-  }
-}
-@media (max-height: 490px) {
-  .plan-layer-pop {
-    max-height: calc(100dvh - 164px);
   }
 }
 </style>

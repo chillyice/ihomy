@@ -532,6 +532,16 @@ def floor_plan(page, sandbox, expect):
     touch = sandbox.form not in ("desktop", "mac")
     overview = page.locator(".fp-thumb-map")
     fit = page.locator(".fp-fit")
+    # 缩略图为每套房独立保存的可选图层。走真实入口，切层和旋转屏幕后仍应可用。
+    toggle = page.locator(".plan-layer-button")
+    toggle.tap() if touch else toggle.click()
+    panel = page.locator(".plan-layer-pop")
+    option = panel.get_by_role("checkbox", name="缩略图", exact=True)
+    option.check()
+    expect(option).to_be_checked()
+    toggle.tap() if touch else toggle.click()
+    expect(panel).to_be_hidden()
+    expect(overview).to_be_visible()
     for floor in ("-1F", "1F"):
         page.locator(".fp-floors").get_by_text(floor, exact=True).click()
         expect(page.locator(".fp-floor.on")).to_have_text(floor)
@@ -595,7 +605,7 @@ def floor_plan(page, sandbox, expect):
             const box = selector => document.querySelector(selector)?.getBoundingClientRect()
             const top = box('.mobile-header'), bottom = box('.mobile-tabbar'), map = box('.fp-main')
             if (!top || !bottom || !map || map.top < top.bottom - 1 || map.bottom > bottom.top + 1) return false
-            const buttons = [...document.querySelectorAll('.fp-fit, .fp-floor-row .fp-floor')]
+            const buttons = [...document.querySelectorAll('.fp-fit, .fp-floors .fp-floor')]
             return buttons.length === 3 && buttons.every(button => {
                 const b = button.getBoundingClientRect()
                 return button.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2))
@@ -610,7 +620,34 @@ def floor_plan(page, sandbox, expect):
         fit.tap()
         page.wait_for_function(CONTENT_PROBES["item"])
         assert abs(page.evaluate("window.scrollY")) < 2
+        # 再手动定位地下室左墙，换层后转回竖屏。自动适配随画布变化，手动视图保留中心和倍率。
+        def choose_floor(label):
+            page.locator(".fp-floors").get_by_text(label, exact=True).tap()
+            expect(page.locator(".fp-floor.on")).to_have_text(label)
+
+        choose_floor("-1F")
+        page.wait_for_function(CONTENT_PROBES["item"])
+        room = page.locator("svg.fp-svg polygon.fp-room").first
+        # 同一几何口径，避免把浏览器返回的墙线描边宽度算进缩放倍率。
+        height = room.evaluate("el => el.getBoundingClientRect().height")
+        overview.tap(position={"x": 20, "y": 45})
+        centered = """height => {
+            const svg = document.querySelector('.fp-canvas svg.fp-svg')
+            const box = svg?.getBoundingClientRect()
+            const wall = svg?.querySelector('polygon.fp-room')?.getBoundingClientRect()
+            return wall && !svg.matches('[class*="fp-floor-"]') && Math.abs(wall.left - box.left - box.width / 2) < 3
+              && Math.abs(wall.height - height) < 2
+        }"""
+        page.wait_for_function(centered, arg=height)
+        choose_floor("1F")
+        page.wait_for_function(CONTENT_PROBES["item"])
         page.set_viewport_size(portrait)
+        page.wait_for_function(CONTENT_PROBES["item"])
+        choose_floor("-1F")
+        page.wait_for_function(centered, arg=height)
+        fit.tap()
+        page.wait_for_function(CONTENT_PROBES["item"])
+        choose_floor("1F")
         page.wait_for_function(CONTENT_PROBES["item"])
     assert not sandbox.actions
 
@@ -1120,7 +1157,7 @@ def mindmap(page, sandbox, expect):
     page.wait_for_timeout(2100)
     assert action not in sandbox.actions
     expect(page.locator(".mm-save-state.saved")).to_be_visible()
-    page.locator(".mm-right > button.el-button--primary").click()
+    page.locator(".mm-save > button.el-button--primary").click()
     first = sandbox.held(page, *action)
     assert first.request.post_data_json["baseUpdatedAt"] == "2026-03-01T10:00:00"
     await_title = "早餐的新名字"
@@ -1146,7 +1183,12 @@ def mindmap(page, sandbox, expect):
     rename("退出前的修改")
     pending = sandbox.held(page, *action, count=4)
     assert pending.request.post_data_json["baseUpdatedAt"] == "2026-03-01T10:00:03"
-    page.locator(".mm-topbar > button").first.click()
+    # 桌面返回列表，手机通过底栏离开，二者都必须等当前保存完成后才退出。
+    back = page.locator(".mm-topbar > button.desktop-hint")
+    if back.is_visible():
+        back.click()
+    else:
+        page.locator('.mobile-tabbar button[data-home="true"]').tap()
     page.wait_for_timeout(160)
     expect(page.locator(".mm-title-text")).to_have_text("退出前的修改")
     reply(pending, {"updatedAt": "2026-03-01T10:00:04"})

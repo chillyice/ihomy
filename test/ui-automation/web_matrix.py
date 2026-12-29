@@ -163,12 +163,15 @@ CONTENT_PROBES = {
     "item": """() => {
       const svg = document.querySelector('.fp-canvas svg.fp-svg')
       const room = svg?.querySelector('polygon.fp-room')?.getBoundingClientRect()
-      if (!room || !svg.querySelector('.fp-room-label')) return false
+      if (!room || svg.matches('[class*="fp-floor-"]') || !svg.querySelector('.fp-room-label')) return false
       const box = svg.getBoundingClientRect()
-      const coverage = Math.max(room.width / box.width, room.height / box.height)
-      return box.width > 100 && box.height > 100 && coverage > .81 && coverage < .89
-        && Math.abs(room.left + room.width / 2 - box.left - box.width / 2) < box.width * .03
-        && Math.abs(room.top + room.height / 2 - box.top - box.height / 2) < box.height * .03
+      // 默认标尺要完整露出。窄屏和横屏由标尺边距限制，较大画布由 85% 上限限制。
+      const margin = Math.min(32, box.width / 9, box.height / 6)
+      const dx = Math.min(.85 * box.width, box.width - 2 * margin) - room.width
+      const dy = Math.min(.85 * box.height, box.height - 2 * margin) - room.height
+      return box.width > 100 && box.height > 100 && Math.abs(Math.min(dx, dy)) < 2
+        && Math.abs(room.left + room.width / 2 - box.left - box.width / 2) < 2
+        && Math.abs(room.top + room.height / 2 - box.top - box.height / 2) < 2
     }""",
     "cascade": """() => [...document.querySelectorAll('.pc-overlay .leaf-card img')].some(image => {
         if (!image.complete || image.naturalWidth < 1) return false;

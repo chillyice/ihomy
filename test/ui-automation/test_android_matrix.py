@@ -233,9 +233,40 @@ class MatrixTests(unittest.TestCase):
             self.assertFalse(matrix.confirmed_render(record + " board", "/games/mahjong", "phone-dusk", 1100))
             self.assertTrue(matrix.confirmed_render(record + " board", path, "phone-dusk", 1100))
 
-    def test_games_needs_current_categories_not_a_previous_page_or_retry(self):
+    def test_native_book_amount_preserves_currency_spacing_and_never_taps_save(self):
+        def snapshot(*labels):
+            nodes = "".join(
+                f'<node package="{self.pkg}" {attr}="{value}" bounds="[{i * 40},0][{i * 40 + 40},40]"/>'
+                for i, (attr, value) in enumerate(labels)
+            )
+            return ("<hierarchy>" + nodes + "</hierarchy>").encode()
+
+        views = [
+            snapshot(("content-desc", "增加 10 元"), ("text", "转账"), ("text", "保存")),
+            snapshot(("text", "10.00"), ("content-desc", "减少 10 元")),
+            snapshot(("text", "0.01"), ("text", "转账")),
+            snapshot(("text", "转出账户"), ("text", "转入账户"), ("text", "支出")),
+            snapshot(("text", "账户"), ("text", "0.01")),
+        ]
+        with patch.object(self.device, "call", side_effect=views), patch.object(self.device, "shell") as actions:
+            self.device.probe_editor("book-new")
+        self.assertEqual([call.args[0].split("; input ")[-1].split(";")[0] for call in actions.call_args_list],
+                         ["tap 20 20", "tap 60 20", "tap 60 20", "tap 100 20", "keyevent 4"])
+
+    def test_native_games_requires_management_and_populated_categories(self):
+        self.assertNotIn("/games", matrix.VIEWPORT_TOOLS)
+        self.assertNotIn("games", matrix.CONTENT_VERIFIED)
+        for label, valid in (("小游戏 一起玩与管理 动作 · 1 益智 · 7 棋类 · 4", True),
+                             ("小游戏 一起玩与管理", False),
+                             ("动作 · 1 益智 · 7 棋类 · 4", False),
+                             ("一起玩与管理 动作 · 0 益智 · 7 棋类 · 4", False)):
+            with self.subTest(label=label):
+                tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{label}"/></hierarchy>')
+                _, flags = matrix.inspect_tree(tree, "games", self.pkg)
+                self.assertEqual(not flags, valid)
+
+    def test_hosted_games_needs_current_categories_not_a_previous_page_or_retry(self):
         proof = "73218 dawn /games visible"
-        self.assertIn("games", matrix.CONTENT_VERIFIED)
         self.assertFalse(matrix.confirmed_render(proof, "/games", "tablet-dawn", 73108))
         self.assertFalse(matrix.confirmed_render(proof + " product", "/games", "tablet-dawn", 73108))
         self.assertTrue(matrix.confirmed_render(proof + " categories", "/games", "tablet-dawn", 73108))
