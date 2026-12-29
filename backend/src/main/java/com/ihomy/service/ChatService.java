@@ -36,6 +36,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class ChatService {
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private PushSignal.Publisher push;
 
     private final ChatMessageMapper messageMapper;
     private final com.ihomy.mapper.StoreCaseMapper protections;
@@ -245,6 +247,7 @@ public class ChatService {
         // 应用侧写入发送时间:insert 后实体直接可广播(依赖 DB DEFAULT 回填的话实体里恒为 null)
         m.setCreatedAt(java.time.LocalDateTime.now());
         messageMapper.insert(m);
+        if (push != null) push.emit(new PushSignal(PushSignal.Kind.ROOM, familyId, null, senderId));
         return view(m);
     }
 
@@ -452,7 +455,9 @@ public class ChatService {
         requireCanChat(senderId, recipientId);
         if (protections.communicationDenied(recipientId, senderId, "DM_DENY"))
             throw new IllegalArgumentException("BAD_TARGET");
-        return persistDm(senderId, recipientId, msgType, content, payload);
+        var saved = persistDm(senderId, recipientId, msgType, content, payload);
+        if (push != null) push.emit(new PushSignal(PushSignal.Kind.DM, null, recipientId, senderId));
+        return saved;
     }
 
     private Map<String, Object> persistDm(Long senderId, Long recipientId, String msgType, String content, String payload) {

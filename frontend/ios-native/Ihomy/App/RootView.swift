@@ -75,6 +75,12 @@ struct RootView: View {
                 env.activateLoggedOutSession()
             }
         }
+        .task(id: "\(env.session.sessionGeneration):\(gate.phase):\(env.session.familyScopeKey)") {
+            await DailyPush.shared.synchronize(env)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Task { await DailyPush.shared.synchronize(env) }
+        }
         .onChange(of: gate.phase) { _, phase in
             if phase == .review || phase == .restricted {
                 PhotoBackupManager.shared.detach()

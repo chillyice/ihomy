@@ -63,6 +63,11 @@ public record ReviewPlan(Path path, String host, String cycle, long family, long
                     && !FILES.equals(uploads)) return;
             // Do not let a missing override select the normal application's defaults.
             require(profile && env.getActiveProfiles().length == 1 && file != null);
+            // Review must never inherit either provider, even if a production override is mounted.
+            require(!env.getProperty("ihomy.apns.enabled", Boolean.class, false)
+                    && !env.containsProperty("ihomy.apns.key-file")
+                    && !env.containsProperty("ihomy.apns.storage-salt")
+                    && env.getProperty("ihomy.kitchen.push.private-key", "").isBlank());
             require(JDBC.equals(url) && "redis-review".equals(redis)
                     && "6379".equals(env.getProperty("spring.data.redis.port"))
                     && FILES.equals(uploads) && !env.getProperty("ihomy.store.enabled", Boolean.class, false));

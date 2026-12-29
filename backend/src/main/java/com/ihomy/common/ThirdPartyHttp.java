@@ -251,6 +251,22 @@ public final class ThirdPartyHttp {
 
     private static final HttpClient HTTP_CLIENT = HttpClient.newHttpClient();
 
+    /** Fixed production origin. Device URL, credential and payload must not enter transport logs. */
+    public static int applePush(String device, String bearer, String body) throws IOException, InterruptedException {
+        if (!device.matches("(?:[a-f0-9]{2}){16,256}")) throw new IOException("Invalid APNs device");
+        var request = HttpRequest.newBuilder(URI.create("https://api.push.apple.com/3/device/" + device))
+                .version(HttpClient.Version.HTTP_2).timeout(Duration.ofSeconds(6))
+                .header("authorization","bearer " + bearer).header("apns-topic","top.ihomy.app")
+                .header("apns-push-type","alert").header("apns-priority","10")
+                .header("apns-expiration","0").header("content-type","application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        var result = PUSH.send(request,HttpResponse.BodyHandlers.discarding());
+        if (result.version() != HttpClient.Version.HTTP_2) throw new IOException("APNs protocol mismatch");
+        Loggers.thirdParty("apns").info("APNs status={}",result.statusCode());
+        return result.statusCode();
+    }
+
+
     private static byte[] gunzip(byte[] data) throws IOException {
         try (InputStream in = new GZIPInputStream(new ByteArrayInputStream(data))) {
             return in.readAllBytes();

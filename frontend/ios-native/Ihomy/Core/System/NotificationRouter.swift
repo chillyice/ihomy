@@ -51,7 +51,14 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([.banner, .sound, .badge])
+        guard notification.request.trigger is UNPushNotificationTrigger else {
+            completionHandler([.banner, .sound, .badge])
+            return
+        }
+        let info = notification.request.content.userInfo
+        Task { @MainActor in
+            completionHandler(DailyPush.shared.accepts(info) ? [.banner, .sound] : [])
+        }
     }
 
     nonisolated func userNotificationCenter(
@@ -59,9 +66,14 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        let remote = response.notification.request.trigger is UNPushNotificationTrigger
         let info = response.notification.request.content.userInfo
         Task { @MainActor in
-            self.deliver(info)
+            if !remote {
+                self.deliver(info)
+            } else if DailyPush.shared.accepts(info), let link = info["link"] as? String {
+                self.deliver(["link": link, "scope": LocalSchedules.activeScope])
+            }
             completionHandler()
         }
     }

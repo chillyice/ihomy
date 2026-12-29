@@ -20,6 +20,8 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private PushSignal.Publisher push;
 
     private final NotificationMapper notificationMapper;
     private final SysUserRoleMapper sysUserRoleMapper;
@@ -47,6 +49,7 @@ public class NotificationService {
         if (receiverId == null || familyId == null) return false;
         if (!isFamilyMember(receiverId, familyId)) return false;
         create(receiverId, type, content, sourceId, contentType, contentId);
+        if (push != null) push.emit(new PushSignal(PushSignal.Kind.FAMILY, familyId, receiverId, null));
         return true;
     }
 

@@ -63,7 +63,12 @@ targets:
       Debug: Config/App.xcconfig
       Release: Config/App.xcconfig
     settings:
+      configs:
+        Release:
+          CODE_SIGN_ENTITLEMENTS: $(IHOMY_RELEASE_ENTITLEMENTS)
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(IHOMY_PUSH_FLAG)
       base:
+        IHOMY_RELEASE_ENTITLEMENTS: Ihomy/Resources/Ihomy.entitlements
         INFOPLIST_FILE: Ihomy/Resources/Info.plist
         CODE_SIGN_ENTITLEMENTS: Ihomy/Resources/Ihomy.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

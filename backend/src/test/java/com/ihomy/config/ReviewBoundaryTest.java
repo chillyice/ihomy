@@ -78,6 +78,13 @@ class ReviewBoundaryTest {
         assertThrows(IllegalStateException.class, () -> start(empty));
     }
 
+    @Test void reviewCannotInheritNotificationProviders() {
+        for (String property : java.util.List.of("ihomy.apns.enabled", "ihomy.apns.key-file",
+                "ihomy.apns.storage-salt", "ihomy.kitchen.push.private-key")) {
+            assertThrows(IllegalStateException.class, () -> start(environment().withProperty(property, "true")));
+        }
+    }
+
     @Test void malformedPlansFailClosed() throws Exception {
         for (String content : List.of(active.replace("ACTIVE", "PAUSED"), active.replace("ACTIVE", "RETIRED"),
                 active.replace("review.example.invalid", "ihomy.top"), active + "peer=713\n",

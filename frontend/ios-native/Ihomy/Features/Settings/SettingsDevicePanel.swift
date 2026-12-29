@@ -44,6 +44,9 @@ struct SettingsDevicePanel: View {
                 }
             }
 
+            if DailyPush.supported && !env.session.isReview {
+                DailyPushSettings().id(env.session.familyScopeKey)
+            }
             SettingsSectionCard(title: "原生能力") {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("iOS · ihomy \(AppConfig.appVersion) (\(AppConfig.buildNumber))")

@@ -51,7 +51,10 @@ struct IhomyApp: App {
                 env.handle(url: url)
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                if let url = activity.webpageURL {
+                if let url = activity.webpageURL,
+                   !env.session.isReview,
+                   ["/album", "/chat", "/kitchen", "/notification"].contains(url.path),
+                   url.absoluteString == "https://ihomy.top" + url.path {
                     env.handle(url: url)
                 }
             }

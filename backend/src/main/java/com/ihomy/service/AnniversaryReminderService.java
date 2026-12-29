@@ -26,6 +26,8 @@ import java.util.Map;
 @Service
 @RequiredArgsConstructor
 public class AnniversaryReminderService {
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private PushSignal.Publisher push;
 
     /** 未填提醒时刻时按早上 8 点发 */
     private static final LocalTime DEFAULT_REMIND_TIME = LocalTime.of(8, 0);
@@ -61,6 +63,7 @@ public class AnniversaryReminderService {
                     notificationService.create((Long) m.get("id"), "anniversary",
                             "纪念日提醒：" + a.getName() + "（" + days + " 天后）",
                             a.getId(), "anniversary", a.getId());
+                    if (push != null) push.emit(new PushSignal(PushSignal.Kind.FAMILY, a.getFamilyId(), (Long)m.get("id"), null));
                 }
             } catch (Exception e) {
                 // 单条纪念日失败不影响其他纪念日

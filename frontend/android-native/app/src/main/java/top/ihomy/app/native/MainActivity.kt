@@ -58,7 +58,11 @@ class MainActivity : ComponentActivity() {
         val data = intent.data
         if (data != null) {
             val raw = data.toString()
-            if (!coldStart || deepLinkRaw != raw) {
+            // Only exact public entry points may arrive via verified website links.
+            val website = data.scheme.equals("https", true) || data.scheme.equals("http", true)
+            val allowed = !website || listOf("/album", "/chat", "/kitchen", "/notification")
+                .any { raw == "https://ihomy.top$it" }
+            if (allowed && (!coldStart || deepLinkRaw != raw)) {
                 deepLinkRaw = raw
                 deepLinkTick++
             }

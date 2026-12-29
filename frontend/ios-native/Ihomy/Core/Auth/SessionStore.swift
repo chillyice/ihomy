@@ -230,7 +230,10 @@ final class SessionStore {
     // MARK: - 本地会话
 
     private func invalidatePendingRequests() {
-        if !isReview { PhotoBackupManager.shared.detach() }
+        if !isReview {
+            DailyPush.shared.detach(self)
+            PhotoBackupManager.shared.detach()
+        }
         sessionGeneration += 1
         accountGate.reset()
         previousAccessToken = nil

@@ -148,7 +148,7 @@ enum BackgroundRefresh {
     }
 }
 
-/// AppDelegate:注册通知代理、后台任务与 APNs 设备令牌回调(远程推送令牌留存待后端推送绑定接口就绪)。
+/// 注册通知代理与后台任务，设备标识仅传给日常订阅协调器。
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         NotificationRouter.shared.install()
@@ -167,23 +167,22 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         let token = deviceToken.map { String(format: "%02x", $0) }.joined()
-        UserDefaults.standard.set(token, forKey: "ihomy.push.deviceToken")
-        NotificationCenter.default.post(name: .ihomyPushTokenUpdated, object: token)
+        DailyPush.shared.registered(token)
     }
 
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        NSLog("[ihomy] APNs registration failed: \(error.localizedDescription)")
+        if DailyPush.supported { DailyPush.shared.registrationFailed() }
     }
 
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard DailyPush.shared.accepts(userInfo) else {
+            completionHandler(.noData)
+            return
+        }
         NotificationRouter.shared.install()
         Task {
             await BackgroundRefresh.runBackgroundSync()
             completionHandler(.newData)
         }
     }
-}
-
-extension Notification.Name {
-    static let ihomyPushTokenUpdated = Notification.Name("ihomy.push.tokenUpdated")
 }

@@ -180,13 +180,12 @@ final class AppEnvironment {
         } else {
             granted = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
         }
-        if granted {
-            registerForRemoteNotifications()
-        }
         return granted
     }
 
     func registerForRemoteNotifications() {
+        guard DailyPush.supported, !session.isReview, session.isLoggedIn,
+              session.accountGate.phase == .ready, DailyPush.shared.preferences.enabled else { return }
         UIApplication.shared.registerForRemoteNotifications()
     }
 
