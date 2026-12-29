@@ -1,10 +1,12 @@
 import SwiftUI
+import UserNotifications
 
 /// 厨房首页:今日推荐 + 按类别分组的菜谱网格,登录后显示计时、食材库与新建入口。
 /// 对应 Web `Kitchen.vue`。
 struct KitchenHomeView: View {
     @Environment(AppEnvironment.self) private var env
 
+    @State private var notificationsDenied = false
     @State private var groups: [KitchenRecipeGroup] = []
     @State private var recommend: [KitchenRecipeBrief] = []
     @State private var loading = true
@@ -29,7 +31,38 @@ struct KitchenHomeView: View {
         let palette = self.palette
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    let now = Int64(tick.date.timeIntervalSince1970 * 1000)
+                    let tasks = KitchenDishTasks.list(KitchenDishTasks.scope(env), now: now)
+                    if !tasks.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("正在烹饪 · \(tasks.count)").font(.headline)
+                            if notificationsDenied {
+                                Text("通知未开启，锁屏时可能收不到提醒").font(.footnote)
+                            }
+                            ForEach(tasks) { task in
+                                Button { goDetail(task.id) } label: {
+                                    HStack {
+                                        Image(systemName: "timer")
+                                        Text(task.label(now)).multilineTextAlignment(.leading)
+                                        Spacer()
+                                        Image(systemName: "chevron.right")
+                                    }
+                                    .frame(minHeight: 48)
+                                    .contentShape(Rectangle())
+                                }
+                                .foregroundStyle(palette.leafInk)
+                            }
+                        }
+                        .padding(.top, 16)
+                        .task {
+                            let settings = await UNUserNotificationCenter.current().notificationSettings()
+                            notificationsDenied = settings.authorizationStatus == .denied
+                        }
+                    }
+                }
                 if isLoggedIn {
+                    KitchenMealsView()
                     KitchenTimerView()
                         .padding(.top, 16)
                     toolbar(palette)

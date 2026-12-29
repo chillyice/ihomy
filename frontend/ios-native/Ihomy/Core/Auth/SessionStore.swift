@@ -21,7 +21,14 @@ final class SessionStore {
     var lastErrorMessage: String?
 
     private let http: HTTPClient
-    private let storage: SessionStoring
+    func accepts(_ client: HTTPClient) -> Bool {
+        if !isReview && client.reviewCycle == nil { return true }
+        return isReview && http.reviewCycle == client.reviewCycle
+            && http.baseURL == client.baseURL && http.urlSession === client.urlSession
+    }
+
+    private let storage: SessionStoring?
+    var isReview: Bool { http.reviewCycle != nil }
     @ObservationIgnored private var refreshTask: Task<String, Error>?
     @ObservationIgnored private var previousAccessToken: String?
     private(set) var sessionGeneration = 0
@@ -29,7 +36,12 @@ final class SessionStore {
 
     init(http: HTTPClient, storage: SessionStoring = KeychainStore.shared) {
         self.http = http
-        self.storage = storage
+        self.storage = http.reviewCycle == nil ? storage : nil
+    }
+
+    init(review: NativeReviewConnection) {
+        self.http = HTTPClient(review: review)
+        self.storage = nil
     }
 
     var isLoggedIn: Bool { state == .authenticated }
@@ -43,7 +55,7 @@ final class SessionStore {
 
     func bootstrap() {
         guard state == .booting else { return }
-        guard let data = storage.read(), let stored = try? JSONDecoder().decode(StoredSession.self, from: data) else {
+        guard let data = storage?.read(), let stored = try? JSONDecoder().decode(StoredSession.self, from: data) else {
             clearLocalSession()
             return
         }
@@ -202,7 +214,7 @@ final class SessionStore {
             let changed = familyScopeKey != oldScope || mustChangePassword
             if changed {
                 invalidatePendingRequests()
-                LocalSchedules.shared.reset()
+                resetFamilyTasks()
             }
             state = mustChangePassword ? .mustChangePassword : .authenticated
             persistSession()
@@ -218,7 +230,7 @@ final class SessionStore {
     // MARK: - 本地会话
 
     private func invalidatePendingRequests() {
-        PhotoBackupManager.shared.detach()
+        if !isReview { PhotoBackupManager.shared.detach() }
         sessionGeneration += 1
         accountGate.reset()
         previousAccessToken = nil
@@ -234,12 +246,21 @@ final class SessionStore {
         if let newUser = response.user {
             user = newUser
         }
-        if familyScopeKey != oldScope || mustChangePassword { LocalSchedules.shared.reset() }
+        if familyScopeKey != oldScope || mustChangePassword {
+            resetFamilyTasks()
+        }
         persistSession()
         state = (user?.mustChangePassword == true) ? .mustChangePassword : .authenticated
     }
 
+    private func resetFamilyTasks() {
+        guard !isReview else { return }
+        KitchenDishTasks.reset()
+        LocalSchedules.shared.reset()
+    }
+
     private func persistSession() {
+        guard let storage, !isReview else { return }
         let stored = StoredSession(accessToken: accessToken, refreshToken: refreshToken, user: user)
         if let data = try? JSONEncoder().encode(stored) {
             storage.save(data)
@@ -249,24 +270,27 @@ final class SessionStore {
     }
 
     private func clearMismatchedWidgets() {
+        guard !isReview else { return }
+        IhomyShareStore.bind(mustChangePassword || user?.id == nil ? "" : familyScopeKey)
         if mustChangePassword || IhomyPrefs.scope != familyScopeKey { WidgetCredentials.clear() }
     }
 
     func synchronizeWidgets() {
-        guard isLoggedIn, accountGate.phase == .ready else { return }
+        guard !isReview, isLoggedIn, accountGate.phase == .ready else { return }
         let stored = StoredSession(accessToken: accessToken, refreshToken: refreshToken, user: user)
         WidgetCredentials.synchronize(stored, http: http)
     }
 
     func clearLocalSession() {
         invalidatePendingRequests()
+        if !isReview { IhomyShareStore.bind("") }
         accessToken = ""
         refreshToken = ""
         user = nil
-        storage.delete()
+        storage?.delete()
         state = .loggedOut
-        LocalSchedules.shared.reset()
-        WidgetCredentials.clear()
+        resetFamilyTasks()
+        if !isReview { WidgetCredentials.clear() }
     }
 
     /// 切换家庭 / 资料更新后整体替换服务端重签的会话。

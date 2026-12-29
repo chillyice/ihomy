@@ -40,6 +40,7 @@ struct NativeMemberShell: View {
             }
         }
         if case .some(.kitchenRecipeEdit(_)) = route { return false }
+        if route == .tool("ai-playground") { return false }
         guard let path = route?.mobileWebPath else { return true }
         return !WebRouteResolver.isStandalone(path)
             && !MobileNavigation.isMobileGamePath(path)

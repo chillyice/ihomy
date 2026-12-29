@@ -18,8 +18,15 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
     @Published private(set) var notice = ""
     @Published var reading = false
 
+    @Published var noisy = true
+    @Published private(set) var trial: KitchenTrial?
+    private var roundTimeout: Task<Void, Never>?
+    private var filter = KitchenCommandFilter()
     private var foreground = false
     private var blocked = false
+    var canPrompt: Bool {
+        foreground && !blocked && !requesting && !speaking && endPhrase == nil && notice.isEmpty
+    }
     private var granted = false
     private var permission: Task<Void, Never>?
     private var idle: Task<Void, Never>?
@@ -33,6 +40,8 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
     private var recorder: AVAudioEngine?
     private var previousSession: (AVAudioSession.Category, AVAudioSession.Mode, AVAudioSession.CategoryOptions)?
     private var failures = 0
+    private var useBasicInput = false
+    private var captureMode: AVAudioSession.Mode = .measurement
 
     private let synthesizer = AVSpeechSynthesizer()
     private var utterance: AVSpeechUtterance?
@@ -50,6 +59,28 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         clearNotice?.cancel()
         notice = text
         if !text.isEmpty { clearNotice = later(6000) { $0.notice = "" } }
+    }
+
+    func startTrial(withPrefix: Bool) {
+        guard foreground, !requesting, !microphone else { return }
+        noisy = withPrefix
+        trial = KitchenTrial()
+        startMic()
+    }
+
+    private func score(_ command: KitchenCookCommand?) {
+        guard var current = trial, roundTimeout != nil else { return }
+        if command == .micOff { stopMic(); return }
+        let previous = current.round
+        current.record(command)
+        trial = current
+        if current.finished { stopMic(); return }
+        if current.round != previous {
+            roundTimeout?.cancel()
+            roundTimeout = nil
+            dropRecognition()
+            schedule()
+        }
     }
 
     func startMic() {
@@ -82,9 +113,11 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         foreground = true
         guard granted else { return }
         granted = false
+        filter = KitchenCommandFilter()
+        useBasicInput = false
         microphone = true
         refreshIdle()
-        event = Event(command: .read)
+        if trial == nil { event = Event(command: .read) }
         schedule()
     }
 
@@ -115,6 +148,9 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         requesting = false
         granted = false
         microphone = false
+        roundTimeout?.cancel()
+        roundTimeout = nil
+        if trial?.finished == false { trial = nil }
         idle?.cancel()
         dropRecognition()
         if !reason.isEmpty { message(reason) }
@@ -128,9 +164,9 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
 
     private var canListen: Bool { microphone && foreground && !speaking && !blocked && recognition == nil }
 
-    private func schedule(_ delay: Int = 450) {
+    private func schedule(_ delay: Int? = nil) {
         restart?.cancel()
-        if canListen { restart = later(delay) { $0.listen() } }
+        if canListen { restart = later(delay ?? (noisy ? 750 : 450)) { $0.listen() } }
     }
 
     private func listen() {
@@ -140,14 +176,18 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             return
         }
         let audio = AVAudioSession.sharedInstance()
+        let enhance = noisy && !useBasicInput
         do {
             previousSession = (audio.category, audio.mode, audio.categoryOptions)
-            try audio.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker, .allowBluetooth])
+            captureMode = enhance ? .voiceChat : .measurement
+            try audio.setCategory(.playAndRecord, mode: captureMode, options: [.defaultToSpeaker, .allowBluetooth])
             try audio.setActive(true)
             let engine = AVAudioEngine()
             let input = engine.inputNode
+            if enhance { try input.setVoiceProcessingEnabled(true) }
             let format = input.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else {
+                if enhance { fallBackToBasicInput(); return }
                 stopMic("没有可用的麦克风")
                 return
             }
@@ -157,6 +197,8 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             current.taskHint = .confirmation
             current.contextualStrings = ["下一步", "上一步", "再读一遍", "读用料", "全部用料", "播放原声", "播放视频",
                                          "开始计时", "暂停计时", "继续计时", "取消计时", "还剩多久", "关闭语音"]
+            current.contextualStrings += ["刚才做到哪一步了", "下一步准备什么", "下一步怎么做", "什么时候放", "放多少"]
+            if noisy { current.contextualStrings = current.contextualStrings.map { "小厨" + $0 } + ["关闭语音"] }
             recognizer = service
             request = current
             Self.install(input, current)
@@ -164,20 +206,33 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
             engine.prepare()
             try engine.start()
             listening = true
+            if let trial, roundTimeout == nil {
+                roundTimeout = later(trial.round == 0 ? 6000 : 8000) { $0.score(nil) }
+            }
             recognition = service.recognitionTask(with: current) { [weak self, weak current] result, error in
                 let text = result?.bestTranscription.formattedString
                 let final = result?.isFinal == true
+                let scores = final ? result?.bestTranscription.segments.map { $0.confidence }.filter { $0 > 0 } ?? [] : []
+                let confidence = scores.isEmpty ? nil : scores.reduce(0, +) / Float(scores.count)
+                let alternatives = final ? result?.transcriptions.dropFirst().prefix(2).map { $0.formattedString } ?? [] : []
                 let failed = error != nil
                 Task { @MainActor [weak self, weak current] in
                     guard let self, let current, self.request === current else { return }
-                    self.receive(text, final: final, failed: failed)
+                    self.receive(text, final: final, failed: failed, confidence: confidence, alternatives: alternatives)
                 }
             }
             // 短轮识别。只把最终结果交给口令解析，词尾停顿时主动结束音频以取得最终结果。
             timeout = later(45000) { $0.dropRecognition(); $0.schedule() }
         } catch {
-            stopMic("无法开启语音识别，请检查麦克风和系统语音服务")
+            if enhance { fallBackToBasicInput() }
+            else { stopMic("无法开启语音识别，请检查麦克风和系统语音服务") }
         }
+    }
+
+    private func fallBackToBasicInput() {
+        useBasicInput = true
+        dropRecognition()
+        schedule()
     }
 
     // 音频回调在实时线程上执行，不能捕获主线程的视图状态。
@@ -187,14 +242,22 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         }
     }
 
-    private func receive(_ text: String?, final: Bool, failed: Bool) {
+    private func receive(_ text: String?, final: Bool, failed: Bool, confidence: Float?, alternatives: [String]) {
         guard microphone, foreground, !blocked, !speaking else { return }
         if final, let text, !text.isEmpty {
             dropRecognition()
-            if let command = KitchenCookCommand.parse(text) {
+            if let command = filter.accept(text, noisy: noisy, confidence: confidence, now: ProcessInfo.processInfo.systemUptime, alternatives: alternatives) {
                 refreshIdle()
                 message("")
-                event = Event(command: command)
+                if trial != nil { score(command) }
+                else { event = Event(command: command) }
+            } else if filter.retry {
+                let hint = "没听清，请带上小厨再说一次"
+                message(hint)
+                if reading { say(hint) }
+            } else if noisy {
+                schedule(350)
+                return
             } else { message("没听清，可以说「下一步」或「再读一遍」") }
             schedule()
         } else if failed || final {
@@ -224,7 +287,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
         if let previousSession {
             self.previousSession = nil
             let audio = AVAudioSession.sharedInstance()
-            if audio.category == .playAndRecord && audio.mode == .measurement {
+            if audio.category == .playAndRecord && audio.mode == captureMode {
                 try? audio.setActive(false, options: .notifyOthersOnDeactivation)
                 try? audio.setCategory(previousSession.0, mode: previousSession.1, options: previousSession.2)
             }
@@ -234,6 +297,7 @@ final class KitchenRecipeSpeech: NSObject, ObservableObject, AVSpeechSynthesizer
     private func dropRecognition() {
         restart?.cancel()
         endPhrase?.cancel()
+        endPhrase = nil
         timeout?.cancel()
         stopInput()
         request = nil

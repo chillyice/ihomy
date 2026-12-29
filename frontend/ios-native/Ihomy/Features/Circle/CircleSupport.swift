@@ -609,7 +609,7 @@ struct CircleEditorView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("给圈子起个名字，例如「姥姥家」「周末搭子」。")
+                    Text("请输入圈名")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textSecondary)
                     TextField("亲友圈名称", text: $name)

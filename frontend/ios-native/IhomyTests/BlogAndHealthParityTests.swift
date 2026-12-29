@@ -3,6 +3,17 @@ import XCTest
 @testable import Ihomy
 
 final class BlogAndHealthParityTests: XCTestCase {
+    @MainActor
+    func testHealthSyncSummariesAndAutomaticRefresh() {
+        XCTAssertFalse(IhomyHealthBatch.ownerMatches("7", "8"))
+        XCTAssertTrue(IhomyHealthBatch.ownerMatches(NSNumber(value: 7), "7"))
+        XCTAssertFalse(IhomyHealthBatch.shouldRefresh(now: 4500, lastAttempt: 1000))
+        XCTAssertTrue(IhomyHealthBatch.shouldRefresh(now: 4600, lastAttempt: 1000))
+        XCTAssertEqual(AppleHealthSyncCard.summary([:]), "")
+        XCTAssertEqual(AppleHealthSyncCard.summary(["at": 5000.0, "ok": true, "requests": 0]), "暂无可读数据")
+        XCTAssertEqual(AppleHealthSyncCard.summary(["at": 5000.0, "ok": false, "requests": 1]), "部分数据未同步")
+    }
+
     func testStalledWebViewOnlyReplaysAnUnopenedFirstRouteOnce() throws {
         let local = try XCTUnwrap(AppConfig.webURL("/tools/mindmap/73001"))
         let other = try XCTUnwrap(AppConfig.webURL("/tools/mindmap/73002"))

@@ -182,7 +182,6 @@ struct SettingsClientPanel: View {
                         Task { await schedules.setNotifications(enabled, session: env.session) }
                     }
                 ))
-                SettingsTipText(text: "安排未来 30 天内最近的提醒。23:00 至次日 06:00 的通知延后到早上 06:00。")
                 if !schedules.status.isEmpty { SettingsTipText(text: schedules.status) }
                 if schedules.notificationsEnabled {
                     Button("立即同步日程") {
@@ -217,7 +216,6 @@ struct SettingsClientPanel: View {
                         Task { await deviceCalendar.setDisplay(enabled, scope: scope) }
                     }
                 ))
-                SettingsTipText(text: "仅在本机日历视图和近期清单中只读显示，数据留在设备上。")
                 divider(palette)
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -320,7 +318,6 @@ struct SettingsClientPanel: View {
             Text("导出到系统日历")
                 .font(.system(size: 14.5, weight: .medium))
                 .foregroundStyle(palette.text)
-            SettingsTipText(text: "将未来 90 天的提醒、纪念日、计划、还款日和理财到期日写入 ihomy 专用日历。")
             if !deviceCalendar.status.isEmpty { SettingsTipText(text: deviceCalendar.status) }
             HStack(spacing: 10) {
                 Button(deviceCalendar.exportEnabled ? "立即更新" : "导出未来 90 天") {
@@ -464,7 +461,6 @@ struct SettingsClientPanel: View {
                 } message: {
                     Text("将近 90 天内授权的照片备份到当前家庭。旧版用户可填写原设备的 android: 标识。留空会新建「手机备份」，同名相册不会合并。")
                 }
-                SettingsTipText(text: "回到应用时扫描近 90 天的授权照片，已排队的上传可在后台继续。")
                 if backup.queue.enabled && backup.scope == env.session.familyScopeKey {
                     Toggle("仅通过 Wi-Fi 上传", isOn: Binding(
                         get: { backup.queue.wifiOnly },

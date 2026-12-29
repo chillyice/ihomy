@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Check all App Store signatures and the shared container before saving a CI artifact."""
 import datetime
+import hashlib
 import plistlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -29,7 +31,18 @@ def check_bundle(info, signed, profile, team, bundle_id, version, build):
             raise ValueError(f"{bundle_id} unexpected signing entitlements")
 
 
-def verify(export, team, version, build):
+def check_signer(leaf, profile, expected_sha1):
+    # SHA-1 is the filing identifier. codesign verifies the actual signature.
+    fingerprint = re.sub(r"[:\s]", "", expected_sha1).lower()
+    if not re.fullmatch("[0-9a-f]{40}", fingerprint):
+        raise ValueError("Invalid filing certificate SHA-1")
+    if leaf not in profile.get("DeveloperCertificates", []):
+        raise ValueError("Signing certificate missing from profile")
+    if hashlib.sha1(leaf, usedforsecurity=False).hexdigest() != fingerprint:
+        raise ValueError("Signing certificate differs from filing")
+
+
+def verify(export, team, version, build, expected_sha1=None):
     ipa, = export.glob("*.ipa")
     with tempfile.TemporaryDirectory() as handle:
         subprocess.run(["ditto", "-x", "-k", ipa, handle], check=True)
@@ -48,6 +61,11 @@ def verify(export, team, version, build):
             ))
             signed = plistlib.loads(subprocess.check_output(["codesign", "--display", "--entitlements", "-", "--xml", bundle]))
             check_bundle(info, signed, profile, team, bundle_id, version, build)
+            if expected_sha1 is not None:
+                with tempfile.TemporaryDirectory() as output:
+                    subprocess.run(["codesign", "--display", "--extract-certificates", bundle.resolve()],
+                                   cwd=output, check=True)
+                    check_signer((Path(output) / "codesign0").read_bytes(), profile, expected_sha1)
             print(f"{bundle_id} {version} ({build}) distribution signature and app group verified")
         if expected:
             raise ValueError("Missing embedded extension")

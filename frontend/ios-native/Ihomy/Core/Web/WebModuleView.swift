@@ -12,6 +12,7 @@ struct WebModuleView: View {
     let title: String
     var query: [URLQueryItem] = []
     var onCloseCall: (() -> Void)? = nil
+    var onOfficeDraft: ((String) -> Bool)? = nil
 
     @StateObject private var model = WebContainerModel()
     @State private var confirmingImportClose = false
@@ -175,6 +176,7 @@ struct WebModuleView: View {
                 model.errorMessage = "页面地址无效"
                 return
             }
+            model.officeDraft = onOfficeDraft
             await model.start(url: url, session: env.session, theme: env.theme)
         }
     }
@@ -244,6 +246,45 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
             return
         }
         // 仅当前主框架的实验台可以请求退出。回复不包含凭据，也不接受 JS 指定的跳转地址。
+        if action == "officeDraft" || action == "officeExport" {
+            guard source.window != nil, let current = source.url, Self.trusted(current),
+                  current.path == "/tools/ai-playground", let deliver = owner.officeDraft,
+                  URLComponents(url: current, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "office", value: "1")) == true else {
+                replyHandler(["handled": false], nil)
+                return
+            }
+            if action == "officeDraft", let text = request["text"] as? String, (1...8000).contains(text.utf16.count) {
+                replyHandler(["handled": deliver(text)], nil)
+            } else if action == "officeExport", let ext = request["ext"] as? String,
+                      ["docx","xlsx","png","txt","md","csv","pdf"].contains(ext),
+                      let payload = request["data"] as? String, payload.utf8.count <= 12_000_000,
+                      let file = Data(base64Encoded: payload), !file.isEmpty {
+                replyHandler(["handled": owner.exportOffice(file, ext: ext)], nil)
+            } else { replyHandler(["handled": false], nil) }
+            return
+        }
+        if action == "mealDevice" || action == "mealAlerts" {
+            guard let current = source.url, Self.trusted(current), current.path == "/kitchen/meal" else {
+                replyHandler(nil, "Kitchen page unavailable")
+                return
+            }
+            if action == "mealDevice" {
+                replyHandler(["device": KitchenMealAlerts.device],nil)
+                return
+            }
+            guard let raw = request["plan"] as? String, raw.utf8.count <= 64000,
+                  let plan = try? JSONDecoder().decode(MealBellPlan.self,from: Data(raw.utf8)) else {
+                replyHandler(nil,"Invalid timer plan")
+                return
+            }
+            Task { @MainActor [self] in
+                guard owner.webView === source, session.sessionGeneration == generation, session.isLoggedIn,
+                      session.familyScopeKey == scope else { replyHandler(nil, "Session changed"); return }
+                let scheduled = await KitchenMealAlerts.apply(plan)
+                replyHandler(["scheduled": scheduled],nil)
+            }
+            return
+        }
         if action == "back" {
             guard source.window != nil, let current = source.url, Self.trusted(current),
                   WebRouteResolver.cleanPath(current.path) == "/tools/light-lab" else {
@@ -341,6 +382,20 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         watchdog = nil
     }
     private var pickerDelegate: DocumentPickerDelegate?
+    var officeDraft: ((String) -> Bool)?
+    func exportOffice(_ data: Data, ext: String) -> Bool {
+        guard let presenter = topViewController() else { return false }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ihomy-" + UUID().uuidString).appendingPathExtension(ext)
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
+            sheet.popoverPresentationController?.sourceView = presenter.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            presenter.present(sheet, animated: true)
+            return true
+        } catch { return false }
+    }
 
     func start(url: URL, session: SessionStore, theme: ThemeStore, recovering: Bool = false) async {
         guard HostSessionHandler.trusted(url) else {
@@ -372,7 +427,14 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         currentGeneration = session.sessionGeneration
         initialURL = url
         let configuration = WKWebViewConfiguration()
-        configuration.websiteDataStore = .nonPersistent()
+        if officeDraft != nil && url.path == "/tools/ai-playground" {
+            let key = "ihomy.office.webstore." + session.familyScopeKey
+            let identifier = UserDefaults.standard.string(forKey: key).flatMap { UUID(uuidString: $0) } ?? UUID()
+            UserDefaults.standard.set(identifier.uuidString, forKey: key)
+            configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: identifier)
+        } else {
+            configuration.websiteDataStore = .nonPersistent()
+        }
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
@@ -578,6 +640,10 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             return
         }
         if scheme == "http" || scheme == "https" {
+            guard IhomyRedirectPolicy.allows(from: AppConfig.serverOrigin, to: url) else {
+                decisionHandler(.cancel)
+                return
+            }
             if HostSessionHandler.trusted(url) || navigationAction.targetFrame?.isMainFrame == false {
                 decisionHandler(.allow)
             } else {

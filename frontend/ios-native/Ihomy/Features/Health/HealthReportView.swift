@@ -108,7 +108,7 @@ struct HealthReportView: View {
             if let stages = card.stages, !stages.isEmpty {
                 HealthSleepNightView(stages: stages, startTime: sleep?.startTime, endTime: sleep?.endTime, label: HealthReportCatalog.title(card.id))
             } else {
-                Text("这一晚只有总时长，没有分期")
+                Text("暂无睡眠分期")
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
                     .padding(.vertical, 10)

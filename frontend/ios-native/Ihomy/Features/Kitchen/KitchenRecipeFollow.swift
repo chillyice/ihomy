@@ -6,6 +6,7 @@ import SwiftUI
 struct KitchenGuideStart: Identifiable {
     let index: Int
     var media: String?
+    var restored: CookingState?
     var id: Int { index }
 }
 
@@ -18,9 +19,17 @@ struct KitchenRecipeFollow: View {
     let steps: [KitchenRecipeStep]
     let ingredients: [KitchenRecipeIngredient]
     let equipment: [KitchenRecipeEquipment]
+    private let recipeId: Int64
+    private let dishScope: String
+    private let switchDish: ((String) -> Bool)?
+    private let resumeMic: Bool
+    private let onSave: (CookingState) -> Void
+    private let restoredStep: Int?
     @State private var index: Int
     @State private var active: String?
     @StateObject private var speech = KitchenRecipeSpeech()
+    @StateObject private var probe = KitchenRecipeSpeech()
+    @State private var answers = RecipeAnswers()
     @State private var output = false
     @State private var playID = UUID()
     @State private var help = false
@@ -34,11 +43,28 @@ struct KitchenRecipeFollow: View {
     @State private var originalIdle: Bool?
     @State private var confirmExit = false
     @State private var timerIndex: Int?
+    @State private var prepLead = 0
     @State private var deadline: Date?
     @State private var left = 0
 
-    init(name: String, steps: [KitchenRecipeStep], ingredients: [KitchenRecipeIngredient],
-         equipment: [KitchenRecipeEquipment], start: KitchenGuideStart) {
+    init(recipeId: Int64, scope: String, name: String, steps: [KitchenRecipeStep], ingredients: [KitchenRecipeIngredient],
+         equipment: [KitchenRecipeEquipment], start: KitchenGuideStart, onSave: @escaping (CookingState) -> Void,
+         resumeMic: Bool = false, switchDish: ((String) -> Bool)? = nil) {
+        self.resumeMic = resumeMic
+        self.switchDish = switchDish
+        self.onSave = onSave
+        restoredStep = start.restored?.step
+        if let state = start.restored {
+            _checked = State(initialValue: Set(state.checked))
+            _timerIndex = State(initialValue: state.owner >= 0 ? state.owner : nil)
+            _prepLead = State(initialValue: state.lead)
+            let end = Date(timeIntervalSince1970: Double(state.end) / 1000)
+            let seconds = state.end > 0 ? kitchenStepTimeLeft(end, now: Date()) : state.left
+            _left = State(initialValue: seconds)
+            _deadline = State(initialValue: state.end > 0 && seconds > 0 ? end : nil)
+        }
+        self.recipeId = recipeId
+        dishScope = scope
         self.name = name
         self.steps = steps
         self.ingredients = ingredients
@@ -49,6 +75,12 @@ struct KitchenRecipeFollow: View {
     }
 
     private var palette: ThemePalette { env.theme.palette }
+    private var snapshot: CookingState {
+        CookingState(step: index, checked: checked.sorted(), owner: timerIndex ?? -1,
+                     end: deadline.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) } ?? 0,
+                     left: deadline == nil ? left : 0, lead: prepLead)
+    }
+
     private var step: KitchenRecipeStep { steps[index] }
     private var hasList: Bool { !ingredients.isEmpty || !equipment.isEmpty }
 
@@ -91,32 +123,56 @@ struct KitchenRecipeFollow: View {
         }
         .background(palette.card.ignoresSafeArea())
         .foregroundStyle(palette.text)
+        .onChange(of: snapshot) { old, state in
+            if old.end > 0, state.end == 0, state.left == 0, old.owner == state.owner,
+               old.checked == state.checked, old.step == state.step { return }
+            onSave(state)
+        }
         .onAppear {
-            if phase == .active { speech.resume() }
+            if resumeMic && phase == .active { speech.startMic() }
+            if (restoredStep ?? 0) != index { onSave(snapshot) }
+            if phase == .active { speech.resume(); probe.resume() }
             updateBlock()
             env.layout.holdRecipeShell(layoutOwner)
             if originalIdle == nil { originalIdle = UIApplication.shared.isIdleTimerDisabled }
             UIApplication.shared.isIdleTimerDisabled = true
         }
         .onDisappear {
+            probe.release()
             speech.release()
             active = nil
             env.layout.releaseRecipeShell(layoutOwner)
             if let originalIdle { UIApplication.shared.isIdleTimerDisabled = originalIdle }
             originalIdle = nil
         }
+        .task {
+            var announced = Set<String>()
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard phase == .active, speech.canPrompt else { continue }
+                let now = KitchenDishTasks.now
+                guard let due = KitchenDishTasks.list(dishScope, now: now).first(where: {
+                    $0.id != recipeId && (now - 60000...now).contains($0.end) && !announced.contains($0.notificationID)
+                }) else { continue }
+                announced.insert(due.notificationID)
+                speech.message(due.label(now))
+                if speech.reading || speech.microphone { speech.say(due.label(now)) }
+            }
+        }
         .task(id: deadline) {
             guard let end = deadline else { return }
             while !Task.isCancelled, deadline == end {
-                tick()
+                tick(allowPreparation: true)
                 if left == 0 { break }
                 try? await Task.sleep(for: .milliseconds(250))
             }
         }
         .onChange(of: phase) { _, next in
-            if next == .active { speech.resume(); tick() }
-            else { speech.leaveForeground(background: next == .background) }
+            if next == .active { speech.resume(); probe.resume(); tick() }
+            else { probe.leaveForeground(background: next == .background); speech.leaveForeground(background: next == .background) }
         }
+        .onChange(of: index) { _, _ in answers.reset() }
+        .onChange(of: speech.microphone) { _, _ in answers.reset() }
         .onChange(of: speech.event) { _, event in
             if let event, speech.microphone, phase == .active, !output, !zoom, !help, !confirmExit { handle(event.command) }
         }
@@ -124,11 +180,13 @@ struct KitchenRecipeFollow: View {
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { note in
             if let type = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                type == AVAudioSession.InterruptionType.began.rawValue {
+                probe.stopMic()
                 speech.stopMic()
                 speech.stopSpeech()
             }
         }
         .sheet(isPresented: $help, onDismiss: {
+            probe.stopMic()
             updateBlock()
             if enableAfterHelp {
                 enableAfterHelp = false
@@ -138,13 +196,13 @@ struct KitchenRecipeFollow: View {
         }) { voiceHelp }
         .alert("计时还未结束", isPresented: $confirmExit) {
             Button("继续跟做", role: .cancel) {}
-            Button("结束计时并退出", role: .destructive) { dismiss() }
+            Button("完成并结束计时", role: .destructive) { finish() }
         }
     }
 
     private func header(_ wide: Bool, inline: Bool, replaceTitle: Bool) -> some View {
         HStack(spacing: 8) {
-            action("退出") { close() }
+            action("暂离") { close() }
             if !replaceTitle {
                 Text(name).font(wide ? .title2.bold() : .headline).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -163,7 +221,7 @@ struct KitchenRecipeFollow: View {
         HStack(spacing: 8) {
             let reading = speech.reading || speech.speaking
             let readTitle = speech.speaking ? "朗读中" : speech.reading ? "朗读已开" : "朗读步骤"
-            let micTitle = speech.listening ? "正在听" : speech.microphone ? "语音已开" : speech.requesting ? "授权中" : "语音控制"
+            let micTitle = speech.listening ? (speech.noisy ? "小厨在听" : "正在听") : speech.microphone ? "语音已开" : speech.requesting ? "授权中" : "语音控制"
             voiceButton(readTitle, icon: "speaker.wave.2", selected: reading) {
                 if reading {
                     speech.reading = false
@@ -196,13 +254,43 @@ struct KitchenRecipeFollow: View {
         .buttonStyle(.plain)
     }
 
+    private var testing: Bool { probe.requesting || probe.microphone }
+
+    @ViewBuilder private var trialPanel: some View {
+        if testing, let sample = probe.trial, !sample.finished {
+            Text(!probe.listening ? "准备收音…" : sample.round == 0 ? "先保持安静 6 秒，让厨房声音继续" : "第 \(sample.round) / 3 句，照着说")
+            if sample.round > 0 {
+                Text((probe.noisy ? "小厨，" : "") + ["", "下一步", "读用料", "计时三分钟"][sample.round])
+                    .font(.title.bold()).foregroundStyle(palette.leafInk)
+            }
+            Text("只做识别，不会翻步或计时。试音结束自动关麦。")
+        } else {
+            if let sample = probe.trial, sample.finished {
+                Text("试音完成 · \(probe.noisy ? "嘈杂模式" : "普通模式")\n正确 \(sample.hits)/3　听错 \(sample.wrong)　未识别 \(sample.misses)　环境误触 \(sample.ambient)")
+                    .font(.headline).foregroundStyle(palette.leafInk)
+                if sample.hits < 3 || sample.ambient > 0 { Text("靠近设备，避开风口和水槽，再试一次。") }
+            }
+            if !probe.notice.isEmpty { Text(probe.notice) }
+            action(probe.trial?.finished == true ? "重新试音" : "厨房试音 · 3 句", expanded: true) {
+                probe.startTrial(withPrefix: speech.noisy)
+            }
+        }
+    }
+
     private var voiceHelp: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Label("语音跟做", systemImage: "mic.fill").font(.title2.bold())
-                    Text("开启后会自动朗读每一步。看到「正在听」时，直接说出一句口令。")
+                    if !testing { Toggle("嘈杂模式", isOn: $speech.noisy).font(.headline) }
+                    if !speech.microphone { trialPanel }
+                    Text(speech.noisy
+                         ? "开启后先读当前步骤。看到「小厨在听」时连着说「小厨，下一步」。每句都带「小厨」，关闭语音除外。"
+                         : "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。")
                     VStack(alignment: .leading, spacing: 10) {
+                        Text("刚才做到哪一步了？　下一步准备什么？")
+                        Text("盐放多少？　鸡蛋什么时候放？")
+                        Text("下一步怎么做？（只预读）")
                         Text("上一步　下一步　跳到第三步")
                         Text("再读一遍　读用料　全部用料")
                         Text("播放原声　播放视频")
@@ -214,15 +302,16 @@ struct KitchenRecipeFollow: View {
                     .padding(16).frame(maxWidth: .infinity, alignment: .leading)
                     .foregroundStyle(palette.leafInk)
                     .background(palette.leafWash, in: RoundedRectangle(cornerRadius: 14))
-                    Text("朗读与语音控制可分别关闭。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。")
+                    Text("计时满 30 秒，临近结束会提示下一步食材。关闭朗读后只显示备料提示。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。")
                     Text("系统语音服务可能联网处理语音。ihomy 不保存口令。只想听做法，可以直接点「朗读步骤」。")
                         .font(.subheadline).foregroundStyle(palette.textSecondary)
                 }
                 .padding(22)
             }
             HStack {
-                action(speech.microphone ? "回到跟做" : "暂不开启") { help = false }
-                if !speech.microphone {
+                if testing { action("结束试音") { probe.stopMic() } }
+                else { action(speech.microphone ? "回到跟做" : "暂不开启") { help = false } }
+                if !speech.microphone && !testing {
                     action("开启语音控制", prominent: true) { enableAfterHelp = true; help = false }
                 }
             }
@@ -450,7 +539,25 @@ struct KitchenRecipeFollow: View {
     }
 
     private func handle(_ command: KitchenCookCommand) {
+        if case .ask(let question) = command {
+            speech.say(answers.answer(question, steps: steps, index: index, all: ingredients))
+            return
+        }
+        answers.reset()
         switch command {
+        case .ask: break
+        case .switchDish(let target):
+            if switchDish?(target) != true { speech.say("请说出今日菜单中的完整菜名") }
+        case .dishes:
+            let now = KitchenDishTasks.now
+            let rows = KitchenDishTasks.list(dishScope, now: now)
+            speech.say(rows.isEmpty ? "没有菜品在计时" : rows.prefix(3).map { $0.label(now, spoken: true) }.joined(separator: "。"))
+        case .progress:
+            let remaining = deadline.map { kitchenStepTimeLeft($0, now: Date()) } ?? left
+            speech.say(KitchenPrompts.progress(steps, index: index, owner: timerIndex, left: remaining, running: deadline != nil))
+        case .prepare:
+            speech.say(KitchenPrompts.preparation(steps, after: index)
+                       ?? (index == steps.count - 1 ? "已经是最后一步" : "下一步没有单独列出食材"))
         case .next:
             if index == steps.count - 1 { speech.say("已经是最后一步") } else { move(1) }
         case .previous:
@@ -480,7 +587,7 @@ struct KitchenRecipeFollow: View {
             speech.stopMic()
             speech.say("麦克风已关闭")
         case .help:
-            speech.say("可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
+            speech.say(speech.noisy ? "可以问，小厨哪个菜快好了，小厨刚才做到哪一步了，小厨下一步准备什么，小厨盐放多少，小厨鸡蛋什么时候放，小厨下一步怎么做。说小厨下一步才会翻步。关闭语音可以直接说。" : "可以说，上一步，下一步，再读一遍，读用料，开始计时，还剩多久，或者关闭语音")
         case .start, .pause, .resume, .cancel, .time, .acknowledge:
             let wasRunning = deadline != nil
             tick()
@@ -497,6 +604,7 @@ struct KitchenRecipeFollow: View {
         case .start(let seconds):
             timerIndex = index
             left = seconds ?? step.timer_seconds
+            prepLead = KitchenPrompts.preparationLead(left)
             deadline = Date().addingTimeInterval(Double(left))
         case .pause:
             tick()
@@ -504,6 +612,7 @@ struct KitchenRecipeFollow: View {
         case .resume:
             deadline = Date().addingTimeInterval(Double(left))
         case .cancel:
+            prepLead = 0
             timerIndex = nil
             deadline = nil
             left = 0
@@ -511,9 +620,17 @@ struct KitchenRecipeFollow: View {
         }
     }
 
-    private func tick() {
+    private func tick(allowPreparation: Bool = false) {
         guard let deadline else { return }
         left = kitchenStepTimeLeft(deadline, now: Date())
+        if allowPreparation, left >= 10, left <= prepLead, timerIndex == index, speech.canPrompt {
+            prepLead = 0
+            if let prep = KitchenPrompts.preparation(steps, after: index) {
+                let hint = "还剩\(KitchenPrompts.duration(left))，\(prep)"
+                speech.message(hint)
+                if speech.reading { speech.say(hint) }
+            }
+        }
         if left == 0 {
             self.deadline = nil
             showList = false
@@ -524,17 +641,25 @@ struct KitchenRecipeFollow: View {
             play(nil)
             AudioServicesPlayAlertSound(1005)
             if let timerIndex, speech.reading || speech.microphone {
-                speech.say("第\(timerIndex + 1)步，时间到")
+                speech.say("\(name)，第\(timerIndex + 1)步，时间到")
             }
         }
     }
 
     private func close() {
-        if timerIndex != nil && left > 0 { play(nil); confirmExit = true } else { dismiss() }
+        dismiss()
+    }
+
+    private func finish() {
+        onSave(CookingState(step: -1))
+        dismiss()
     }
 
     private func move(_ by: Int) {
-        if index + by == steps.count { close(); return }
+        if index + by == steps.count {
+            if timerIndex != nil && left > 0 { play(nil); confirmExit = true } else { finish() }
+            return
+        }
         guard steps.indices.contains(index + by) else { return }
         speech.block(true)
         showList = false

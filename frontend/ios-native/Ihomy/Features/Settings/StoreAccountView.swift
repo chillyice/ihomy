@@ -21,6 +21,7 @@ struct StorePlanEntry: Decodable, Identifiable {
 }
 
 struct StorePreview: Decodable {
+    var reviewDisposable: Bool? = nil
     let version: String
     let plan: [StorePlanEntry]
     let photos: Int?
@@ -145,6 +146,7 @@ struct StoreProfile: Decodable {
     let verified: Bool?
     let minor: Bool?
     let hasReviewer: Bool?
+    let canQueueDeletion: Bool?
     let families: [StoreFamilyRef]?
     let members: [StoreMember]?
     let cases: [StoreProfileCase]?
@@ -471,9 +473,24 @@ struct StoreAccountContent: View {
                 }
             }
 
+            let previous = Set((profile.cases ?? []).compactMap { item -> Int64? in
+                guard item.actorId == profile.userId, item.state == "ACTIVE",
+                      CommunicationChoices.kinds.contains(item.kind ?? ""), let peer = item.subjectId,
+                      !others.contains(where: { $0.id == peer }) else { return nil }
+                return peer
+            })
+            if !previous.isEmpty {
+                SettingsSectionCard(title: "通信保护") {
+                    ForEach(previous.sorted(), id: \.self) { peer in
+                        CommunicationChoices(profile: profile, peer: peer, restoreOnly: true) { kind, note in
+                            Task { await act(kind, target: peer, note: note) }
+                        }.disabled(busy)
+                    }
+                }
+            }
             if !others.isEmpty {
                 SettingsSectionCard(title: "家庭成员") {
-                    SettingsTipText(text: "对家庭成员进行屏蔽、举报、转让家长或未成年人监护配对。")
+                    SettingsTipText(text: "屏蔽只在当前家庭的日程、任务列表和相册中隐藏相关内容，不拦截私聊和来电。举报会提交给系统审核人，不会自动屏蔽。也可在这里移交家长或进行监护配对。")
                     ForEach(others) { member in
                         VStack(alignment: .leading, spacing: 8) {
                             Button {
@@ -499,6 +516,9 @@ struct StoreAccountContent: View {
                             }
                             .buttonStyle(.plain)
                             if expandedMemberId == member.id {
+                                CommunicationChoices(profile: profile, peer: member.id) { kind, note in
+                                    Task { await act(kind, target: member.id, note: note) }
+                                }.disabled(busy)
                                 memberActions(member, me: me, palette: palette)
                             }
                             if member.id != others.last?.id {
@@ -738,6 +758,9 @@ struct StoreAccountContent: View {
             Text(OpsStoreText.impact)
                 .font(.caption)
                 .foregroundStyle(palette.textTertiary)
+            if profile?.hasReviewer == false && profile?.canQueueDeletion == true {
+                SettingsTipText(text: "当前没有其他可用的系统管理员。可先登记、查询或撤回，须经另一位管理员复核后才能删除。请保留回执，超过 7 天未处理请联系 chillyice@live.com，勿发送密码或回执。")
+            }
             if pending {
                 Text("已有待审核的注销申请，可以撤回或查询处理进度。")
                     .font(.footnote)
@@ -745,7 +768,7 @@ struct StoreAccountContent: View {
                 SettingsInlineButton(title: "撤回注销申请", icon: "arrow.uturn.backward") {
                     Task { await act("WITHDRAW", target: nil, note: nil) }
                 }
-            } else if profile?.hasReviewer == false {
+            } else if profile?.hasReviewer == false && profile?.canQueueDeletion != true {
                 SettingsTipText(text: "当前没有可处理注销申请的审核人,请联系家长或运维人员。")
             } else if let preview {
                 VStack(alignment: .leading, spacing: 6) {
@@ -1085,7 +1108,7 @@ struct StoreAccountContent: View {
         }
     }
 
-    private static func makeReceipt() -> String {
+    static func makeReceipt() -> String {
         var bytes = [UInt8](repeating: 0, count: 32)
         for index in bytes.indices {
             bytes[index] = UInt8.random(in: 0...255)

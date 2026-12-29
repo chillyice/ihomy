@@ -178,6 +178,7 @@ struct RouteDestination: View {
         case "color": ColorToolView()
         case "unit": UnitToolView()
         case "world-time": WorldTimeToolView()
+        case "ai-playground": AiWorkspaceView()
         case "almanac": AlmanacToolView()
         case "markdown": MarkdownReaderToolView()
         case "loan": LoanCalculatorToolView()
@@ -208,15 +209,13 @@ private struct MobileDestinationChrome: ViewModifier {
     let route: NativeRoute
     @State private var draftStatus = MobileDraftPreference.defaultValue
     @State private var confirmingExit = false
-    @State private var exitToHome = false
-
-    private func deferExit(home: Bool) -> Bool {
-        if draftStatus == .clean { return false }
+    private func returnOneLevel() {
+        guard env.router.mobilePath.last == route, !confirmingExit else { return }
         if draftStatus == .edited {
-            exitToHome = home
             confirmingExit = true
+        } else if draftStatus == .clean && env.hostedBack?() != true {
+            env.router.popMobile()
         }
-        return true
     }
 
     func body(content: Content) -> some View {
@@ -230,7 +229,7 @@ private struct MobileDestinationChrome: ViewModifier {
             let headerTint = isDark ? Color(hex: 0xE8DCC8) : palette.text
             let barBackground: Color = {
                 if palette.isWarm { return palette.cardSecondary }
-                return isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92)
+                return palette.card
             }()
             let hostedTitle = env.hostedPath.map { MobileNavigation.mobileHeaderTitle(forPath: $0) } ?? ""
             let title = hostedTitle.isEmpty ? MobileNavigation.mobileHeaderTitle(for: route) : hostedTitle
@@ -254,31 +253,19 @@ private struct MobileDestinationChrome: ViewModifier {
                 .alert("放弃本次修改？", isPresented: $confirmingExit) {
                     Button("继续编辑", role: .cancel) {}
                     Button("放弃修改", role: .destructive) {
-                        if exitToHome { env.router.goHome() } else { env.router.popMobile() }
+                        env.router.popMobile()
                     }
                 }
+                .background {
+                    // 只允许当前页面接收左缘右滑，复用根页的输入、弹层、横滚区排除规则。
+                    MobileRootSwipeView(
+                        isEnabled: !hidden && !env.mobileTabs.editorOpen && env.router.mobilePath.last == route,
+                        activeRoot: "", tabOrder: [], tabBarVisible: showTabBar,
+                        onSwitch: { _ in }, onEdgeBack: returnOneLevel
+                    )
+                }
+                .accessibilityAction(.escape, returnOneLevel)
                 .toolbar {
-                    ToolbarItemGroup(placement: .topBarLeading) {
-                        Button {
-                            if deferExit(home: false) { return }
-                            if env.hostedBack?() != true { env.router.popMobile() }
-                        } label: {
-                            Image(systemName: "arrow.left")
-                                .font(.system(size: 18, weight: .medium))
-                                .frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("返回")
-                        Button {
-                            if deferExit(home: true) { return }
-                            env.router.openMobile(nil)
-                        } label: {
-                            Image(systemName: "house.fill")
-                                .font(.system(size: 18, weight: .medium))
-                                .frame(width: 44, height: 44)
-                        }
-                        .accessibilityLabel("首页")
-                    }
-                    .ihomyToolbarBackground(hidden: palette.isWarm)
                     ToolbarItem(placement: .principal) {
                         HStack(spacing: 7) {
                             if showLeafMarker {

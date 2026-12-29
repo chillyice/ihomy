@@ -76,7 +76,9 @@ struct ResolvedMobileTab: Identifiable, Hashable {
 
 enum MobileNavigation {
     static let tabCount = 5
-    static let defaultTabs = ["home", "album", "capture", "plan", "me"]
+    static let defaultTabs = ["home", "more", "capture", "album", "me"]
+    static let editableSlots = 2...3
+    private static let legacyTabs = ["home", "album", "capture", "plan", "me"]
     static let localTabsKey = "ihomy:mobile:tabs:v1"
     static let serverTabsKey = "mobile.tabs.v1"
 
@@ -295,8 +297,12 @@ enum MobileNavigation {
         var out: [String?] = Array(repeating: nil, count: tabCount)
         var used = Set<String>()
 
-        if let input = codes {
-            for index in 0..<tabCount {
+        for index in defaultTabs.indices where !editableSlots.contains(index) {
+            out[index] = defaultTabs[index]
+            used.insert(defaultTabs[index])
+        }
+        if let input = codes, Array(input.prefix(tabCount)) != legacyTabs {
+            for index in editableSlots {
                 guard index < input.count else { continue }
                 let code = input[index]
                 if validSet.contains(code) && !used.contains(code) {
@@ -312,7 +318,7 @@ enum MobileNavigation {
                 used.insert(code)
             }
         }
-        let fillers = defaultTabs.filter(validSet.contains) + valid
+        let fillers = (defaultTabs + ["plan"]).filter(validSet.contains) + valid
         for code in fillers {
             guard let empty = out.firstIndex(where: { $0 == nil }) else { break }
             if used.contains(code) { continue }
@@ -327,7 +333,7 @@ enum MobileNavigation {
         guard let object = try? JSONSerialization.jsonObject(with: data), let array = object as? [Any] else {
             return nil
         }
-        return array.compactMap { $0 as? String }
+        return array.map { $0 as? String ?? "" }
     }
 
     static func serializeMobileTabs(_ codes: [String]) -> String {

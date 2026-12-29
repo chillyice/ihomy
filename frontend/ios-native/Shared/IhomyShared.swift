@@ -28,6 +28,7 @@ struct IhomyTimerAttributes: ActivityAttributes {
     struct ContentState: Codable, Hashable {}
     let start: Date
     let end: Date
+    var mealTitle: String? = nil
 }
 
 @available(iOS 16.2, *)
@@ -44,7 +45,7 @@ struct IhomyCallAttributes: ActivityAttributes {
 // MARK: - App Group
 
 enum IhomyAppGroup {
-    static let identifier = "group.top.ihomy.app"
+    static let identifier = IhomyEndpoint.groupID
 
     static var defaults: UserDefaults {
         UserDefaults(suiteName: identifier) ?? UserDefaults.standard
@@ -313,22 +314,7 @@ struct IhomyAPIError: LocalizedError {
 /// 扩展后台同步用的最小客户端:只认 `{code,message,data}`,Bearer 鉴权,
 /// 与前端 `api/request.js` 的接口口径一致。
 enum IhomyAPI {
-    static let defaultBase = "https://ihomy.top/api"
-
-    static var base: String {
-        func normalize(_ raw: String) -> String {
-            var value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            if value.hasSuffix("/") { value.removeLast() }
-            if value.hasPrefix("https:/") && !value.hasPrefix("https://") {
-                value = "https://" + value.dropFirst("https:/".count)
-            }
-            return value
-        }
-        if let value = Bundle.main.object(forInfoDictionaryKey: "IHOMY_API_BASE") as? String, !value.isEmpty {
-            return normalize(value)
-        }
-        return defaultBase
-    }
+    static var base: String { IhomyEndpoint.current.absoluteString }
 
     static func get(_ path: String, token: String) async throws -> Any {
         try await request(path, method: "GET", token: token, body: nil)
@@ -339,7 +325,7 @@ enum IhomyAPI {
     }
 
     private static func request(_ path: String, method: String, token: String, body: Data?) async throws -> Any {
-        guard let url = URL(string: base + path) else {
+        guard IhomyEndpoint.current != IhomyEndpoint.blocked, let url = URL(string: base + path) else {
             throw IhomyAPIError(code: -1, message: "bad url")
         }
         var request = URLRequest(url: url)
@@ -354,7 +340,7 @@ enum IhomyAPI {
             request.httpBody = body.count > 0 ? body : Data("{}".utf8)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request, delegate: IhomyRedirectPolicy.shared)
         guard let http = response as? HTTPURLResponse else {
             throw IhomyAPIError(code: -1, message: "no response")
         }
@@ -965,6 +951,27 @@ enum IhomyNotify {
 // MARK: - 分享收件(扩展写入,主 App 读取)
 
 enum IhomyShareStore {
+    // Independent of the widget grant, which can expire or be replaced without a family change.
+    private static let scopeKey = "share.inbox.scope"
+    static var scope: String { IhomyAppGroup.defaults.string(forKey: scopeKey) ?? "" }
+
+    static func bind(_ next: String) {
+        let previous = scope
+        guard next != previous else { return }
+        // A share deliberately sent before first sign-in can be claimed once. Never rebind signed-in content.
+        let unclaimed = previous.isEmpty && !next.isEmpty ? read() : nil
+        IhomyAppGroup.defaults.set(next, forKey: scopeKey)
+        if var payload = unclaimed {
+            payload["accountScope"] = next
+            if save(payload) { return }
+        }
+        clear()
+    }
+
+    static func belongs(_ payload: [String: Any], to scope: String) -> Bool {
+        (payload["accountScope"] as? String) == scope
+    }
+
     static var directory: URL? {
         IhomyAppGroup.directory(named: "share-in")
     }
@@ -974,7 +981,7 @@ enum IhomyShareStore {
     }
 
     static func save(_ payload: [String: Any]) -> Bool {
-        guard let file = pendingFile,
+        guard belongs(payload, to: scope), let file = pendingFile,
               let data = try? JSONSerialization.data(withJSONObject: payload) else { return false }
         do {
             try data.write(to: file, options: .atomic)
@@ -988,7 +995,8 @@ enum IhomyShareStore {
     static func read() -> [String: Any]? {
         guard let file = pendingFile, FileManager.default.fileExists(atPath: file.path),
               let data = try? Data(contentsOf: file),
-              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              belongs(root, to: scope) else {
             return nil
         }
         let now = Date().timeIntervalSince1970 * 1000

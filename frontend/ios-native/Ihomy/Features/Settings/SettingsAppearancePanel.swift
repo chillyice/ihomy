@@ -227,7 +227,6 @@ private struct SettingsThemeCard: View {
                     SettingsTipText(text: "此设备或当前版本不支持更换应用图标。")
                 }
                 SettingsErrorText(text: iconError)
-                SettingsTipText(text: "应用内图标即时切换；主屏幕桌面图标切换需安装包含对应图标资源的版本。")
             }
         }
     }
@@ -440,7 +439,7 @@ struct SettingsRadioRow: View {
     var body: some View {
         let palette = env.theme.palette
         Button(action: action) {
-            HStack(alignment: hint == nil ? .center : .top, spacing: 9) {
+            HStack(alignment: .center, spacing: 9) {
                 ZStack {
                     Circle()
                         .strokeBorder(selected ? palette.brand : palette.textTertiary.opacity(0.55), lineWidth: 1.5)
@@ -451,15 +450,12 @@ struct SettingsRadioRow: View {
                             .frame(width: 8, height: 8)
                     }
                 }
-                .padding(.top, hint == nil ? 0 : 1)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(.system(size: 13, weight: selected ? .semibold : .regular))
                         .foregroundStyle(selected ? palette.text : palette.textSecondary)
                         .multilineTextAlignment(.leading)
-                    if let hint, !hint.isEmpty {
-                        SettingsTipText(text: hint)
-                    }
+                        .accessibilityHint(hint ?? "")
                 }
                 Spacer(minLength: 0)
             }
@@ -615,7 +611,6 @@ struct SettingsBackgroundPicker: View {
                         .foregroundStyle(palette.textSecondary)
                         .frame(minWidth: 28, alignment: .trailing)
                 }
-                SettingsTipText(text: "数值越高背景越明显;觉得影响阅读就调低。")
             }
         }
         .onChange(of: selection) { _, item in
@@ -957,7 +952,6 @@ struct SettingsWindowDeskSettings: View {
             }
 
             if state.enabled {
-                SettingsTipText(text: "轻点页面会留下短暂的爪印。点击物品打开对应功能，拖动平板桌沿的物品可临时调整位置。")
                 NativeWindowShelf()
                 SettingsFormLabel(text: "点击物品时打开")
 

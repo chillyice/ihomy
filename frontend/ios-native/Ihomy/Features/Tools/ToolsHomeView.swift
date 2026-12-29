@@ -406,7 +406,7 @@ enum ToolsToolCatalog {
 
     static let tools: [ToolsHomeTool] = [
         ToolsHomeTool(id: "mindmap", title: "脑图设计", desc: "与家人共同创作思维导图", tag: "家庭共享", category: "design", icon: "point.3.connected.trianglepath.dotted"),
-        ToolsHomeTool(id: "ai-playground", title: "AI 测试台", desc: "对话 / 图片 / 语音模型输入输出调试", tag: "AI", category: "dev", icon: "wand.and.stars"),
+        ToolsHomeTool(id: "ai-playground", title: "AI 聊天", desc: "私密对话、写作、代码与语音输入", tag: "AI", category: "dev", icon: "wand.and.stars"),
         ToolsHomeTool(id: "pdf", title: "PDF 转换", desc: "PDF 转图片 / 图片合成 PDF / 提取文字", tag: "本地处理", category: "document", icon: "doc.richtext"),
         ToolsHomeTool(id: "image", title: "图片工具", desc: "压缩 / ICO 图标 / EXIF 查看", tag: "本地处理", category: "document", icon: "photo"),
         ToolsHomeTool(id: "file", title: "文件工具", desc: "类型识别 / ZIP 打包与解压", tag: "本地处理", category: "document", icon: "folder"),

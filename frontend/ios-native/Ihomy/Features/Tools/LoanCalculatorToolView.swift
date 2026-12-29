@@ -445,7 +445,7 @@ struct LoanCalculatorToolView: View {
                 fieldBlock("公积金贷款年利率", unit: "（%）") {
                     VStack(alignment: .leading, spacing: 6) {
                         numberField($form.fundRate, range: 0...36, precision: 4)
-                        hint("利率以贷款合同或银行最新公告为准，可直接修改")
+                        hint("以合同或银行公告为准")
                     }
                 }
                 miniBox {
@@ -460,7 +460,7 @@ struct LoanCalculatorToolView: View {
                 fieldBlock(isFund ? "公积金贷款年利率" : "商业贷款年利率", unit: "（%）") {
                     VStack(alignment: .leading, spacing: 6) {
                         numberField(singleRateBinding, range: 0...36, precision: 4)
-                        hint("利率以贷款合同或银行最新公告为准，可直接修改")
+                        hint("以合同或银行公告为准")
                     }
                 }
             }
@@ -481,7 +481,7 @@ struct LoanCalculatorToolView: View {
                         ],
                         selection: $form.method
                     )
-                    hint(isEqualPrincipal ? "每月归还本金固定，月供逐月递减" : "每月还款额固定，前期利息占比高于后期")
+                    hint(isEqualPrincipal ? "月供逐月递减" : "每月还款额固定，前期利息占比高于后期")
                 }
             }
         }
@@ -495,7 +495,7 @@ struct LoanCalculatorToolView: View {
             fieldBlock("已还期数", unit: "（月）") {
                 VStack(alignment: .leading, spacing: 6) {
                     numberField($prepay.paidMonths, range: 0...Double(max(0, months - 1)), precision: 0)
-                    hint("提前还款发生在该期还款之后，例如填 12 表示第 12 期还完后还款")
+                    hint("本期还款后生效")
                 }
             }
             fieldBlock("提前还款金额", unit: "（元）") {
@@ -522,7 +522,6 @@ struct LoanCalculatorToolView: View {
                             ],
                             selection: $prepay.alloc
                         )
-                        hint("组合贷款下，提前还款金额在商贷与公积金之间如何分摊")
                     }
                 }
             }
@@ -588,7 +587,7 @@ struct LoanCalculatorToolView: View {
                         numberField($solve.firstDays, range: 0...366, precision: 0)
                     }
                     .padding(.top, 6)
-                    hint("放款日到首个还款日不足或超过整月时，账单首期金额与后续不同——照账单补这两项，反推更准；不填按整月口径")
+                    hint("首期不足或超过整月时按账单填写")
                 }
             }
             fieldBlock("还款方式", last: true) {
@@ -600,7 +599,7 @@ struct LoanCalculatorToolView: View {
                         ],
                         selection: $solve.method
                     )
-                    hint("账单上每期金额一样就选等额本息，逐月减少才是等额本金")
+                    hint("月供固定选等额本息，递减选等额本金")
                 }
             }
         }
@@ -659,11 +658,11 @@ struct LoanCalculatorToolView: View {
                     tile("原计划利息总额", money(result.baseline?.totalInterest ?? 0), note: "已还 \(money(result.paidInterest)) + 剩余 \(money(result.remainingInterest))")
                 }
                 if result.prepayZero {
-                    hint("填入提前还款金额后，可以看到两种处理方式各能省下多少利息、缩短多少期数")
+                    hint("请填提前还款金额")
                         .padding(.top, 12)
                 }
             } else {
-                hint("请先填写有效的贷款金额与贷款期限")
+                hint("请填写金额和期限")
             }
         }
     }
@@ -749,7 +748,7 @@ struct LoanCalculatorToolView: View {
                 Text("提前还款方案对比")
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(palette.text)
-                Text("同一时点、同一笔金额下两种处理方式的差别")
+                Text("同日同额对比")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -758,7 +757,7 @@ struct LoanCalculatorToolView: View {
 
             let rows = compareRows
             if rows.isEmpty {
-                hint("请先填写有效的贷款金额与贷款期限")
+                hint("请填写金额和期限")
             } else {
                 ToolsLoanSimpleTable(
                     columns: [
@@ -798,12 +797,12 @@ struct LoanCalculatorToolView: View {
 
     private var detailEmptyText: String {
         if tab == "solve" { return "请填写贷款总额、期限与每期还款额" }
-        if !calcResult.valid { return "请先填写有效的贷款金额与贷款期限" }
+        if !calcResult.valid { return "请填写金额和期限" }
         if tab == "prepay" && prepayResult.valid {
             let option = prepayView == ToolsLoanEngine.STRATEGY_REDUCE ? prepayResult.reduce : prepayResult.shorten
             if option?.periods == 0 { return "该方案下贷款已结清，没有后续还款明细" }
         }
-        return "请先填写有效的贷款金额与贷款期限"
+        return "请填写金额和期限"
     }
 
     private var yearlyRows: [(year: Int, payment: Double, principal: Double, interest: Double, balance: Double)] {

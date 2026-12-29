@@ -5,6 +5,14 @@ import Observation
 
 /// `URLSessionWebSocketDelegate` 的闭包桥接:把打开/关闭事件投递到主线程。
 private final class ChatSocketDelegate: NSObject, URLSessionWebSocketDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest,
+                    completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+        IhomyRedirectPolicy.shared.urlSession(session, task: task, willPerformHTTPRedirection: response,
+                                              newRequest: request, completionHandler: completionHandler)
+    }
+
     var onOpen: ((URLSessionWebSocketTask) -> Void)?
     var onClose: ((URLSessionWebSocketTask) -> Void)?
 
@@ -305,6 +313,7 @@ final class ChatStore {
     }
 
     private func socketURL(token: String) -> URL? {
+        guard AppConfig.apiBaseURL != IhomyEndpoint.blocked else { return nil }
         guard var components = URLComponents(url: AppConfig.apiBaseURL, resolvingAgainstBaseURL: false) else { return nil }
         components.scheme = components.scheme == "https" ? "wss" : "ws"
         var path = components.path
@@ -461,6 +470,24 @@ final class ChatStore {
                   let raw = try? JSONSerialization.data(withJSONObject: body),
                   let message = try? JSONDecoder().decode(ChatMessage.self, from: raw) else { return }
             handleIncoming(message)
+        case "room-preference":
+            guard let body = object["data"] as? [String: Any],
+                  let peer = chatInt64(body["peer"]), peer > 0,
+                  let mode = body["mode"] as? String, ["ON", "OFF"].contains(mode) else { return }
+            historyGeneration += 1
+            historyInFlight = false
+            if mode == "ON" {
+                messages.removeAll { $0.senderId == peer }
+                for room in Array(roomMessages.keys) {
+                    roomMessages[room]?.removeAll { $0.senderId == peer }
+                }
+            }
+            roomLoaded.removeAll()
+            Task { [weak self] in
+                guard let self else { return }
+                if let room = self.activeRoomId { await self.loadRoomHistory(room, force: true) }
+                await self.loadHistory(force: true, markRead: self.isViewingHome)
+            }
         case "presence":
             guard let body = object["data"] as? [String: Any],
                   let userId = chatInt64(body["userId"]),
@@ -741,12 +768,14 @@ final class ChatStore {
     func loadRoomHistory(_ familyId: Int64, force: Bool = false) async {
         guard let api else { return }
         if roomLoaded.contains(familyId) && !force { return }
+        let gen = historyGeneration
         if activeRoomId == familyId && (roomMessages[familyId]?.isEmpty ?? true) {
             historyLoading = true
             historyError = nil
         }
         do {
             let list: [ChatMessage] = try await api.get("/chat/history", query: [URLQueryItem(name: "familyId", value: String(familyId))])
+            guard gen == historyGeneration else { return }
             roomMessages[familyId] = chatMergeMessages(roomMessages[familyId] ?? [], list)
             roomLoaded.insert(familyId)
         } catch {

@@ -316,6 +316,7 @@ struct BlogDetailView: View {
             .buttonStyle(.plain)
             .disabled(togglingLike)
 
+            ContentReportButton(kind: "BLOG", id: post.id, author: post.authorId)
             Button {
                 shareBlog(post)
             } label: {
@@ -358,7 +359,7 @@ struct BlogDetailView: View {
     }
 
     private func shareBlog(_ post: BlogPost) {
-        let url = AppConfig.webURL("blog/\(post.id)")?.absoluteString ?? "https://ihomy.top/blog/\(post.id)"
+        let url = AppConfig.webURL("blog/\(post.id)")?.absoluteString ?? ""
         let text = [post.title ?? "", url].filter { !$0.isEmpty }.joined(separator: "\n")
         shareItem = BlogSharePayload(text: text)
     }
@@ -459,6 +460,7 @@ struct BlogDetailView: View {
                     }
                     .buttonStyle(.plain)
                 }
+                ContentReportButton(kind: "COMMENT", id: comment.id, author: comment.authorId)
                 if env.session.isLoggedIn && BlogFormat.canDeleteComment(comment, session: env.session) {
                     Button {
                         deletingCommentId = comment.id

@@ -88,8 +88,10 @@ struct SettingsHealthPanel: View {
             if let infoMessage, !infoMessage.isEmpty {
                 SettingsInfoBanner(text: infoMessage)
             }
-            connectCard(palette: palette)
-            syncCard(palette: palette)
+            AppleHealthSyncCard(tokens: tokens) { await loadTokens() }
+            DisclosureGroup("快捷指令与令牌") {
+                syncCard(palette: palette)
+            }
             importCard(palette: palette)
             exportCard(palette: palette)
             privacyCard(palette: palette)
@@ -123,14 +125,8 @@ struct SettingsHealthPanel: View {
         }
     }
 
-    // MARK: - 连接
-
-    private func connectCard(palette: ThemePalette) -> some View {
-        SettingsSectionCard(title: "连接健康数据") {
-            Text("连接「Apple 健康」")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(palette.text)
-            SettingsTipText(text: "此版本未开启 Apple 健康直连。可在下方导入导出包，或给快捷指令配置上报令牌。")
+    private func syncCard(palette: ThemePalette) -> some View {
+        SettingsSectionCard(title: "上报令牌") {
             if let url = AppConfig.webURL("/shortcuts/ihomy-health.shortcut") {
                 Link(destination: url) {
                     Label("获取健康上报快捷指令", systemImage: "square.and.arrow.down")
@@ -139,22 +135,6 @@ struct SettingsHealthPanel: View {
                         .foregroundStyle(palette.brand)
                 }
             }
-            if let last = lastResult?.at, !last.isEmpty {
-                Text("最近上报:\(IhomyFormat.dateTime(last))")
-                    .font(.caption)
-                    .foregroundStyle(palette.textSecondary)
-            } else {
-                Text("还没有上报记录")
-                    .font(.caption)
-                    .foregroundStyle(palette.textSecondary)
-            }
-        }
-    }
-
-    // MARK: - 同步令牌
-
-    private func syncCard(palette: ThemePalette) -> some View {
-        SettingsSectionCard(title: "同步") {
             HStack(spacing: 8) {
                 Text("上传地址")
                     .font(.caption)
@@ -268,7 +248,6 @@ struct SettingsHealthPanel: View {
             Text("Apple 健康导出包导入")
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(palette.text)
-            SettingsTipText(text: "从「健康」导出所有健康数据并保存到「文件」。选择 ZIP 或 XML，在本机预览记录数量和日期范围，确认后再导入。")
             SettingsActionButton(title: "选择导出包", busy: false) {
                 showHealthImport = true
             }
@@ -278,7 +257,6 @@ struct SettingsHealthPanel: View {
 
     private func exportCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "导出") {
-            SettingsTipText(text: "把最近 90 天的睡眠、分期与样本导成一份 CSV。")
             SettingsActionButton(title: "导出 CSV(近 90 天)", busy: exporting) {
                 Task { await exportCSV() }
             }

@@ -2036,7 +2036,7 @@ struct AlbumDetailView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     } else {
-                        Text("当前设置下，你不能再把这条内容分享到圈外。")
+                        Text("暂不可分享至圈外")
                             .font(.system(size: 13))
                             .lineSpacing(3)
                             .foregroundStyle(palette.textSecondary)

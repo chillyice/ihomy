@@ -167,7 +167,7 @@ struct UnitToolView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionTitle(title: "换算对照")
                 if result.values.isEmpty {
-                    ToolsHintText(text: "输入数字后这里显示全部单位的结果")
+                    ToolsHintText(text: "请输入数值")
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(selection.category.units.enumerated()), id: \.element.id) { index, unit in

@@ -429,6 +429,9 @@ struct AlbumPhotoViewer: View {
         }
 
         if env.session.isLoggedIn, let current, !current.url.isEmpty {
+            ContentReportButton(kind: "PHOTO", id: current.id, author: current.authorId)
+                .foregroundStyle(.white)
+                .id(current.id)
             iconButton(symbol: "square.and.arrow.up", label: "分享", busy: exporting) {
                 exportCurrent(isDownload: false)
             }

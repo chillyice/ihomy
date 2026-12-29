@@ -283,10 +283,19 @@ private extension EnvironmentValues {
 
 extension View {
     func warmPageToolbar(_ palette: ThemePalette) -> some View {
-        self.environment(\.inPageToolbar, true)
+        modifier(PageToolbarSurface(palette: palette))
+    }
+}
+
+private struct PageToolbarSurface: ViewModifier {
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    let palette: ThemePalette
+
+    func body(content: Content) -> some View {
+        content.environment(\.inPageToolbar, true)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
+            .padding(.horizontal, sizeClass == .compact ? 8 : 12)
+            .padding(.vertical, sizeClass == .compact ? 6 : 9)
             .background { WarmPaperHeaderBackground(palette: palette) }
     }
 }
@@ -303,9 +312,10 @@ struct WarmGhostButtonStyle: ButtonStyle {
         return configuration.label
             .font(.system(size: compact ? 12 : 13, weight: .medium))
             .foregroundStyle(configuration.isPressed ? palette.text : palette.textSecondary)
-            .padding(.vertical, compact ? 6 : 9)
-            .padding(.horizontal, compact ? 12 : 16)
-            .frame(minWidth: 44, minHeight: sizeClass == .compact && (inToolbar || !compact) ? 44 : compact ? 28 : 36)
+            .padding(.vertical, compact || sizeClass == .compact ? 6 : 9)
+            .padding(.horizontal, sizeClass == .compact ? (inToolbar || compact ? 9 : 12) : compact ? 12 : 16)
+            .frame(minWidth: sizeClass == .compact && inToolbar ? 34 : 44,
+                   minHeight: sizeClass == .compact && inToolbar ? 34 : compact ? 28 : 36)
             .contentShape(Rectangle())
             .background(
                 (ghost ? Color.clear : (configuration.isPressed ? palette.cardSecondary : palette.line)),
@@ -330,9 +340,10 @@ struct WarmPrimaryButtonStyle: ButtonStyle {
         return configuration.label
             .font(.system(size: compact ? 12 : 13, weight: .semibold))
             .foregroundStyle(palette.brandText)
-            .padding(.vertical, compact ? 6 : 9)
-            .padding(.horizontal, compact ? 12 : 16)
-            .frame(minWidth: 44, minHeight: sizeClass == .compact && (inToolbar || !compact) ? 44 : compact ? 28 : 36)
+            .padding(.vertical, compact || sizeClass == .compact ? 6 : 9)
+            .padding(.horizontal, sizeClass == .compact ? (inToolbar || compact ? 9 : 12) : compact ? 12 : 16)
+            .frame(minWidth: sizeClass == .compact && inToolbar ? 34 : 44,
+                   minHeight: sizeClass == .compact && inToolbar ? 34 : compact ? 28 : 36)
             .contentShape(Rectangle())
             .background(
                 palette.brand.opacity(configuration.isPressed ? 0.84 : 1),

@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// 暖居、光尘沿用 Web 底栏，流动玻璃使用原生悬浮胶囊。
-/// 五格均分，长按任意格 550ms 进入配置。经典底栏的拍摄键上浮，玻璃底栏的拍摄键内收。
+/// 五格均分，长按任意格 550ms 进入配置。拍摄键与其他图标同在栏内。
 struct MobileTabBarView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.locale) private var locale
@@ -43,10 +43,8 @@ struct MobileTabBarView: View {
                     item: item,
                     isActive: item.code == activeCode,
                     capturing: capturing,
-                    isDark: env.theme.mode == .dusk,
                     locale: locale,
                     palette: palette,
-                    primary: env.theme.primaryColor,
                     onPick: { onPick(item) },
                     onEdit: onEdit
                 )
@@ -84,17 +82,16 @@ struct MobileTabBarView: View {
             .allowsHitTesting(false)
 
             slots(palette)
-            .frame(height: 56)
+            .frame(height: MobileChromeMetrics.tabBarHeight)
         }
-        .frame(height: 56)
+        .frame(height: MobileChromeMetrics.tabBarHeight)
         .frame(maxWidth: .infinity)
         .background {
             ZStack {
                 if palette.isWarm {
                     WarmClothBackground(palette: palette)
                 } else {
-                    Rectangle().fill(.ultraThinMaterial)
-                    Rectangle().fill(env.theme.mode == .dusk ? palette.card.opacity(0.92) : Color.white.opacity(0.92))
+                    Rectangle().fill(palette.card)
                 }
             }
             .ignoresSafeArea(edges: [.bottom, .horizontal])
@@ -111,10 +108,8 @@ private struct MobileTabSlotView: View {
     let item: ResolvedMobileTab
     let isActive: Bool
     let capturing: Bool
-    let isDark: Bool
     let locale: Locale
     let palette: ThemePalette
-    let primary: Color
     let onPick: () -> Void
     let onEdit: () -> Void
 
@@ -185,8 +180,6 @@ private struct MobileTabSlotView: View {
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
-    /// 中间「拍摄」:对应 Web `.capture-btn` 50×50、`margin-top: -34px`,
-    /// 56pt 栏内圆顶落在 -14pt(圆心 y=11pt)。80×80 命中区居中后上移 17pt 得到同一落点。
     private var captureSlot: some View {
         Button {
             if suppressTap {
@@ -212,11 +205,9 @@ private struct MobileTabSlotView: View {
             } else {
                 MobileCaptureCircle(
                     capturing: capturing,
-                    palette: palette,
-                    primary: primary,
-                    isDark: isDark
+                    palette: palette
                 )
-                .frame(width: 80, height: 80)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .contentShape(Rectangle())
             }
         }
@@ -252,47 +243,27 @@ private struct MobileTabIcon: View {
     }
 }
 
-/// 中间拍摄键圆面:160° 品牌渐变 + 3pt 描边 + 双层投影;右侧按压缩放 0.92。
 private struct MobileCaptureCircle: View {
     let capturing: Bool
     let palette: ThemePalette
-    let primary: Color
-    let isDark: Bool
     @Environment(\.tabSlotPressed) private var pressed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [palette.brand, primary],
-                        startPoint: UnitPoint(x: 0.33, y: 0.03),
-                        endPoint: UnitPoint(x: 0.67, y: 0.97)
-                    )
-                )
-                .frame(width: 50, height: 50)
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            isDark ? palette.card.opacity(0.92) : Color.white.opacity(0.92),
-                            lineWidth: 3
-                        )
-                )
-                // Web `:active` 把 box-shadow 收成单层 `0 3px 10px brand .34`。
-                .shadow(color: palette.brand.opacity(pressed ? 0.34 : 0.42), radius: pressed ? 5 : 10, x: 0, y: pressed ? 3 : 6)
-                .shadow(color: Color.black.opacity(pressed ? 0 : 0.12), radius: pressed ? 0 : 4, x: 0, y: pressed ? 0 : 2)
+            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                .fill(palette.brand)
+                .frame(width: 40, height: 36)
                 .overlay {
                     if capturing {
                         MobileCaptureSpinner()
                     } else {
                         Image(systemName: "camera")
-                            .font(.system(size: 26, weight: .medium))
+                            .font(.system(size: 22, weight: .medium))
                             .foregroundStyle(.white)
                     }
                 }
                 .scaleEffect(pressed ? 0.92 : 1)
-                .offset(y: -17)
                 .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.78), value: pressed)
         }
     }

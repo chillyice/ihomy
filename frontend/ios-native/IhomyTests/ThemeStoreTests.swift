@@ -5,6 +5,19 @@ import XCTest
 @testable import Ihomy
 
 final class ThemeStoreTests: XCTestCase {
+    @MainActor
+    func testMobileTabSlots() {
+        let defaults = ["home", "more", "capture", "album", "me"]
+        let valid = defaults + ["plan", "blog"]
+        XCTAssertEqual(MobileNavigation.defaultTabs, defaults)
+        XCTAssertEqual(MobileNavigation.normalizeMobileTabs(["home", "album", "capture", "plan", "me"], validCodes: valid), defaults)
+        XCTAssertEqual(MobileNavigation.normalizeMobileTabs(["album", "me", "more", "home", "capture"], validCodes: valid), defaults)
+        XCTAssertEqual(
+            MobileNavigation.normalizeMobileTabs(["blog", "album", "blog", "plan", "capture"], validCodes: valid),
+            ["home", "more", "blog", "plan", "me"]
+        )
+    }
+
     private func makeDefaults() -> (defaults: UserDefaults, suite: String) {
         let suite = "ihomy.tests.theme.\(UUID().uuidString)"
         return (UserDefaults(suiteName: suite)!, suite)

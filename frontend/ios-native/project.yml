@@ -35,6 +35,8 @@ targets:
           - "Resources/Ihomy.entitlements"
           - "Resources/PrivacyInfo.xcprivacy"
           - "**/.DS_Store"
+      - path: ../workspaces/WorkspacePolicy.json
+        buildPhase: resources
       - path: Ihomy/Resources/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: ../src/assets/lighting/window-aperture.png
@@ -48,7 +50,11 @@ targets:
         type: folder
         buildPhase: resources
       - path: Shared
+      - path: ../ios/App/App/IhomyHealthReader.swift
+      - path: ../ios/App/App/IhomyHealthBatch.swift
+      - path: ../ios/App/App/IhomyHealthPlugin.swift
     dependencies:
+      - sdk: HealthKit.framework
       - target: IhomyWidgets
         embed: true
       - target: IhomyShare

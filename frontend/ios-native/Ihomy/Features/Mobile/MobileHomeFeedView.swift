@@ -76,7 +76,7 @@ struct MobileHomeFeedView: View {
                             description: family.description ?? ""
                         )
                         .padding(.top, 12)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 12)
                     }
 
                     if palette.isWarm {
@@ -85,7 +85,7 @@ struct MobileHomeFeedView: View {
                             .foregroundStyle(palette.text)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.top, 18)
-                            .padding(.horizontal, 16)
+                            .padding(.horizontal, 12)
                             .padding(.bottom, 8)
                     }
 

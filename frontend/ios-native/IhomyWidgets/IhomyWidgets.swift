@@ -596,7 +596,7 @@ struct IhomyTimerWidget: Widget {
             HStack {
                 brand
                 badge(ctx)
-                Text(ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))
+                Text(ctx.attributes.mealTitle ?? (ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))).lineLimit(2)
                 Spacer()
                 remaining(ctx)
             }.padding().widgetURL(destination)
@@ -606,7 +606,7 @@ struct IhomyTimerWidget: Widget {
                 DynamicIslandExpandedRegion(.trailing) { brand }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        Text(ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))
+                        Text(ctx.attributes.mealTitle ?? (ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))).lineLimit(2)
                         Spacer()
                         remaining(ctx).font(.title2)
                     }

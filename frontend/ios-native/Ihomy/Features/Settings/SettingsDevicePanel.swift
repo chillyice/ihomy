@@ -6,6 +6,7 @@ import UserNotifications
 import ActivityKit
 import Combine
 import UIKit
+import HealthKit
 
 /// 设置 → 权限与设备:真实系统权限状态、原生能力检测与阅读开关。
 struct SettingsDevicePanel: View {
@@ -29,7 +30,6 @@ struct SettingsDevicePanel: View {
             SettingsSectionCard(title: "系统权限") {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .center, spacing: 10) {
-                        SettingsTipText(text: "仅查看状态。使用具体功能时才会请求相应权限。")
                         Spacer(minLength: 6)
                         SettingsInlineButton(title: busy ? "检测中…" : "重新检测", icon: "arrow.clockwise") {
                             Task { await refresh() }
@@ -40,7 +40,6 @@ struct SettingsDevicePanel: View {
                     ForEach(permissionNames, id: \.self) { name in
                         permissionRow(name: name, palette: palette)
                     }
-                    SettingsTipText(text: "可在健康设置中查看和调整授权范围。")
                         .padding(.top, 2)
                 }
             }
@@ -64,7 +63,6 @@ struct SettingsDevicePanel: View {
                     readingRow(title: "减少动态效果", isOn: $reduceMotion, key: "ihomy:motion", palette: palette)
                     Rectangle().fill(palette.border.opacity(0.6)).frame(height: 1)
                     readingRow(title: "放大文字", isOn: $largerText, key: "ihomy:larger", palette: palette)
-                    SettingsTipText(text: "开关会保存在本机；系统级动态效果与文字大小仍由系统设置控制。")
                         .padding(.top, 4)
                 }
             }
@@ -261,7 +259,7 @@ struct SettingsDevicePanel: View {
 
     private static func healthStatus() -> SettingsDeviceAccessStatus {
         let hasRead = Bundle.main.object(forInfoDictionaryKey: "NSHealthShareUsageDescription") != nil
-        return hasRead ? .unknown : .unsupported
+        return hasRead && HKHealthStore.isHealthDataAvailable() ? .available : .unsupported
     }
 
     private static func biometricStatus() -> SettingsDeviceAccessStatus {

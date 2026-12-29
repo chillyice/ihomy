@@ -56,8 +56,14 @@ struct HealthSettingsSheet: View {
                         .background(palette.green.opacity(0.1), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
+                    AppleHealthSyncCard(tokens: tokens) {
+                        await reload()
+                        onChanged?()
+                    }
                     consentCard(palette: palette)
-                    tokenCard(palette: palette)
+                    DisclosureGroup("上报令牌") {
+                        tokenCard(palette: palette)
+                    }
                     exportCard(palette: palette)
                     importCard(palette: palette)
                 }
@@ -102,9 +108,6 @@ struct HealthSettingsSheet: View {
                         .foregroundStyle(palette.text)
                 }
                 .tint(palette.brand)
-                Text("关闭后不会展示敏感指标,可选择同时清除已导入的敏感样本。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
                 Button {
                     Task { await saveConsent() }
                 } label: {
@@ -130,7 +133,7 @@ struct HealthSettingsSheet: View {
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textTertiary)
                 }
-                Text("在 iOS 快捷指令或 Android Health Connect 导入器里填写服务地址与令牌。上报接口: \(AppConfig.apiBaseURL.absoluteString)/health/ingest")
+                Text("\(AppConfig.apiBaseURL.absoluteString)/health/ingest")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -198,9 +201,6 @@ struct HealthSettingsSheet: View {
                 Text("导出健康数据")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.text)
-                Text("导出区间内的健康明细为 CSV(仅本人可见)。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
                 HStack(spacing: 10) {
                     DatePicker("开始", selection: $exportFrom, displayedComponents: .date)
                         .font(.system(size: 13))
@@ -247,10 +247,6 @@ struct HealthSettingsSheet: View {
                 Text("导入 Apple 健康导出包")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(palette.text)
-                Text("在 iPhone「健康」App 导出后得到 export.xml,选择它一次性灌入多年历史。数据只落到你本人账号,家庭成员不可见。")
-                    .font(.system(size: 12))
-                    .foregroundStyle(palette.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 10) {
                     Button {
                         showImporter = true

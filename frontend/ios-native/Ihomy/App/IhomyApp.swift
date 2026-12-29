@@ -71,6 +71,17 @@ struct IhomyApp: App {
                 guard !Task.isCancelled, mayStart else { return }
                 await PhotoBackupManager.shared.activate(session: env.session)
             }
+            .task(id: "\(env.session.state):\(env.session.user?.id ?? 0):\(mayStart):\(scenePhase == .active)") {
+                guard !Task.isCancelled, env.session.state != .booting else { return }
+                let health = IhomyHealthSync.shared
+                guard env.session.state == .authenticated, let id = env.session.user?.id else {
+                    await health.setAccount("")
+                    return
+                }
+                guard scenePhase == .active, mayStart else { return }
+                await health.setAccount(String(id))
+                await health.refreshIfNeeded(expectedOwner: String(id))
+            }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .active:

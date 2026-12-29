@@ -192,7 +192,6 @@ struct SettingsLightCard: View {
                         .foregroundStyle(palette.text)
                     Spacer(minLength: 0)
                 }
-                SettingsTipText(text: "关闭后不显示氛围色块、台灯、阴影与天气光影，各项偏好会保留。")
 
                 if prefs.effectsEnabled {
                     if env.theme.theme != .warm {
@@ -226,7 +225,6 @@ struct SettingsLightCard: View {
                                 .font(.subheadline)
                                 .ihomyField(palette: palette)
                                 .frame(width: 76)
-                            SettingsTipText(text: "仅「自动」台灯模式生效")
                         }
                     }
 
@@ -264,7 +262,6 @@ struct SettingsLightCard: View {
                                 .foregroundStyle(palette.text)
                             Spacer(minLength: 0)
                         }
-                        SettingsTipText(text: "按当地天气调整天光、云影与雨雪。")
                     }
 
                     SettingsLightGroup(title: "预览与测试") {
@@ -276,7 +273,6 @@ struct SettingsLightCard: View {
                             }
                             .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                         }
-                        SettingsTipText(text: "光影测试可预览不同时刻、天气和灯光，不会更改当前偏好。实验台提供 3D 太阳与阴影模拟。")
                     }
                 }
             }
@@ -709,7 +705,6 @@ struct SettingsMorningCard: View {
                         .foregroundStyle(palette.text)
                     Spacer(minLength: 0)
                 }
-                SettingsTipText(text: "关闭后不再自动出现,仍可在这里预览。")
 
                 if prefs.enabled {
                     Button {
@@ -721,7 +716,6 @@ struct SettingsMorningCard: View {
                     .buttonStyle(WarmGhostButtonStyle(palette: palette))
                 }
 
-                SettingsTipText(text: "开启后，每天首次在前台打开首页时显示一次。预览不计入当天次数。")
             }
         }
         .onChange(of: prefs) { _, newValue in
@@ -769,7 +763,6 @@ private struct SettingsMorningEditorSheet: View {
                                 .font(.subheadline)
                                 .ihomyField(palette: palette)
                                 HStack {
-                                    SettingsTipText(text: "留空会按早上、中午、傍晚自动切换问候语。")
                                     Spacer(minLength: 6)
                                     Text("\(prefs.greeting.count)/60")
                                         .font(.caption2)
@@ -781,7 +774,6 @@ private struct SettingsMorningEditorSheet: View {
 
                             VStack(alignment: .leading, spacing: 8) {
                                 SettingsFormLabel(text: "显示内容")
-                                SettingsTipText(text: "只显示勾选的内容;待办没有内容时自动隐藏。")
                                 ForEach(SettingsMorningPrefs.cardOrder, id: \.self) { card in
                                     VStack(alignment: .leading, spacing: 6) {
                                         SettingsCheckRow(
@@ -808,7 +800,6 @@ private struct SettingsMorningEditorSheet: View {
                             SettingsCheckRow(title: "天气动效", isOn: Binding(
                     get: { prefs.animation }, set: { prefs.animation = $0 }
                 ))
-                            SettingsTipText(text: "关闭后将静态显示当前天气场景。")
 
                             SettingsDashedDivider()
 
@@ -854,7 +845,6 @@ private struct SettingsMorningEditorSheet: View {
                                     )
                                     .frame(maxWidth: 240)
                                 }
-                                SettingsTipText(text: "只在预览里临时换一屏天气看看效果,不改真实天气,也不保存。")
                             }
 
                             Button {
@@ -869,7 +859,6 @@ private struct SettingsMorningEditorSheet: View {
                             }
                             .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
 
-                            SettingsTipText(text: "立即展示一次,不占用今天的首屏。")
                         }
                     }
                 }
@@ -1308,7 +1297,6 @@ struct SettingsScreensaverCard: View {
         let palette = env.theme.palette
         SettingsSectionCard(title: "屏保") {
             VStack(alignment: .leading, spacing: 14) {
-                SettingsTipText(text: "长时间不碰屏幕时自动全屏展示:背景可选纯黑(防烧屏)、天气图或自己的照片,再叠加需要的卡片。轻点任意处即可回到原来的页面。")
 
                 HStack(spacing: 10) {
                     Toggle("", isOn: $prefs.enabled)
@@ -1319,7 +1307,6 @@ struct SettingsScreensaverCard: View {
                         .foregroundStyle(palette.text)
                     Spacer(minLength: 0)
                 }
-                SettingsTipText(text: "关闭后不会再自动进入屏保。")
 
                 VStack(alignment: .leading, spacing: 6) {
                     SettingsFormLabel(text: "多久不动后进入")
@@ -1336,7 +1323,6 @@ struct SettingsScreensaverCard: View {
                             .font(.system(size: 13))
                             .foregroundStyle(palette.textSecondary)
                     }
-                    SettingsTipText(text: "这段时间内没有任何触摸、按键或鼠标移动才会进入屏保。")
                 }
 
                 SettingsDashedDivider()
@@ -1380,7 +1366,6 @@ struct SettingsScreensaverCard: View {
                             disabled: !prefs.enabled
                         )
                     }
-                    SettingsTipText(text: "只显示勾选的卡片;没有内容的会自动隐藏,全部不勾就只剩背景。")
                 }
 
                 SettingsDashedDivider()
@@ -1394,8 +1379,6 @@ struct SettingsScreensaverCard: View {
                 }
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
 
-                SettingsTipText(text: "立即全屏展示一次,轻点即可退出。")
-                SettingsTipText(text: "仅在应用前台空闲时进入屏保。阅读、播放、通话、编辑和游戏时暂停计时，切到后台后重新计时。")
             }
         }
         .onChange(of: prefs) { _, newValue in
@@ -1910,7 +1893,6 @@ struct SettingsDisplayModeCard: View {
         let palette = env.theme.palette
         SettingsSectionCard(title: "显示模式") {
             VStack(alignment: .leading, spacing: 14) {
-                SettingsTipText(text: "设置只保存在这台设备上。")
 
                 if isOwner {
                     VStack(alignment: .leading, spacing: 6) {
@@ -1947,7 +1929,6 @@ struct SettingsDisplayModeCard: View {
                                     .strokeBorder(palette.border, lineWidth: 1)
                             )
                         }
-                        SettingsTipText(text: "家长可以为家庭里任一成员开启,普通成员只能给自己设置。")
                     }
                 }
 

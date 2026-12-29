@@ -2,37 +2,17 @@ import Foundation
 
 /// 构建期注入的配置(Info.plist ← Config/App.xcconfig)。
 enum AppConfig {
-    /// 后端 API 基址,默认 https://ihomy.top/api。
-    static let apiBaseURL: URL = {
-        let raw = (Bundle.main.object(forInfoDictionaryKey: "IHOMY_API_BASE") as? String ?? "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        let fallback = "https://ihomy.top/api"
-        // xcconfig 里 // 会被当注释,若拼出 https:/host 或 https:///host 也在这里兜住。
-        var normalized = raw
-        if raw.hasPrefix("https:") {
-            normalized = "https://" + String(raw.dropFirst("https:".count).drop(while: { $0 == "/" }))
-        } else if raw.hasPrefix("http:") {
-            normalized = "http://" + String(raw.dropFirst("http:".count).drop(while: { $0 == "/" }))
-        }
-        guard let url = URL(string: normalized.isEmpty ? fallback : normalized) else {
-            fatalError("IHOMY_API_BASE 配置无效: \(raw)")
-        }
-        return url
-    }()
-
-    static let appGroupID: String = {
-        let raw = Bundle.main.object(forInfoDictionaryKey: "IHOMY_APP_GROUP") as? String ?? ""
-        return raw.isEmpty ? "group.top.ihomy.app" : raw
-    }()
+    static let apiBaseURL = IhomyEndpoint.current
+    static let appGroupID = IhomyEndpoint.groupID
 
     /// API 同源站点根地址(去掉 `/api`),Web 容器与 `/files/...` 都挂在它下面。
     static let serverOrigin: URL = {
         guard var components = URLComponents(url: apiBaseURL, resolvingAgainstBaseURL: false) else {
-            return URL(string: "https://ihomy.top")!
+            return IhomyEndpoint.blocked.deletingLastPathComponent()
         }
         components.path = ""
         components.query = nil
-        return components.url ?? URL(string: "https://ihomy.top")!
+        return components.url ?? IhomyEndpoint.blocked.deletingLastPathComponent()
     }()
 
     /// 凭证只随同源请求发送。自定义 Scheme 和仅主机名相同的 URL 都是外部地址。
@@ -78,7 +58,8 @@ enum AppConfig {
     /// 数据库里存的是 `/files/...` 相对路径,补全为服务端绝对地址;http(s) 原样返回。
     static func fileURL(_ path: String) -> URL? {
         if path.hasPrefix("http://") || path.hasPrefix("https://") {
-            return URL(string: path)
+            guard let url = URL(string: path), IhomyRedirectPolicy.allows(from: serverOrigin, to: url) else { return nil }
+            return url
         }
         guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains("\\"),
               let url = URL(string: path, relativeTo: serverOrigin)?.absoluteURL, isSameOrigin(url) else { return nil }

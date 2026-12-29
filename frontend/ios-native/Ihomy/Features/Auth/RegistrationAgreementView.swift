@@ -15,6 +15,8 @@ struct AuthPolicyDocument: Decodable {
 }
 
 struct AuthStorePolicy: Decodable {
+    let appIcp: String?
+    let appPolice: String?
     let region: String?
     let backupDays: Int?
     let agreement: AuthPolicyDocument?

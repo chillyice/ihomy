@@ -221,7 +221,6 @@ struct SettingsContentPanel: View {
                     .buttonStyle(.plain)
                 }
             }
-            SettingsTipText(text: "每日知识只从这些分类出题")
             SettingsActionButton(title: "保存设置") {
                 saveDaily()
             }
@@ -254,7 +253,6 @@ struct SettingsContentPanel: View {
 
     private func layoutCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "画面布局") {
-            SettingsTipText(text: "首页与各类浮窗面板的位置、大小都存在这台设备上,摆乱了可以一键恢复默认。")
             if let layoutInfo {
                 SettingsInfoBanner(text: layoutInfo)
             }
@@ -330,7 +328,6 @@ struct SettingsContentPanel: View {
                     Text("推送到通知铃铛")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(palette.text)
-                    SettingsTipText(text: "当地发布气象预警时通知全家人（可能延迟半小时左右）")
                 }
             }
             .tint(palette.brand)
@@ -397,7 +394,6 @@ struct SettingsContentPanel: View {
 
     private func weatherCredCard(palette: ThemePalette) -> some View {
         SettingsSectionCard(title: "天气 API 配置") {
-            SettingsTipText(text: "可添加多条，只有默认那条生效；密钥保存后不再显示。")
             HStack {
                 Spacer()
                 SettingsInlineButton(title: "新增凭证", icon: "plus") {

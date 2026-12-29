@@ -52,6 +52,7 @@ extension View {
 
 /// 主操作按钮样式(填充品牌色)。
 struct PrimaryActionButtonStyle: ButtonStyle {
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let palette: ThemePalette
 
     @ViewBuilder
@@ -60,8 +61,8 @@ struct PrimaryActionButtonStyle: ButtonStyle {
             .font(palette.isWarm ? .system(size: 15, weight: .semibold) : .headline)
             .foregroundStyle(palette.brandText)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, palette.isWarm ? 11 : 13)
-            .frame(minHeight: 44)
+            .padding(.vertical, sizeClass == .compact ? 8 : palette.isWarm ? 11 : 13)
+            .frame(minHeight: sizeClass == .compact ? 38 : 44)
         if palette.isLiquid {
             label.liquidSurface(in: Capsule(), tint: palette.brand, interactive: true, fallback: palette.brand)
         } else {

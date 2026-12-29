@@ -421,7 +421,7 @@ private struct HealthContentView: View {
                         if !sleepStages.isEmpty {
                             HealthSleepNightView(stages: sleepStages, startTime: night.startTime, endTime: night.endTime, label: "睡眠节奏")
                         } else {
-                            emptyHint(sleepDetailLoading ? "加载中…" : "这一晚只有总时长，没有分期", palette: palette)
+                            emptyHint(sleepDetailLoading ? "加载中…" : "暂无睡眠分期", palette: palette)
                         }
                         stageLegend(palette: palette)
                     } else {
@@ -502,7 +502,7 @@ private struct HealthContentView: View {
                         .foregroundStyle(palette.text)
                     let stageNights = nights.filter { ($0.deepMin ?? 0) > 0 || ($0.lightMin ?? 0) > 0 || ($0.remMin ?? 0) > 0 }
                     if stageNights.isEmpty {
-                        emptyHint("这一晚只有总时长，没有分期", palette: palette)
+                        emptyHint("暂无睡眠分期", palette: palette)
                     } else {
                         ForEach(stageNights) { night in
                             HStack(spacing: 10) {
@@ -574,10 +574,10 @@ private struct HealthContentView: View {
                         if !sleepStages.isEmpty {
                             HealthSleepNightView(stages: sleepStages, startTime: night.startTime, endTime: night.endTime, label: "这一晚")
                         } else {
-                            emptyHint(sleepDetailLoading ? "加载中…" : "这一晚只有总时长，没有分期", palette: palette)
+                            emptyHint(sleepDetailLoading ? "加载中…" : "暂无睡眠分期", palette: palette)
                         }
                     } else {
-                        emptyHint("点上面的柱子，切换这一晚的进度轴", palette: palette)
+                        emptyHint("选择日期", palette: palette)
                     }
                 }
             }

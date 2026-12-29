@@ -164,7 +164,7 @@ struct CircleListView: View {
         .sheet(isPresented: $showCreate, onDismiss: presentPendingInvite) {
             CircleTextInputSheet(
                 title: "新建亲友圈",
-                hint: "给圈子起个名字，例如「姥姥家」「周末搭子」。",
+                hint: "请输入圈名",
                 placeholder: "亲友圈名称",
                 confirmTitle: "创建",
                 requiredMessage: "请填写亲友圈名称",
@@ -176,7 +176,7 @@ struct CircleListView: View {
         .sheet(isPresented: $showJoin) {
             CircleTextInputSheet(
                 title: "用邀请码加入",
-                hint: "向对方要 8 位邀请码，填进来就能入圈。",
+                hint: "请输入 8 位邀请码",
                 placeholder: "邀请码",
                 confirmTitle: "确认",
                 requiredMessage: "请填写邀请码",
@@ -191,7 +191,7 @@ struct CircleListView: View {
         .sheet(item: $aliasTarget) { circle in
             CircleTextInputSheet(
                 title: "圈内称呼",
-                hint: "其他家庭会看到这个称呼，留空就用家庭名。",
+                hint: "对外显示，默认用家庭名",
                 placeholder: "圈内称呼",
                 initial: aliasText,
                 confirmTitle: "保存",
@@ -549,7 +549,7 @@ struct CircleListView: View {
                 if defaultsLoading && defaultFamilies.isEmpty {
                     LoadingBlock()
                 } else if defaultFamilies.isEmpty {
-                    Text("还没有可选的圈内家庭，先创建或加入亲友圈。")
+                    Text("请先加入亲友圈")
                         .font(.system(size: 13))
                         .foregroundStyle(palette.textTertiary)
                 } else {

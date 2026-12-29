@@ -16,6 +16,10 @@ struct KitchenRecipeDetailView: View {
     @State private var didLoad = false
     @State private var revision = 0
     @State private var guide: KitchenGuideStart?
+    @Environment(\.scenePhase) private var phase
+    @State private var saved: CookingState?
+    @State private var history: KitchenCookingHistory?
+    @State private var restarting = false
 
     private var palette: ThemePalette { env.theme.palette }
     private var isCompact: Bool { env.layout.size.width <= 700 }
@@ -47,11 +51,22 @@ struct KitchenRecipeDetailView: View {
                     headerCard(recipe, palette: palette)
                         .padding(.top, isCompact ? 14 : 20)
                     if !steps.isEmpty {
-                        Button { guide = KitchenGuideStart(index: 0) } label: {
-                            Label("开始做菜", systemImage: "play.fill")
-                                .frame(maxWidth: .infinity, minHeight: 36)
+                        HStack {
+                            Button { guide = KitchenGuideStart(index: saved?.step ?? 0, restored: saved) } label: {
+                                Label(saved.map { "继续做菜 · 第\($0.step + 1)步" } ?? "开始做菜", systemImage: "play.fill")
+                                    .frame(maxWidth: .infinity, minHeight: 36)
+                            }
+                            .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+                            if saved != nil {
+                                Button("从头开始") { restarting = true }.frame(minHeight: 44)
+                                    .confirmationDialog("清空已勾选的备料和本次计时？", isPresented: $restarting, titleVisibility: .visible) {
+                                        Button("从头开始", role: .destructive) {
+                                            persist(CookingState(step: -1))
+                                            guide = KitchenGuideStart(index: 0)
+                                        }
+                                    }
+                            }
                         }
-                        .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
                         .padding(.top, 14)
                     }
                     if isLoggedIn {
@@ -88,9 +103,20 @@ struct KitchenRecipeDetailView: View {
         .refreshable {
             await load()
         }
+        .onChange(of: phase) { _, value in
+            if value == .active, guide == nil { Task { await refreshProgress() } }
+        }
+        .onChange(of: env.session.sessionGeneration) { _, _ in
+            guide = nil
+            history = nil
+            saved = nil
+            recipe = nil
+            Task { await load() }
+        }
         .fullScreenCover(item: $guide) { start in
             if let recipe, !steps.isEmpty {
-                KitchenRecipeFollow(name: recipe.name, steps: steps, ingredients: ingredients, equipment: equipment, start: start)
+                KitchenRecipeFollow(recipeId: recipe.id, scope: KitchenDishTasks.scope(env), name: recipe.name, steps: steps, ingredients: ingredients, equipment: equipment, start: start, onSave: persist)
+                    .onAppear { history?.registerTimer() }
             }
         }
         .confirmationDialog("确定删除这道菜谱吗？", isPresented: $showDeleteConfirm, titleVisibility: .visible) {
@@ -371,7 +397,7 @@ struct KitchenRecipeDetailView: View {
     }
 
     private func guideButton(_ title: String, icon: String, index: Int, media: String? = nil) -> some View {
-        Button { guide = KitchenGuideStart(index: index, media: media) } label: {
+        Button { guide = KitchenGuideStart(index: index, media: media, restored: saved) } label: {
             Label(title, systemImage: icon)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.leafInk)
@@ -384,6 +410,20 @@ struct KitchenRecipeDetailView: View {
     // MARK: - 数据与操作
 
     @MainActor
+    private func persist(_ state: CookingState) {
+        history?.save(state)
+        saved = history?.read(steps: steps.count, items: ingredients.count + equipment.count)
+    }
+
+    private func refreshProgress() async {
+        guard let history, guide == nil else { return }
+        saved = history.read(steps: steps.count, items: ingredients.count + equipment.count)
+        await history.sync()
+        if self.history === history, guide == nil {
+            saved = history.read(steps: steps.count, items: ingredients.count + equipment.count)
+        }
+    }
+
     private func load() async {
         revision += 1
         let token = revision
@@ -394,7 +434,9 @@ struct KitchenRecipeDetailView: View {
             let fetched: KitchenRecipeDetail = try await env.api.get("/kitchen/recipe/\(encoded)")
             guard token == revision else { return }
             recipe = fetched
+            history = KitchenCookingHistory(env, recipe: fetched)
             loading = false
+            await refreshProgress()
         } catch {
             guard token == revision else { return }
             if recipe == nil { loadFailed = true }

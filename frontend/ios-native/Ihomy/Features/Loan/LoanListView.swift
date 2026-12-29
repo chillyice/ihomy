@@ -239,7 +239,7 @@ struct LoanListView: View {
                 EmptyStateView(
                     icon: "house",
                     title: "还没有贷款记录",
-                    message: "登记家庭的真实贷款，按放款、利率调整、提前还款自动算出每期还款流水"
+                    message: "按实际还款记录计算"
                 )
                 if canManage {
                     Button {
@@ -252,7 +252,7 @@ struct LoanListView: View {
                     }
                     .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
                 } else {
-                    Text("仅家长和管理成员可以修改贷款记录")
+                    Text("仅管理成员和家长可改")
                         .font(.caption)
                         .foregroundStyle(palette.textTertiary)
                 }
@@ -314,7 +314,7 @@ struct LoanListView: View {
                     }
                 }
                 if !canManage {
-                    Text("仅家长和管理成员可以修改贷款记录")
+                    Text("仅管理成员和家长可改")
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textTertiary)
                 }
@@ -326,7 +326,7 @@ struct LoanListView: View {
                     EmptyStateView(
                         icon: "house",
                         title: "还没有贷款记录",
-                        message: "登记家庭的真实贷款，按放款、利率调整、提前还款自动算出每期还款流水"
+                        message: "按实际还款记录计算"
                     )
                 } else {
                     VStack(spacing: 0) {
@@ -657,7 +657,7 @@ struct LoanListView: View {
                     }
                     Spacer(minLength: 0)
                 }
-                Text("合计视图；调整请在列表里点开单笔贷款操作")
+                Text("请在单笔贷款中修改")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textTertiary)
                 progressTiles(snapshot: group.snapshot, ledger: group.ledger, palette: palette)
@@ -937,7 +937,7 @@ struct LoanListView: View {
                 Text("与「从未调整」对比")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(palette.text)
-                Text("同一笔贷款若利率一直不变、不提前还款的利息")
+                Text("原计划利息")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textTertiary)
                 if let delta {
