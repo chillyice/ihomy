@@ -8,7 +8,7 @@
   "Features/Settings/SettingsFamilyAdminPanels.swift": [
     "/ai/assistant/settings", "/ai/assistant/status", "/ai/features", "/ai/features/", "/ai/models", "/ai/models/"
   ],
-  "Features/Tools/AiWorkspaceView.swift": ["/ai/transcribe", "/ai/workspace"],
+  "Features/Tools/AiWorkspaceView.swift": ["/ai/transcribe", "/ai/workspace", "/ai/workspace/threads/"],
   "Features/Warm/WarmHomeWidgets.swift": ["/ai/transcribe"],
   "Features/Weather/WeatherBackground.swift": ["/ai/status"]
 }

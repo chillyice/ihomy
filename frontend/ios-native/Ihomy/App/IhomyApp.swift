@@ -47,6 +47,11 @@ struct IhomyApp: App {
         RootView()
             .environment(env)
             .preferredColorScheme(env.theme.preferredColorScheme)
+            .background {
+                if !env.session.isReview && (env.appLock.enabled || !env.appLock.protectedSections.isEmpty) {
+                    PreviewShield()
+                }
+            }
             .overlay {
                 if env.appLock.enabled && scenePhase != .active {
                     ZStack {

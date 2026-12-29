@@ -60,11 +60,11 @@
 	<key>NSCameraUsageDescription</key>
 	<string>用于拍摄家庭相册照片、录制菜谱步骤，或在你主动开启视频通话时传送画面。</string>
 	<key>NSFaceIDUsageDescription</key>
-	<string>验证身份后解锁应用、访问保险箱或填充登录密码。</string>
+	<string>用于解锁应用、保险箱、已开启保护的记账本和个人健康页，确认导出提醒或填充登录密码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>选择要分享的照片，或在你开启自动备份后读取授权范围内的新照片。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>用于语音消息、通话、录制菜谱讲解和步骤视频，以及你主动开启的语音跟做。</string>
+	<string>用于语音消息、通话、录制菜谱讲解和步骤视频、语音跟做，以及你主动录制并提交转写的语音。</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>在你开启语音跟做后，识别翻步、朗读和计时口令。系统语音服务可能联网处理语音。</string>
 	<key>NSLocalNetworkUsageDescription</key>

@@ -1,6 +1,14 @@
 import SwiftUI
 import UIKit
 
+/// 使用实际内容栏宽度，避免侧栏、分屏和辅助字号挤压书架详情。
+enum LibraryColumnLayout {
+    static func canSplit(width: CGFloat, wideWindow: Bool, accessibility: Bool) -> Bool {
+        // 左侧书架至少 400，详情 320，栏间距 16，页面左右各留 24。
+        wideWindow && !accessibility && width.isFinite && width >= 400 + 320 + 16 + 48
+    }
+}
+
 /// 家庭书架:搜索/筛选/排序、网格与列表视图、宽屏双栏或手机详情弹窗、批量移动/删除、上传与阅读入口。
 /// 对应 Web `LibraryList.vue`。
 struct LibraryHomeView: View {
@@ -20,6 +28,9 @@ struct LibraryHomeView: View {
 
     @State private var activeCategoryId: Int64?
     @State private var searchText = ""
+    @FocusState private var searchFocused: Bool
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var shelfWidth: CGFloat?
     @State private var appliedKeyword = ""
     @State private var sortBy = "created"
     @State private var filterFormat = ""
@@ -54,7 +65,12 @@ struct LibraryHomeView: View {
     private var palette: ThemePalette { env.theme.palette }
     private var isMobile: Bool { env.layout.isMobileLayout }
     private var isLoggedIn: Bool { env.session.isLoggedIn }
-    private var bookWide: Bool { env.layout.isWide && !batchMode }
+    private var bookWide: Bool {
+        !batchMode && LibraryColumnLayout.canSplit(
+            width: shelfWidth ?? env.layout.size.width, wideWindow: env.layout.isWide,
+            accessibility: typeSize.isAccessibilitySize
+        )
+    }
 
     private var activeFilterCount: Int {
         [activeCategoryId != nil, !filterFormat.isEmpty, !filterStatus.isEmpty].filter { $0 }.count
@@ -98,6 +114,16 @@ struct LibraryHomeView: View {
         }
         .ihomyPageBackground(palette)
         .navigationTitle("书架")
+        .onGeometryChange(for: CGFloat.self) { $0.size.width.rounded(.down) } action: { width in
+            if width > 0 { shelfWidth = width }
+        }
+        .onChange(of: bookWide) { wasWide, wide in
+            guard wasWide, !wide, !batchMode, let id = detailBookId, detailSheetTarget == nil,
+                  readerBook == nil, !showFilters, !showCategoryDialog, moveTarget == nil,
+                  !showDeleteConfirm, !showBatchDeleteConfirm, !showShareDialog, shareSheetItem == nil else { return }
+            detailBookId = nil
+            detailSheetTarget = LibraryDetailTarget(id: id)
+        }
         .navigationBarTitleDisplayMode(.inline)
         .task {
             guard !didLoad else { return }
@@ -206,7 +232,7 @@ struct LibraryHomeView: View {
 
     private func toolbar(_ palette: ThemePalette) -> some View {
         Group {
-            if isMobile {
+            if isMobile || typeSize.isAccessibilitySize || (shelfWidth ?? env.layout.size.width) <= 768 {
                 VStack(alignment: .leading, spacing: 8) {
                     searchField(palette)
                     actionBar(palette)
@@ -232,11 +258,17 @@ struct LibraryHomeView: View {
 
     private func searchField(_ palette: ThemePalette) -> some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textTertiary)
+            Button { searchFocused = true } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.footnote)
+                    .foregroundStyle(palette.textTertiary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("定位到书架搜索框")
+            .keyboardShortcut("f", modifiers: .command)
             TextField("搜索书名或作者", text: $searchText)
-                .font(.system(size: 14))
+                .focused($searchFocused)
+                .font(.subheadline)
                 .foregroundStyle(palette.text)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -683,7 +715,8 @@ struct LibraryHomeView: View {
                             .foregroundStyle(palette.textSecondary)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("关闭")
+                    .accessibilityLabel("关闭图书详情")
+                    .keyboardShortcut(.cancelAction)
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 10)

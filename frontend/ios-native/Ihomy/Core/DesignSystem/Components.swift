@@ -31,15 +31,20 @@ struct CardBox<Content: View>: View {
 
 struct SectionTitle: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     var trailing: String?
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        let stacked = typeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                             : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             Text(title)
                 .font(.headline.weight(.semibold))
                 .foregroundStyle(env.theme.palette.text)
-            Spacer(minLength: 8)
+                .accessibilityAddTraits(.isHeader)
+            if !stacked { Spacer(minLength: 8) }
             if let trailing {
                 Text(trailing)
                     .font(.footnote)
@@ -95,25 +100,34 @@ struct EmptyStateView: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 36)
         .padding(.horizontal, 20)
+        .accessibilityElement(children: .combine)
     }
 }
 
 struct ErrorBanner: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.dynamicTypeSize) private var typeSize
     let message: String
     var retry: (() -> Void)?
 
     var body: some View {
         let palette = env.theme.palette
-        HStack(alignment: .center, spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                                                 : AnyLayout(HStackLayout(alignment: .center, spacing: 10))
+        layout {
             Image(systemName: "exclamationmark.triangle")
                 .foregroundStyle(palette.danger)
+                .accessibilityHidden(true)
             Text(message)
                 .font(.footnote)
                 .foregroundStyle(palette.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let retry {
-                Button("重试", action: retry)
+                Button(action: retry) {
+                    Text("重试")
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(palette.brand)
             }
@@ -130,6 +144,7 @@ struct LoadingBlock: View {
         VStack(spacing: 10) {
             ProgressView()
                 .tint(env.theme.palette.brand)
+                .accessibilityHidden(true)
             Text("加载中…")
                 .font(.footnote)
                 .foregroundStyle(env.theme.palette.textTertiary)
@@ -141,6 +156,7 @@ struct LoadingBlock: View {
 
 struct StatTile: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.dynamicTypeSize) private var typeSize
     let label: String
     let value: String
     var tint: Color?
@@ -154,9 +170,10 @@ struct StatTile: View {
             Text(value)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(tint ?? palette.text)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
         }
+        .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
         .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))

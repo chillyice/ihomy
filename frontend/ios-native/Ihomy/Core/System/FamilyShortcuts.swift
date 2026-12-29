@@ -7,16 +7,24 @@ enum FamilyShortcut {
     static weak var environment: AppEnvironment?
 
     static func open(_ path: String) async throws {
+        var pending: (session: SessionStore, generation: Int, scope: String)?
         for _ in 0..<20 {
             try Task.checkCancellation()
             if let env = environment, env.session.state != .booting {
                 let session = env.session
-                guard !session.isReview, session.isLoggedIn,
-                      session.accountGate.phase == .ready,
-                      (session.user?.familyId ?? 0) > 0,
+                guard !session.isReview, session.isLoggedIn, (session.user?.familyId ?? 0) > 0,
                       !env.appLock.requiresLock(for: session.user?.id) else { break }
-                env.handle(link: path)
-                return
+                if let bound = pending {
+                    guard session === bound.session, session.sessionGeneration == bound.generation,
+                          session.familyScopeKey == bound.scope else { break }
+                } else {
+                    pending = (session, session.sessionGeneration, session.familyScopeKey)
+                }
+                if session.accountGate.phase == .ready {
+                    env.handle(link: path)
+                    return
+                }
+                guard session.accountGate.phase == .checking else { break }
             }
             try await Task.sleep(nanoseconds: 100_000_000)
         }

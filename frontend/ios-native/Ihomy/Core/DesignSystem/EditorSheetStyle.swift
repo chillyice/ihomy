@@ -4,6 +4,7 @@ import SwiftUI
 struct EditorSheetStyle: ViewModifier {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
     let title: String
     let saving: Bool
     var canSave = true
@@ -41,8 +42,11 @@ struct EditorSheetStyle: ViewModifier {
                 .overlay(alignment: .bottom) { palette.border.frame(height: 1) }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                HStack(spacing: 12) {
-                    Spacer(minLength: 0)
+                let stacked = typeSize.isAccessibilitySize
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
+                                     : AnyLayout(HStackLayout(spacing: 12))
+                layout {
+                    if !stacked { Spacer(minLength: 0) }
                     Button(cancelTitle) { dismiss() }
                         .modifier(EditorActionStyle(palette: palette, prominent: false))
                         .keyboardShortcut(.cancelAction)
@@ -56,9 +60,11 @@ struct EditorSheetStyle: ViewModifier {
                     }
                     .modifier(EditorActionStyle(palette: palette, prominent: true))
                     .accessibilityLabel(saving ? "正在保存" : saveTitle)
+                    .keyboardShortcut("s", modifiers: .command)
                     .disabled(saving || !canSave)
                     .opacity(canSave || saving ? 1 : 0.6)
                 }
+                .frame(maxWidth: .infinity, alignment: .trailing)
                 .liquidControlGroup(palette.isLiquid)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)

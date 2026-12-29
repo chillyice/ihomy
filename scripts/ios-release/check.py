@@ -34,6 +34,8 @@ def inventory(groups):
     compare(re.findall(r"^\s*case \.(\w+)", destination, re.M), routes, "RouteDestination")
     tools = re.findall(r'^\s*case "([^"]+)"', destination, re.M)
     native_ai = "ai-playground" in tools
+    if native_ai != (APP / "Features/Tools/AiWorkspaceView.swift").is_file():
+        raise ValueError("AI workspace route and source disagree")
     expected = "image file color unit world-time almanac markdown loan".split()
     compare(tools, expected + (["ai-playground"] if native_ai else []), "Native tools")
     print("ai-playground:", "native route" if native_ai else "check Web fallback")
@@ -47,7 +49,7 @@ def inventory(groups):
         r'BitPouchToolsView:"/bit-pouch/tools/\(tool.id)"',
         'SettingsHealthPanel:HealthImportPage.path', 'ChatComposerView:"/chat"',
         'KitchenMealsView:"/kitchen/meal"'
-    ], "Web entry points")
+    ] + (['AiWorkspaceView:"/tools/ai-playground"'] if native_ai else []), "Web entry points")
     return len(routes), len(calls)
 
 

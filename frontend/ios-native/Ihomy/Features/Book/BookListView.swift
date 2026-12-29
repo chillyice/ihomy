@@ -96,8 +96,10 @@ struct BookListView: View {
     }
 
     var body: some View {
-        BookShellView(initialTab: initialTab, initialIntent: initialIntent)
-            .id(env.session.familyScopeKey)
+        ProtectedPage(section: .book) {
+            BookShellView(initialTab: initialTab, initialIntent: initialIntent)
+                .id(env.session.familyScopeKey)
+        }
     }
 }
 

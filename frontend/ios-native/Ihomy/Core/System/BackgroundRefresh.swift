@@ -50,6 +50,7 @@ enum BackgroundRefresh {
 
     @MainActor
     static func runBackgroundSync() async {
+        guard !Task.isCancelled else { return }
         let stored = KeychainStore.shared.read().flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }
         async let health: Void = refreshHealth(stored)
         await refreshWidgetsAndSchedules(stored)
@@ -77,9 +78,11 @@ enum BackgroundRefresh {
     @MainActor
     private static func syncUnread(token: String) async {
         guard IhomyPrefs.unreadNotifyEnabled else { return }
-        guard let unread = try? await IhomyWidgetStore.fetchUnread(token: token) else { return }
+        guard let unread = try? await DailyReadRecovery.read(current: {
+            token == IhomyPrefs.token && IhomyPrefs.unreadNotifyEnabled
+        }, get: { try await IhomyWidgetStore.fetchUnread(token: token) }) else { return }
         let allowed = await IhomyNotify.authorizationStatus() == .authorized
-        guard !token.isEmpty, token == IhomyPrefs.token else { return }
+        guard !Task.isCancelled, !token.isEmpty, token == IhomyPrefs.token, IhomyPrefs.unreadNotifyEnabled else { return }
         if unread.total <= 0 {
             IhomyNotify.cancelUnread()
         } else if allowed, !quietHours(),
@@ -101,18 +104,16 @@ enum BackgroundRefresh {
         let diff = abs(nowMinute - target)
         let distance = min(diff, 24 * 60 - diff)
         guard distance <= 180 else { return }
-        if today == IhomyPrefs.lastWeatherDate {
-            if let snapshot = try? await IhomyWeather.fetch(token: token), token == IhomyPrefs.token {
-                IhomyNotify.scheduleDailyWeather(
-                    title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
-            }
-            return
-        }
-        guard let snapshot = try? await IhomyWeather.fetch(token: token) else { return }
-        let allowed = await IhomyNotify.ensureAuthorization()
-        guard allowed, token == IhomyPrefs.token else { return }
+        let permission = await IhomyNotify.authorizationStatus()
+        guard permission == .authorized || permission == .provisional || permission == .ephemeral else { return }
+        guard let snapshot = try? await DailyReadRecovery.read(current: {
+            token == IhomyPrefs.token && IhomyPrefs.dailyWeatherEnabled && target == IhomyPrefs.dailyWeatherMinute
+        }, get: { try await IhomyWeather.fetch(token: token) }) else { return }
+        guard !Task.isCancelled, token == IhomyPrefs.token, IhomyPrefs.dailyWeatherEnabled,
+              target == IhomyPrefs.dailyWeatherMinute else { return }
         IhomyNotify.scheduleDailyWeather(
             title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
+        if today == IhomyPrefs.lastWeatherDate { return }
         if distance <= 30 {
             IhomyNotify.previewWeather(
                 title: IhomyWeather.title(snapshot), body: IhomyWeather.body(snapshot), iconCode: snapshot.iconDay)
@@ -129,14 +130,16 @@ enum BackgroundRefresh {
         if lastSync > 0, now - lastSync <= staleWindow { return }
         let today = IhomyDate.string(Date())
         if today == IhomyPrefs.lastNudgeDate { return }
-        guard let items = try? await IhomyWidgetStore.fetchOccurrences(token: token) else { return }
+        guard let items = try? await DailyReadRecovery.read(current: {
+            token == IhomyPrefs.token && LocalSchedules.shared.notificationsEnabled
+        }, get: { try await IhomyWidgetStore.fetchOccurrences(token: token) }) else { return }
         let limit = Calendar.current.date(byAdding: .day, value: 2, to: Date()) ?? Date()
         let count = items.filter { item in
             guard !item.done, let date = IhomyDate.date(item.date) else { return false }
             return date >= Calendar.current.startOfDay(for: Date()) && date <= limit
         }.count
         guard count > 0 else { return }
-        guard await IhomyNotify.authorizationStatus() == .authorized, token == IhomyPrefs.token,
+        guard await IhomyNotify.authorizationStatus() == .authorized, !Task.isCancelled, token == IhomyPrefs.token,
               LocalSchedules.shared.notificationsEnabled else { return }
         IhomyNotify.postStale(count: count)
         IhomyPrefs.lastNudgeDate = today

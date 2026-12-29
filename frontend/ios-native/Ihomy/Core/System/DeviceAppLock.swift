@@ -10,6 +10,8 @@ final class DeviceAppLock {
     private var leftAt: Date?
     @ObservationIgnored private var context: LAContext?
     private(set) var enabled = false
+    private(set) var protectedSections = Set<PrivateSection>()
+    private(set) var pageRevision = 0
     private(set) var locked = false
     private(set) var authenticating = false
     private(set) var message: String?
@@ -29,6 +31,10 @@ final class DeviceAppLock {
         guard account != user else { return }
         cancel()
         account = user
+        pageRevision += 1
+        protectedSections = user.map { id in
+            Set(PrivateSection.allCases.filter { defaults.bool(forKey: $0.key(for: id)) })
+        } ?? []
         enabled = user.map { defaults.bool(forKey: key($0)) } ?? false
         locked = enabled
         leftAt = nil
@@ -56,6 +62,33 @@ final class DeviceAppLock {
               await verify("确认更改 ihomy 应用锁"), user == account else { return }
         defaults.set(value, forKey: key(user))
         enabled = value
+    }
+
+    func protects(_ section: PrivateSection, user: Int64?) -> Bool {
+        guard let user else { return false }
+        return account == user ? protectedSections.contains(section) : defaults.bool(forKey: section.key(for: user))
+    }
+
+    private func verifyPage(_ reason: String, session: SessionStore) async -> Bool {
+        guard !session.isReview, session.isLoggedIn, let id = session.user?.id, id == account, !locked else { return false }
+        let generation = session.sessionGeneration
+        let scope = session.familyScopeKey
+        guard await verify(reason) else { return false }
+        return !Task.isCancelled && session.isLoggedIn && !session.isReview && !locked &&
+            id == account && generation == session.sessionGeneration && scope == session.familyScopeKey
+    }
+
+    func confirmPage(_ section: PrivateSection, session: SessionStore) async -> Bool {
+        guard protectedSections.contains(section) else { return false }
+        return await verifyPage("解锁\(section.title)", session: session)
+    }
+
+    func configurePage(_ section: PrivateSection, enabled value: Bool, session: SessionStore) async {
+        guard let user = account, protectedSections.contains(section) != value,
+              await verifyPage("确认更改\(section.title)保护", session: session) else { return }
+        defaults.set(value, forKey: section.key(for: user))
+        if value { protectedSections.insert(section) } else { protectedSections.remove(section) }
+        pageRevision += 1
     }
 
     func confirmExport(user: Int64?) async -> Bool {

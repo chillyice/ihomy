@@ -32,8 +32,10 @@ struct HealthView: View {
     var initialMetric: String? = nil
 
     var body: some View {
-        HealthContentView(initialTab: initialTab, initialMetric: initialMetric)
-            .id("\(env.session.familyScopeKey):\(initialTab.rawValue):\(initialMetric ?? "")")
+        ProtectedPage(section: .health) {
+            HealthContentView(initialTab: initialTab, initialMetric: initialMetric)
+                .id("\(env.session.familyScopeKey):\(initialTab.rawValue):\(initialMetric ?? "")")
+        }
     }
 }
 

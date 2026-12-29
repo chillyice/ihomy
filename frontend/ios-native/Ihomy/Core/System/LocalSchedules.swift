@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UIKit
 import UserNotifications
 
 /// 周期与农历由 /schedule/occurrences 展开。设备只按本地墙上时间投递，夜间顺延到 06:00。
@@ -71,6 +72,7 @@ final class LocalSchedules {
     private(set) var notificationsEnabled = false
     private(set) var status = ""
     private(set) var syncing = false
+    private let reconnect = ScheduleReconnect()
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
@@ -90,6 +92,7 @@ final class LocalSchedules {
     }
 
     func reset() {
+        reconnect.cancel()
         revision += 1
         refreshTask?.cancel()
         refreshTask = nil
@@ -105,7 +108,8 @@ final class LocalSchedules {
     }
 
     func activate(session: SessionStore) async {
-        guard !session.isReview else { return }
+        guard !session.isReview, !Task.isCancelled else { return }
+        reconnect.cancel()
         guard session.isLoggedIn, session.user?.familyId != nil, session.user?.id != nil else {
             if session.state != .booting { reset() }
             return
@@ -121,7 +125,7 @@ final class LocalSchedules {
         let generation = session.sessionGeneration
         guard let token = await session.validAccessToken(), generation == session.sessionGeneration,
               scope == Self.activeScope else { return }
-        await sync(scope: scope, token: token)
+        await sync(scope: scope, token: token, session: session, generation: generation, mayReconnect: true)
     }
 
     func setNotifications(_ enabled: Bool, session: SessionStore) async {
@@ -140,6 +144,7 @@ final class LocalSchedules {
         notificationsEnabled = enabled
         UserDefaults.standard.set(enabled, forKey: Self.enabledKey + scope)
         if !enabled {
+            reconnect.cancel()
             revision += 1
             syncing = false
             cancelScheduled()
@@ -168,17 +173,26 @@ final class LocalSchedules {
 
     func syncBackground(token: String) async {
         let scope = Self.activeScope
-        guard !scope.isEmpty, !token.isEmpty, scope == IhomyPrefs.scope, token == IhomyPrefs.token,
+        guard !Task.isCancelled, !syncing, !scope.isEmpty, !token.isEmpty, scope == IhomyPrefs.scope, token == IhomyPrefs.token,
               UserDefaults.standard.bool(forKey: Self.enabledKey + scope) else { return }
         notificationsEnabled = true
-        await sync(scope: scope, token: token, export: false)
+        await sync(scope: scope, token: token)
     }
 
-    private func sync(scope: String, token: String, export: Bool = true) async {
+    private func sync(scope: String, token: String, session: SessionStore? = nil,
+                      generation: Int = 0, mayReconnect: Bool = false) async {
+        @MainActor func authorized() -> Bool {
+            guard !Task.isCancelled, !token.isEmpty, scope == Self.activeScope else { return false }
+            guard let session else { return scope == IhomyPrefs.scope && token == IhomyPrefs.token }
+            return !session.isReview && session.isLoggedIn && session.sessionGeneration == generation &&
+                session.familyScopeKey == scope && session.accessToken == token && session.accountGate.phase == .ready
+        }
+        guard authorized() else { return }
         revision += 1
         let version = revision
         let calendar = DeviceCalendar.shared
-        let exportEvents = export && calendar.exportEnabled
+        let exportEvents = session != nil && calendar.exportEnabled
+        var reading = true
         syncing = true
         defer {
             if version == revision { syncing = false }
@@ -190,17 +204,21 @@ final class LocalSchedules {
             let from = Calendar.current.component(.hour, from: now) < 6
                 ? (Calendar.current.date(byAdding: .day, value: -1, to: today) ?? today) : today
             let end = Calendar.current.date(byAdding: .day, value: exportEvents ? 89 : 29, to: now) ?? now
-            let batch: Batch = try await HTTPClient().get("/schedule/occurrences", query: [
-                URLQueryItem(name: "from", value: IhomyDate.string(from)),
-                URLQueryItem(name: "to", value: IhomyDate.string(end))
-            ], token: token)
-            guard version == revision, scope == Self.activeScope else { return }
+            let http = HTTPClient()
+            let batch: Batch = try await DailyReadRecovery.read(current: { version == self.revision && authorized() }) {
+                try await http.get("/schedule/occurrences", query: [
+                    URLQueryItem(name: "from", value: IhomyDate.string(from)),
+                    URLQueryItem(name: "to", value: IhomyDate.string(end))
+                ], token: token)
+            }
+            reading = false
+            guard version == revision, authorized() else { return }
             var keys: Set<String> = []
             let items = batch.items.compactMap(LocalOccurrence.init).filter { keys.insert($0.key).inserted }
             if notificationsEnabled {
-                try await schedule(items, scope: scope, version: version)
+                try await schedule(items, scope: scope, version: version, authorized: authorized)
             }
-            guard version == revision, scope == Self.activeScope else { return }
+            guard version == revision, authorized() else { return }
             if exportEvents && calendar.exportEnabled {
                 if batch.truncated == true {
                     calendar.status = "日程数量超出返回上限，保留原导出，稍后再试。"
@@ -209,12 +227,26 @@ final class LocalSchedules {
                 }
             }
         } catch {
-            guard !Task.isCancelled, version == revision, scope == Self.activeScope else { return }
+            guard version == revision, authorized(), !(error is CancellationError) else { return }
             ClientDiagnostics.shared.record(.schedule)
             if let error = error as? APIError, error.isUnauthorized {
                 if token == IhomyPrefs.token { IhomyWidgetStore.invalidate(token: token) }
                 cancelScheduled()
                 status = "请回到应用重新登录或检查家庭权限。"
+            } else if reading, DailyReadRecovery.canRetry(error) {
+                status = "连接暂时中断，已保留原提醒。可点立即同步日程重试。"
+                if mayReconnect, let session {
+                    reconnect.wait { [weak self, weak session] in
+                        guard let self, let session, UIApplication.shared.applicationState == .active,
+                              !session.isReview, session.sessionGeneration == generation,
+                              session.isLoggedIn, session.accountGate.phase == .ready,
+                              session.familyScopeKey == scope, Self.activeScope == scope,
+                              self.revision == version, !session.accessToken.isEmpty,
+                              !JWT.isExpired(session.accessToken),
+                              self.notificationsEnabled || DeviceCalendar.shared.exportEnabled else { return }
+                        await self.sync(scope: scope, token: session.accessToken, session: session, generation: generation)
+                    }
+                }
             } else {
                 status = "同步未完成，稍后重试。\(error.localizedDescription)"
             }
@@ -222,9 +254,9 @@ final class LocalSchedules {
         }
     }
 
-    private func schedule(_ items: [LocalOccurrence], scope: String, version: Int) async throws {
+    private func schedule(_ items: [LocalOccurrence], scope: String, version: Int, authorized: @MainActor () -> Bool) async throws {
         let permission = await IhomyNotify.authorizationStatus()
-        guard version == revision else { return }
+        guard version == revision, authorized() else { return }
         guard permission == .authorized || permission == .provisional || permission == .ephemeral else {
             cancelScheduled()
             status = "通知权限已关闭，请在系统设置中允许。"
@@ -232,7 +264,7 @@ final class LocalSchedules {
         }
         let center = UNUserNotificationCenter.current()
         let existing = await center.pendingNotificationRequests()
-        guard version == revision else { return }
+        guard version == revision, authorized() else { return }
         let previous = existing.filter { $0.identifier.hasPrefix(Self.prefix) }
         let lookup = Dictionary(uniqueKeysWithValues: previous.map { ($0.identifier, $0) })
         let capacity = max(0, 60 - (existing.count - previous.count))
@@ -245,7 +277,7 @@ final class LocalSchedules {
         if !obsolete.isEmpty { IhomyNotify.remove(Array(obsolete)) }
         UserDefaults.standard.set(Array(ids), forKey: Self.idsKey)
         for request in desired {
-            guard version == revision else { return }
+            guard version == revision, authorized() else { return }
             if let old = lookup[request.identifier], old.content.title == request.content.title,
                old.content.body == request.content.body,
                (old.content.userInfo["link"] as? String) == (request.content.userInfo["link"] as? String),
@@ -253,7 +285,7 @@ final class LocalSchedules {
                let newTrigger = request.trigger as? UNCalendarNotificationTrigger,
                oldTrigger.dateComponents == newTrigger.dateComponents { continue }
             try await center.add(request)
-            guard version == revision else {
+            guard version == revision, authorized() else {
                 if scope != Self.activeScope || !notificationsEnabled { IhomyNotify.remove([request.identifier]) }
                 return
             }

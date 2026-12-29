@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import Observation
 
 /// 暖居桌面壳与首页共享的编辑态(对应 Web `appStore.homeEditMode` + `addedCodes`):
@@ -20,18 +21,18 @@ final class WarmHomeStore {
 
     func showToast(_ text: String) {
         toastTask?.cancel()
-        withAnimation(.easeOut(duration: 0.18)) { toastText = text }
+        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.18)) { toastText = text }
         toastTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: 1_600_000_000)
             guard !Task.isCancelled else { return }
             guard let self, self.toastText == text else { return }
-            withAnimation(.easeIn(duration: 0.2)) { self.toastText = nil }
+            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeIn(duration: 0.2)) { self.toastText = nil }
         }
     }
 
     func clearToast() {
         toastTask?.cancel()
-        withAnimation(.easeIn(duration: 0.2)) { toastText = nil }
+        withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeIn(duration: 0.2)) { toastText = nil }
     }
 
     func addModule(_ code: String) -> Bool {

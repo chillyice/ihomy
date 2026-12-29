@@ -27,6 +27,15 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(added, [("Two.swift", "/ai/status")])
             self.assertEqual(removed, [])
 
+    def test_workspace_methods_and_dynamic_paths(self):
+        source = r'let response = try await env.api.get("/ai/workspace/threads/\(thread)/pictures/\(picture)",'
+        source += '\n' + r'let result = try await env.api.post(base + "/runs/\(last.id)/stop", body: [])'
+        calls = review.workspace_calls(source)
+        self.assertEqual(calls, ["get /ai/workspace/threads/{}/pictures/{}", "post /ai/workspace/runs/{}/stop"])
+        self.assertNotEqual(calls, review.workspace_calls(source.replace(".get(", ".delete(")))
+        self.assertNotEqual(calls, review.workspace_calls(source + "\n" + source))
+        self.assertEqual(review.workspace_calls("env.api.get(dynamicPath)"), ["get <unresolved>"])
+
     def test_removed_evidence_fails(self):
         with patch.object(review, "EVIDENCE", {"CHAT": [(review.DEST, "missing-anchor")]}):
             with redirect_stdout(io.StringIO()):

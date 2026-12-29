@@ -66,6 +66,36 @@ def ai_routes(app):
     return result
 
 
+# Track composed paths as well as /ai/... literals. Adding a call under the
+# same base or changing its method must trigger review, even in a known file.
+WORKSPACE_CALLS = [
+    "delete /ai/workspace/threads/{}",
+    "get /ai/workspace/runs/{}",
+    "get /ai/workspace/threads",
+    "get /ai/workspace/threads/{}",
+    "get /ai/workspace/threads/{}/pictures/{}",
+    "post /ai/workspace/runs",
+    "post /ai/workspace/runs/{}/stop",
+    "post /ai/workspace/threads/{}/title",
+    "upload /ai/transcribe",
+    "upload /ai/workspace/csv",
+    "upload /ai/workspace/runs/picture",
+]
+
+
+def workspace_calls(source):
+    calls = []
+    for method, argument in re.findall(r"env\.api\.(\w+)\(\s*([^,\n]+)", source):
+        argument = re.sub(r'\\\([\w.]+\)', '{}', argument)
+        match = re.fullmatch(r'(base\s*\+\s*)?"([^"]+)"(\s*\+\s*\w+)?\s*\)?\s*\}?\s*', argument)
+        if not match:
+            calls.append(method + " <unresolved>")
+            continue
+        path = ("/ai/workspace" if match[1] else "") + match[2] + ("{}" if match[3] else "")
+        calls.append(method + " " + path)
+    return sorted(calls)
+
+
 def compare(actual, expected):
     return sorted(actual - expected), sorted(expected - actual)
 
@@ -88,7 +118,12 @@ def main():
     expected = {(path, endpoint) for path, endpoints in baseline.items() for endpoint in endpoints}
     if not native:
         expected = {item for item in expected if item[0] != "Features/Tools/AiWorkspaceView.swift"}
-    if native != (APP / "Features/Tools/AiWorkspaceView.swift").exists():
+    workspace = APP / "Features/Tools/AiWorkspaceView.swift"
+    if native and workspace.is_file():
+        source = read(workspace)
+        if 'private let base = "/ai/workspace"' not in source or workspace_calls(source) != WORKSPACE_CALLS:
+            changes.append("Recheck AI workspace request methods and paths")
+    if native != workspace.is_file():
         changes.append("Recheck AI workspace routing and target membership")
     for title, actual, known in [("Web", web, EXPECTED), ("AI", ai, expected)]:
         added, removed = compare(actual, known)

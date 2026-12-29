@@ -523,6 +523,22 @@ struct SettingsClientPanel: View {
                 ) { enabled in
                     Task { await env.appLock.configure(enabled) }
                 }
+
+                if env.session.isLoggedIn && !env.session.isReview {
+                    ForEach(PrivateSection.allCases, id: \.self) { section in
+                        divider(palette)
+                        toggleRow(
+                            title: "\(section.title)保护",
+                            desc: "在本机为当前账号新打开此页面时验证身份。使用面容、指纹或设备密码。",
+                            isOn: Binding(get: { env.appLock.protectedSections.contains(section) }, set: { _ in }),
+                            disabled: env.appLock.authenticating,
+                            palette: palette
+                        ) { value in
+                            Task { await env.appLock.configurePage(section, enabled: value, session: env.session) }
+                        }
+                    }
+                    SettingsTipText(text: "页面保护不涵盖其他入口的摘要、通知和小组件。如需离开 5 分钟后重新验证，请同时开启应用锁。")
+                }
             }
         }
     }

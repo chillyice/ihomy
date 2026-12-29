@@ -61,7 +61,43 @@ const previews = Object.fromEntries([...catalog.matchAll(
 )].map(([, id, dawn, dusk]) => [id, { dawn, dusk }]))
 const errors = []
 let checked = 0
-for (const theme of ['warm', 'guangchen', 'liquid']) {
+// Web's window and iOS's system-backed liquid are deliberately platform-specific.
+// Require a fresh audit if any platform adds another palette.
+const shared = ['warm', 'guangchen']
+const inventory = (actual, expected, platform) => {
+  if ([...actual].sort().join(',') !== [...expected].sort().join(',')) {
+    throw new Error(platform + ' palette inventory changed: ' + actual.join(', '))
+  }
+}
+inventory(Object.keys(previews), [...shared, 'window'], 'Web')
+inventory([...android.matchAll(/val (\w+)Dawn = Palette\(/g)].map(([, id]) => id), shared, 'Android')
+inventory([...ios.matchAll(/static let (\w+) = ThemePalette\(/g)].map(([, id]) => id),
+  [...shared.flatMap((id) => [id + 'Dawn', id + 'Dusk']), 'liquid'], 'iOS')
+for (const mode of ['dawn', 'dusk']) {
+  const values = tokens('html.theme-window' + (mode === 'dusk' ? '.dark' : ''))
+  if (toARGB(values, values['color-bg']) !== 'ff' + previews.window[mode].toLowerCase()) {
+    errors.push('Web window preview ' + mode)
+  }
+}
+const liquid = ios.split('static let liquid = ThemePalette(')[1]?.split('\n    )')[0]
+const systemColors = {
+  background: 'systemGroupedBackground', backgroundSecondary: 'secondarySystemGroupedBackground',
+  card: 'secondarySystemGroupedBackground', cardSecondary: 'tertiarySystemGroupedBackground',
+  text: 'label', textSecondary: 'secondaryLabel', textTertiary: 'secondaryLabel',
+  brand: 'systemBlue', danger: 'systemRed', warning: 'systemOrange', green: 'systemGreen',
+  border: 'separator', leaf: 'systemBlue', leafInk: 'systemBlue', line: 'systemFill', accent: 'systemTeal',
+}
+for (const [field, color] of Object.entries(systemColors)) {
+  if (!liquid?.includes(field + ': Color(uiColor: .' + color + '),')) errors.push('iOS liquid ' + field)
+}
+for (const token of ['brandText: .white,', 'leafWash: Color(uiColor: .systemBlue).opacity(0.12),', 'isLiquid: true']) {
+  if (!liquid?.includes(token)) errors.push('iOS liquid ' + token)
+}
+if (!ios.includes('self == .liquid ? .warm : self') || !ios.includes('case (.liquid, _): return palette.text')) {
+  errors.push('iOS liquid Web fallback or primary color')
+}
+
+for (const theme of shared) {
   for (const mode of ['dawn', 'dusk']) {
     const values = tokens(':root')
     if (mode === 'dusk') Object.assign(values, tokens('html.dark'))
@@ -92,5 +128,5 @@ if (errors.length) {
   console.error('Platform, theme, mode, token, Web ARGB, native ARGB\n' + errors.join('\n'))
   process.exitCode = 1
 } else {
-  console.log(checked + ' native color values match Web (3 themes, light and dark, Android and iOS)')
+  console.log(checked + ' shared color checks passed (warm and guangchen, light and dark). Web window previews and iOS liquid system colors verified.')
 }
