@@ -8,7 +8,9 @@ struct OpsAiView: View {
     @State private var typeDist: [OpsJSON] = []
     @State private var range = "24h"
     @State private var features: Set<String> = []
-    @State private var loading = false
+    @State private var summaryRead = OpsRead()
+    @State private var timelineRead = OpsRead()
+    private var loading: Bool { summaryRead.loading || timelineRead.loading }
 
     private let aiFeatures = ["ITEM_FIND", "ITEM_PUT", "CHAT", "IMAGE", "WEATHER_IMAGE", "ASR", "OSS_UPGRADE_EVAL"]
     private let featureLabels: [String: String] = [
@@ -114,10 +116,12 @@ struct OpsAiView: View {
             .ihomyCardList()
         }
         .refreshable {
-            await loadSummary()
+            async let summary: Void = loadSummary()
             await loadTimeline()
+            await summary
         }
-        .task { await loadAll() }
+        .task { await loadSummary() }
+        .task { await loadTimeline() }
     }
 
     private func summaryStat(label: String, value: String, danger: Bool = false) -> some View {
@@ -133,41 +137,21 @@ struct OpsAiView: View {
     }
 
     @MainActor
-    private func loadAll() async {
-        loading = true
-        await loadSummary()
-        await loadTimeline()
-        loading = false
-    }
-
-    @MainActor
     private func loadSummary() async {
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/ai/summary")
-            summary = value
-        } catch {
-            summary = nil
-        }
+        await summaryRead.run {
+            try await OpsAPI(env: env).get("/ops/ai/summary")
+        } apply: { summary = $0 } failure: { _ in summary = nil }
     }
 
     @MainActor
     private func loadTimeline() async {
-        loading = true
-        let api = OpsAPI(env: env)
-        var query: [String: String] = ["range": range]
+        var query = ["range": range]
         if !features.isEmpty { query["features"] = features.sorted().joined(separator: ",") }
-        do {
-            let value: OpsJSON = try await api.get("/ops/ai/timeline", query: query)
-            timeline = value.array
-        } catch {
-            timeline = []
+        await timelineRead.run {
+            try await OpsAPI(env: env).trend("ai", query: query)
+        } apply: { values in
+            timeline = values.timeline
+            typeDist = values.distribution
         }
-        do {
-            let value: OpsJSON = try await api.get("/ops/ai/type-distribution", query: ["range": range])
-            typeDist = value.array
-        } catch {
-            typeDist = []
-        }
-        loading = false
     }
 }

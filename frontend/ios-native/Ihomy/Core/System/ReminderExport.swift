@@ -34,18 +34,11 @@ struct ReminderExport: View {
             Text("复制到系统提醒事项").font(.subheadline.weight(.medium))
             SettingsTipText(text: "仅复制所选提醒的标题与时间。系统列表可能共享或同步到其他设备，之后两边的修改互不影响。")
             if valid && !items.isEmpty {
-                Picker("未来七天", selection: $selected) {
-                    ForEach(items, id: \.key) { value in
-                        Text(label(value)).tag(value.key)
-                    }
-                }
+                IhomyChoiceField("未来七天", selection: $selected,
+                                 options: items.map { ($0.key, label($0)) }, showsTitle: true)
                 if !lists.isEmpty {
-                    Picker("保存到", selection: $target) {
-                        Text("请选择列表").tag("")
-                        ForEach(lists, id: \.calendarIdentifier) { value in
-                            Text("\(value.source.title) · \(value.title)").tag(value.calendarIdentifier)
-                        }
-                    }
+                    IhomyChoiceField("保存到", selection: $target, options: [("", "请选择列表")] +
+                        lists.map { ($0.calendarIdentifier, "\($0.source.title) · \($0.title)") }, showsTitle: true)
                 }
             }
             Button(actionTitle) { Task { await advance() } }

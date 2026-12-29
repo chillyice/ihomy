@@ -1187,12 +1187,12 @@ private struct IoTManageRow: View {
     }
 
     private var visibilityMenu: some View {
-        Menu {
-            Button("家庭成员") {
+        IhomyMenu("可见范围") {
+            IhomyMenuButton("家庭成员") {
                 device.visibility = "FAMILY"
                 commit()
             }
-            Button("仅家长") {
+            IhomyMenuButton("仅家长") {
                 device.visibility = "PRIVATE"
                 commit()
             }

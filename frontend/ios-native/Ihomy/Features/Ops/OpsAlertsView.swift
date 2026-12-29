@@ -4,6 +4,7 @@ struct OpsAlertsView: View {
     @Environment(AppEnvironment.self) private var env
     let summary: OpsJSON?
     let onNavigateTrace: (_ tid: String, _ date: String) -> Void
+    @State private var pendingTrace: (tid: String, date: String)?
     let onRefreshSummary: () -> Void
 
     @State private var status = "OPEN"
@@ -12,7 +13,8 @@ struct OpsAlertsView: View {
     @State private var total = 0
     @State private var page = 1
     @State private var pageSize = 20
-    @State private var loading = false
+    @State private var listRead = OpsRead()
+    private var loading: Bool { listRead.loading }
     @State private var failed = false
     @State private var busy = false
     @State private var detailRow: OpsJSON?
@@ -53,10 +55,10 @@ struct OpsAlertsView: View {
                                 )
                             )
                             Spacer(minLength: 4)
-                            Menu {
-                                Button("全部级别") { level = ""; Task { await loadAlerts(1) } }
-                                Button("ERROR") { level = "ERROR"; Task { await loadAlerts(1) } }
-                                Button("WARN") { level = "WARN"; Task { await loadAlerts(1) } }
+                            IhomyMenu("预警级别") {
+                                IhomyMenuButton("全部级别") { level = ""; Task { await loadAlerts(1) } }
+                                IhomyMenuButton("ERROR") { level = "ERROR"; Task { await loadAlerts(1) } }
+                                IhomyMenuButton("WARN") { level = "WARN"; Task { await loadAlerts(1) } }
                             } label: {
                                 HStack(spacing: 4) {
                                     Text(level.isEmpty ? "级别" : level)
@@ -147,21 +149,25 @@ struct OpsAlertsView: View {
             .ihomyCardList()
         }
         .refreshable { await loadAlerts(page) }
+        .task { await loadMailSetting() }
         .task {
-            await loadMailSetting()
             await loadAlerts(1)
-            onRefreshSummary()
+            if !Task.isCancelled { onRefreshSummary() }
         }
         .sheet(isPresented: Binding(
             get: { detailRow != nil },
             set: { if !$0 { detailRow = nil } }
-        )) {
+        ), onDismiss: {
+            guard let target = pendingTrace else { return }
+            pendingTrace = nil
+            onNavigateTrace(target.tid, target.date)
+        }) {
             if let row = detailRow {
                 OpsAlertDetailSheet(row: row) {
+                    let tid = row.strOrEmpty("sampleTraceId")
+                    guard !tid.isEmpty else { return }
+                    pendingTrace = (tid, OpsFormat.dateOnly(row.str("lastSeen")))
                     detailRow = nil
-                    if let tid = row.str("sampleTraceId"), !tid.isEmpty {
-                        onNavigateTrace(tid, OpsFormat.dateOnly(row.str("lastSeen")))
-                    }
                 }
             }
         }
@@ -223,10 +229,12 @@ struct OpsAlertsView: View {
     private func loadMailSetting() async {
         do {
             let value: OpsJSON = try await OpsAPI(env: env).get("/ops/alerts/mail-setting")
+            guard !Task.isCancelled else { return }
             mailEnabled = value.boolOrFalse("enabled")
             mailAvailable = value.boolOrFalse("available")
             mailIntervalSeconds = value.int("intervalSeconds") ?? 600
         } catch {
+            guard !Task.isCancelled else { return }
             mailAvailable = false
         }
     }
@@ -275,13 +283,14 @@ struct OpsAlertsView: View {
     @MainActor
     private func ackAll() async {
         guard openCount > 0 else { return }
+        let start = listRead.revision
         busy = true
         do {
             let value: OpsJSON = try await OpsAPI(env: env).post("/ops/alerts/ack-all")
             let count = value.int ?? 0
             OpsToast.success(env, "已处理 \(count) 条")
             onRefreshSummary()
-            await loadAlerts(1)
+            await loadAlerts(start == listRead.revision ? 1 : page)
         } catch is CancellationError {
             busy = false
             return
@@ -293,24 +302,23 @@ struct OpsAlertsView: View {
 
     @MainActor
     private func loadAlerts(_ target: Int) async {
-        loading = true
+        guard !Task.isCancelled else { return }
         failed = false
         page = target
         var query = ["current": String(target), "size": String(pageSize)]
         if !status.isEmpty { query["status"] = status }
         if !level.isEmpty { query["level"] = level }
-        do {
-            let pageValue = try await OpsAPI(env: env).page("/ops/alerts", query: query)
-            records = pageValue.records
-            total = pageValue.total
-            page = pageValue.current
-        } catch is CancellationError {
-            return
-        } catch {
+        await listRead.run {
+            try await OpsAPI(env: env).page("/ops/alerts", query: query)
+        } apply: { value in
+            records = value.records
+            total = value.total
+            page = value.current
+        } failure: { _ in
             failed = true
             records = []
+            total = 0
         }
-        loading = false
     }
 }
 

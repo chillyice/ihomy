@@ -366,8 +366,8 @@ private struct VaultContentView: View {
     }
 
     private var categoryMenu: some View {
-        Menu {
-            Button {
+        IhomyMenu("分类筛选") {
+            IhomyMenuButton {
                 category = ""
             } label: {
                 if category.isEmpty {
@@ -377,7 +377,7 @@ private struct VaultContentView: View {
                 }
             }
             ForEach(VaultDict.categories, id: \.self) { value in
-                Button {
+                IhomyMenuButton {
                     category = value
                 } label: {
                     if category == value {

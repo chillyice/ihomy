@@ -308,9 +308,9 @@ struct BlogVisibilityPicker: View {
         let palette = env.theme.palette
         Group {
             if compact {
-                Menu {
+                IhomyMenu("可见范围") {
                     ForEach(BlogVisibilityOption.all) { option in
-                        Button(option.label) { selection = option.value }
+                        IhomyMenuButton(option.label) { selection = option.value }
                     }
                 } label: {
                     HStack(spacing: 4) {

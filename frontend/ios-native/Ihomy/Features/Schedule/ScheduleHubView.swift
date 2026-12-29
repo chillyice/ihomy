@@ -230,9 +230,9 @@ struct ScheduleHubView: View {
     }
 
     private func filterMenu(_ palette: ThemePalette) -> some View {
-        Menu {
+        IhomyMenu("清单分类") {
             ForEach(ScheduleTypeName.allFilters, id: \.self) { value in
-                Button {
+                IhomyMenuButton {
                     model.setFilter(value)
                 } label: {
                     HStack {
@@ -262,11 +262,10 @@ struct ScheduleHubView: View {
     }
 
     private func sourceMenu(_ palette: ThemePalette) -> some View {
-        Menu {
-            Text("来源筛选")
+        IhomyMenu("来源筛选") {
             ForEach(ScheduleLogic.sourceOptions, id: \.self) { source in
                 let enabled = model.sourcePrefs[source] ?? true
-                Button {
+                IhomyMenuButton {
                     model.setSource(source, enabled: !enabled)
                 } label: {
                     HStack {

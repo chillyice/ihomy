@@ -413,3 +413,23 @@ struct OpsTrafficBarChart: View {
         }
     }
 }
+
+extension OpsAPI {
+    /// 趋势与分布使用同一份筛选快照。单个统计源暂不可用时，其余卡片仍可显示。
+    func trend(_ module: String, query: [String: String]) async throws -> (timeline: [OpsJSON], distribution: [OpsJSON]) {
+        async let points = statistic("/ops/\(module)/timeline", query: query)
+        async let counts = statistic("/ops/\(module)/type-distribution", query: ["range": query["range"] ?? ""])
+        let (timeline, distribution) = try await (points, counts)
+        return (timeline?.array ?? [], distribution?.array ?? [])
+    }
+
+    func statistic(_ path: String, query: [String: String] = [:]) async throws -> OpsJSON? {
+        do {
+            return try await get(path, query: query)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            return nil
+        }
+    }
+}

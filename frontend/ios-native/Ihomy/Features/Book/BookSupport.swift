@@ -198,9 +198,9 @@ struct BookChoiceMenu<T: Hashable>: View {
 
     var body: some View {
         let palette = env.theme.palette
-        Menu {
+        IhomyMenu(placeholder) {
             ForEach(items.indices, id: \.self) { index in
-                Button {
+                IhomyMenuButton {
                     selection = items[index].value
                 } label: {
                     if items[index].value == selection {
@@ -250,9 +250,9 @@ struct BookCategoryInput: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("清除分类")
             }
-            Menu {
+            IhomyMenu("账目分类") {
                 ForEach(BookLedgerUtil.categories, id: \.self) { category in
-                    Button { text = category } label: {
+                    IhomyMenuButton { text = category } label: {
                         if text == category {
                             Label(category, systemImage: "checkmark")
                         } else {

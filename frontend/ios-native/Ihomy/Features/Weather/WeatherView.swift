@@ -895,21 +895,13 @@ private struct WeatherBackgroundSheet: View {
                                 .tint(palette.brand)
 
                             fieldLabel("画面风格", palette: palette)
-                            Picker("画面风格", selection: $config.style) {
-                                ForEach(WeatherAiStyles.styleIds, id: \.self) { id in
-                                    Text(WeatherAiStyles.styleTitles[id] ?? id).tag(id)
-                                }
-                            }
-                            .pickerStyle(.menu)
+                            IhomyChoiceField("画面风格", selection: $config.style,
+                                             options: WeatherAiStyles.styleIds.map { ($0, WeatherAiStyles.styleTitles[$0] ?? $0) })
                             .tint(palette.brand)
 
                             fieldLabel("取景主题", palette: palette)
-                            Picker("取景主题", selection: $config.sceneTheme) {
-                                ForEach(WeatherAiStyles.sceneThemeIds, id: \.self) { id in
-                                    Text(WeatherAiStyles.sceneThemeTitles[id] ?? id).tag(id)
-                                }
-                            }
-                            .pickerStyle(.menu)
+                            IhomyChoiceField("取景主题", selection: $config.sceneTheme,
+                                             options: WeatherAiStyles.sceneThemeIds.map { ($0, WeatherAiStyles.sceneThemeTitles[$0] ?? $0) })
                             .tint(palette.brand)
 
                             if config.sceneTheme == "custom" {
@@ -923,10 +915,8 @@ private struct WeatherBackgroundSheet: View {
                             HStack {
                                 fieldLabel("图片尺寸", palette: palette)
                                 Spacer()
-                                Picker("图片尺寸", selection: $config.size) {
-                                    ForEach(WeatherAiStyles.sizes, id: \.self) { s in Text(s).tag(s) }
-                                }
-                                .pickerStyle(.menu)
+                                IhomyChoiceField("图片尺寸", selection: $config.size,
+                                                 options: WeatherAiStyles.sizes.map { ($0, $0) })
                                 .tint(palette.brand)
                             }
                             HStack {

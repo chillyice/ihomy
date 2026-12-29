@@ -194,10 +194,10 @@ struct DiaryBookView: View {
     }
 
     private func contentsButton(_ single: Bool) -> some View {
-        Menu {
+        IhomyMenu("跳转到日记") {
             ForEach(entries.indices, id: \.self) { index in
                 let entry = entries[index]
-                Button("\(DiaryFormat.dateLabel(entry)) · \(DiaryLayout.pageCount(for: entry)) 页") {
+                IhomyMenuButton("\(DiaryFormat.dateLabel(entry)) · \(DiaryLayout.pageCount(for: entry)) 页") {
                     jump(to: DiaryLayout.startPage(of: index, in: entries), single: single)
                 }
             }

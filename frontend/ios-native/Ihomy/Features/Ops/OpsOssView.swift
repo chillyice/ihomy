@@ -24,7 +24,8 @@ struct OpsOssView: View {
 
     @State private var rows: [OpsJSON] = []
     @State private var summary: OpsJSON?
-    @State private var loading = false
+    @State private var listRead = OpsRead()
+    private var loading: Bool { listRead.loading }
     @State private var checking = false
     @State private var loaded = false
     @State private var failed = false
@@ -37,6 +38,7 @@ struct OpsOssView: View {
 
     @State private var probingId = ""
     @State private var planVisible = false
+    @State private var planRead = OpsRead()
     @State private var plan: OpsJSON?
     @State private var planComponent: OpsJSON?
     @State private var assess: OpsJSON?
@@ -182,6 +184,7 @@ struct OpsOssView: View {
         }
         .refreshable { await loadOss() }
         .task { await loadOss() }
+        .onDisappear { planRead.invalidate() }
         .sheet(isPresented: $planVisible) { planSheet }
         .sheet(isPresented: $editVisible) { editSheet }
     }
@@ -548,26 +551,25 @@ struct OpsOssView: View {
 
     @MainActor
     private func loadOss() async {
-        loading = true
+        guard !Task.isCancelled, !checking else { return }
         failed = false
         let api = OpsAPI(env: env)
-        do {
-            let list: [OpsJSON] = try await api.list("/ops/oss/list")
-            let sum: OpsJSON = try await api.get("/ops/oss/summary")
-            rows = list
-            summary = sum
+        await listRead.run {
+            async let list = api.list("/ops/oss/list")
+            async let sum = api.get("/ops/oss/summary")
+            return try await (list, sum)
+        } apply: { values in
+            rows = values.0
+            summary = values.1
             loaded = true
-        } catch is CancellationError {
-            loading = false
-            return
-        } catch {
+        } failure: { _ in
             failed = true
         }
-        loading = false
     }
 
     @MainActor
     private func checkOss() async {
+        listRead.invalidate()
         checking = true
         let api = OpsAPI(env: env)
         do {
@@ -611,17 +613,16 @@ struct OpsOssView: View {
     @MainActor
     private func openPlan(_ row: OpsJSON) async {
         guard let id = row.str("id"), !id.isEmpty else { return }
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/oss/\(id)/upgrade-plan")
+        await planRead.run {
+            try await OpsAPI(env: env).get("/ops/oss/\(id)/upgrade-plan")
+        } apply: { value in
             plan = value
             planComponent = row
             let lastAssess = value["lastAssess"]
             assess = lastAssess.exists && !lastAssess.isNull ? lastAssess : nil
             copied = false
             planVisible = true
-        } catch is CancellationError {
-            return
-        } catch {
+        } failure: { error in
             OpsToast.error(env, apiMessage(error))
         }
     }

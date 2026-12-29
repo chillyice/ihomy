@@ -11,8 +11,10 @@ struct OpsWeatherView: View {
     @State private var range = "24h"
     @State private var types: Set<String> = []
 
-    @State private var loading = false
-    @State private var timelineLoading = false
+    @State private var summaryRead = OpsRead()
+    private var loading: Bool { summaryRead.loading }
+    @State private var timelineRead = OpsRead()
+    private var timelineLoading: Bool { timelineRead.loading }
 
     private var isOps: Bool { env.session.isOps || env.session.user?.isOps == true }
 
@@ -103,7 +105,7 @@ struct OpsWeatherView: View {
                                 get: { range },
                                 set: { value in
                                     range = value
-                                    Task { await refreshTimeline() }
+                                    Task { await loadTimeline() }
                                 }
                             )
                         )
@@ -113,7 +115,7 @@ struct OpsWeatherView: View {
                             selection: $types,
                             placeholder: "API 类型"
                         )
-                        .onChange(of: types) { _, _ in Task { await refreshTimeline() } }
+                        .onChange(of: types) { _, _ in Task { await loadTimeline() } }
                     }
                 }
 
@@ -217,8 +219,13 @@ struct OpsWeatherView: View {
             }
             .ihomyCardList()
         }
-        .refreshable { await loadAll() }
-        .task { await loadAll() }
+        .refreshable {
+            async let summary: Void = loadSummary()
+            await loadTimeline()
+            await summary
+        }
+        .task { await loadSummary() }
+        .task { await loadTimeline() }
     }
 
     private func summaryStat(label: String, value: String, danger: Bool = false) -> some View {
@@ -236,58 +243,31 @@ struct OpsWeatherView: View {
     }
 
     @MainActor
-    private func loadAll() async {
-        loading = true
-        await loadTimeline()
-        if isOps {
-            do {
-                let value: OpsJSON = try await OpsAPI(env: env).get("/ops/weather/quota")
-                quota = value
-            } catch { quota = nil }
-            do {
-                let value: OpsJSON = try await OpsAPI(env: env).get("/ops/weather/finance")
-                finance = value
-            } catch { finance = nil }
-            do {
-                let value: OpsJSON = try await OpsAPI(env: env).get("/ops/weather/stats")
-                stats = value
-            } catch { stats = nil }
-        } else {
-            do {
-                let value: OpsJSON = try await OpsAPI(env: env).get("/ops/weather/quota")
-                quota = value
-            } catch {
-                quota = nil
-                finance = nil
-                stats = nil
-            }
+    private func loadSummary() async {
+        let api = OpsAPI(env: env)
+        let includeDetails = isOps
+        await summaryRead.run {
+            async let quota = api.statistic("/ops/weather/quota")
+            guard includeDetails else { return (try await quota, nil as OpsJSON?, nil as OpsJSON?) }
+            async let finance = api.statistic("/ops/weather/finance")
+            async let stats = api.statistic("/ops/weather/stats")
+            return try await (quota, finance, stats)
+        } apply: { values in
+            quota = values.0
+            finance = isOps ? values.1 : nil
+            stats = isOps ? values.2 : nil
         }
-        loading = false
-    }
-
-    @MainActor
-    private func refreshTimeline() async {
-        timelineLoading = true
-        await loadTimeline()
-        timelineLoading = false
     }
 
     @MainActor
     private func loadTimeline() async {
-        let api = OpsAPI(env: env)
-        var query: [String: String] = ["range": range]
+        var query = ["range": range]
         if !types.isEmpty { query["types"] = types.sorted().joined(separator: ",") }
-        do {
-            let value: OpsJSON = try await api.get("/ops/weather/timeline", query: query)
-            timeline = value.array
-        } catch {
-            timeline = []
-        }
-        do {
-            let value: OpsJSON = try await api.get("/ops/weather/type-distribution", query: ["range": range])
-            typeDist = value.array
-        } catch {
-            typeDist = []
+        await timelineRead.run {
+            try await OpsAPI(env: env).trend("weather", query: query)
+        } apply: { values in
+            timeline = values.timeline
+            typeDist = values.distribution
         }
     }
 }

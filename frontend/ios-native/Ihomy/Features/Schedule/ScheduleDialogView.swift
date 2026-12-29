@@ -17,6 +17,8 @@ struct ScheduleDialogView: View {
     @State private var pendingShare: ScheduleSavedRef?
     @State private var noticeText: String?
     @State private var noticeTask: Task<Void, Never>?
+    @State private var calendarTask: Task<Void, Never>?
+    @State private var pendingCalendar: String?
 
     @State private var audienceLoaded = false
     @State private var canShare = true
@@ -156,7 +158,7 @@ struct ScheduleDialogView: View {
             .modifier(EditorSheetStyle(
                 title: isEdit ? "编辑日程" : "新增日程",
                 saving: saving,
-                canSave: !missingRecord || pendingShare != nil,
+                canSave: pendingCalendar == nil && (!missingRecord || pendingShare != nil),
                 cancelTitle: pendingShare != nil ? "关闭" : "取消",
                 saveTitle: pendingShare != nil ? "重试" : "保存"
             ) {
@@ -172,6 +174,8 @@ struct ScheduleDialogView: View {
         }
         .onDisappear {
             noticeTask?.cancel()
+            calendarTask?.cancel()
+            pendingCalendar = nil
         }
     }
 
@@ -230,10 +234,13 @@ struct ScheduleDialogView: View {
         titleField
         contentField
         calendarSection
-        if showDatePicker { dateSection }
-        if !lunar && showMonthDay { solarMonthDaySection }
-        if lunar { lunarSection }
-        repeatSection
+        Group {
+            if showDatePicker { dateSection }
+            if !lunar && showMonthDay { solarMonthDaySection }
+            if lunar { lunarSection }
+        }
+        .disabled(pendingCalendar != nil)
+        repeatSection.disabled(pendingCalendar != nil)
         if kind == "ANNIVERSARY" { membersSection }
         remindSection
         if form.remind != "NONE" { remindTimeSection }
@@ -285,19 +292,31 @@ struct ScheduleDialogView: View {
         return VStack(alignment: .leading, spacing: 6) {
             fieldLabel("历法")
             HStack(spacing: 8) {
-                calendarRadio("阳历", value: "solar", selected: !lunar)
-                calendarRadio("农历", value: "lunar", selected: lunar)
+                calendarRadio("阳历", value: "solar")
+                calendarRadio("农历", value: "lunar")
+                if pendingCalendar != nil { ProgressView().controlSize(.small) }
             }
             fieldHint("农历自动换算")
         }
         .disabled(saving)
     }
 
-    private func calendarRadio(_ title: String, value: String, selected: Bool) -> some View {
+    private func calendarRadio(_ title: String, value: String) -> some View {
         let palette = env.theme.palette
+        let selected = (pendingCalendar ?? form.calendar) == value
         return Button {
-            guard form.calendar != value else { return }
-            Task { await handleCalendarChange(to: value) }
+            guard (pendingCalendar ?? form.calendar) != value else { return }
+            calendarTask?.cancel()
+            // 点回仍在显示的历法即撤销未结束的换算，不再等待旧请求。
+            guard form.calendar != value else {
+                pendingCalendar = nil
+                return
+            }
+            pendingCalendar = value
+            calendarTask = Task {
+                await handleCalendarChange(to: value)
+                if !Task.isCancelled { pendingCalendar = nil }
+            }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
@@ -311,8 +330,10 @@ struct ScheduleDialogView: View {
             .padding(.vertical, 7)
             .background(selected ? palette.brand.opacity(0.10) : palette.backgroundSecondary.opacity(0.45), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(selected ? palette.brand.opacity(0.45) : palette.border, lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var dateSection: some View {
@@ -363,7 +384,7 @@ struct ScheduleDialogView: View {
                         get: { form.lunarYear },
                         set: { newValue in
                             form.lunarYear = newValue
-                            Task { await onLunarFieldChange() }
+                            onLunarFieldChange()
                         }
                     ), options: lunarYearOptions, label: { "\($0) 年" })
                     pickerField("月份", selection: Binding(
@@ -371,7 +392,7 @@ struct ScheduleDialogView: View {
                         set: { newValue in
                             form.month = newValue
                             clampDay()
-                            Task { await onLunarFieldChange() }
+                            onLunarFieldChange()
                         }
                     ), options: Array(1...12), label: { "\($0) 月" })
                 }
@@ -379,7 +400,7 @@ struct ScheduleDialogView: View {
                     get: { form.day },
                     set: { newValue in
                         form.day = newValue
-                        Task { await onLunarFieldChange() }
+                        onLunarFieldChange()
                     }
                 ), options: dayOptions, label: { "\($0) 日" })
             } else if !monthlyDayOnly {
@@ -390,13 +411,13 @@ struct ScheduleDialogView: View {
                     ), options: Array(1...12), label: { "\($0) 月" })
                     pickerField("日期", selection: Binding(
                         get: { form.day },
-                        set: { form.day = $0; Task { await onLunarFieldChange() } }
+                        set: { form.day = $0; onLunarFieldChange() }
                     ), options: dayOptions, label: { "\($0) 日" })
                 }
             } else {
                 pickerField("日期", selection: Binding(
                     get: { form.day },
-                    set: { form.day = $0; Task { await onLunarFieldChange() } }
+                    set: { form.day = $0; onLunarFieldChange() }
                 ), options: dayOptions, label: { "\($0) 日" })
             }
             if showLunarLeap {
@@ -404,7 +425,7 @@ struct ScheduleDialogView: View {
                     get: { form.isLeap == 1 },
                     set: { newValue in
                         form.isLeap = newValue ? 1 : 0
-                        Task { await onLunarFieldChange() }
+                        onLunarFieldChange()
                     }
                 )) {
                     Text("闰月")
@@ -433,16 +454,9 @@ struct ScheduleDialogView: View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 5) {
             fieldLabel("循环")
-            Picker("循环", selection: Binding(
-                get: { form.repeatType },
-                set: { newValue in handleRepeatChange(newValue) }
-            )) {
-                ForEach(repeatOptions, id: \.self) { option in
-                    Text(repeatText(option)).tag(option)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
+            IhomyChoiceField("循环", selection: Binding(
+                get: { form.repeatType }, set: handleRepeatChange
+            ), options: repeatOptions.map { ($0, repeatText($0)) })
             .tint(palette.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .editorInput(palette)
@@ -495,16 +509,9 @@ struct ScheduleDialogView: View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 5) {
             fieldLabel("提醒")
-            Picker("提醒", selection: Binding(
-                get: { form.remind },
-                set: { newValue in handleRemindChange(newValue) }
-            )) {
-                ForEach(remindOptions, id: \.self) { option in
-                    Text(remindText(option)).tag(option)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
+            IhomyChoiceField("提醒", selection: Binding(
+                get: { form.remind }, set: handleRemindChange
+            ), options: remindOptions.map { ($0, remindText($0)) })
             .tint(palette.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .editorInput(palette)
@@ -630,13 +637,7 @@ struct ScheduleDialogView: View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 5) {
             fieldLabel(label)
-            Picker(label, selection: selection) {
-                ForEach(options, id: \.self) { option in
-                    Text(optionLabel(option)).tag(option)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
+            IhomyChoiceField(label, selection: selection, options: options.map { ($0, optionLabel($0)) })
             .tint(palette.text)
             .frame(maxWidth: .infinity, alignment: .leading)
             .editorInput(palette)
@@ -646,6 +647,7 @@ struct ScheduleDialogView: View {
     // MARK: - 联动
 
     private func handleRepeatChange(_ newValue: String) {
+        calendarTask?.cancel()
         form.repeatType = newValue
         if newValue != "NONE" && newValue != "YEARLY" && !form.withDate {
             form.withDate = true
@@ -662,7 +664,7 @@ struct ScheduleDialogView: View {
         }
         clampDay()
         if form.calendar == "lunar" && isFullLunar {
-            Task { await onLunarFieldChange() }
+            onLunarFieldChange()
         }
     }
 
@@ -683,17 +685,6 @@ struct ScheduleDialogView: View {
         let maxValue = maxDay
         if form.day > maxValue { form.day = maxValue }
         if form.day < 1 { form.day = 1 }
-    }
-
-    private func hydrateLunarFromDate() async {
-        guard let date = try? await convertPublic(["date": ScheduleLogic.isDateString(form.date) ? form.date : ScheduleLogic.todayString()]) else { return }
-        applyLunar(date)
-    }
-
-    private func refreshLunarContext(syncMonth: Bool) async {
-        guard let res = try? await convertPublic(["date": ScheduleLogic.todayString()]) else { return }
-        if let year = res.lunarYear, year > 0 { form.lunarYear = year }
-        if syncMonth, let month = res.lunarMonth, month > 0 { form.month = month }
     }
 
     private func applyLunar(_ res: ScheduleConvertResult) {
@@ -718,25 +709,30 @@ struct ScheduleDialogView: View {
             ])
             return res.date
         } catch {
+            guard !Task.isCancelled else { return nil }
             let message = apiMessage(error)
             if !message.isEmpty { showNotice(message) }
             return nil
         }
     }
 
-    private func onLunarFieldChange() async {
+    private func onLunarFieldChange() {
+        calendarTask?.cancel()
         guard showLunarYear else { return }
-        if let date = await convertLunarToSolar(), ScheduleLogic.isDateString(date) {
-            form.date = date
-        } else {
-            form.date = ""
+        calendarTask = Task {
+            let date = await convertLunarToSolar()
+            guard !Task.isCancelled else { return }
+            form.date = date.flatMap { ScheduleLogic.isDateString($0) ? $0 : nil } ?? ""
         }
     }
 
     private func handleCalendarChange(to newValue: String) async {
+        guard !Task.isCancelled else { return }
         if newValue == "solar" {
             if isFullLunar {
-                guard let date = await convertLunarToSolar(), ScheduleLogic.isDateString(date) else {
+                let result = await convertLunarToSolar()
+                guard !Task.isCancelled else { return }
+                guard let date = result, ScheduleLogic.isDateString(date) else {
                     showNotice("该日期不存在，请重新选择")
                     return
                 }
@@ -746,12 +742,23 @@ struct ScheduleDialogView: View {
             clampDay()
             return
         }
-        if isFullLunar {
-            if !ScheduleLogic.isDateString(form.date) { form.date = ScheduleLogic.todayString() }
-            await hydrateLunarFromDate()
-        } else {
-            await refreshLunarContext(syncMonth: monthlyDayOnly)
-            if monthlyDayOnly { form.isLeap = 0 }
+        let day = isFullLunar && ScheduleLogic.isDateString(form.date) ? form.date : ScheduleLogic.todayString()
+        do {
+            let converted = try await convertPublic(["date": day])
+            guard !Task.isCancelled else { return }
+            if isFullLunar {
+                form.date = day
+                applyLunar(converted)
+            } else {
+                if let year = converted.lunarYear, year > 0 { form.lunarYear = year }
+                if monthlyDayOnly {
+                    if let month = converted.lunarMonth, month > 0 { form.month = month }
+                    form.isLeap = 0
+                }
+            }
+        } catch {
+            if !Task.isCancelled { showNotice("农历换算失败，请重试") }
+            return
         }
         form.calendar = "lunar"
         clampDay()
@@ -818,7 +825,7 @@ struct ScheduleDialogView: View {
     // MARK: - 保存
 
     private func save() async {
-        guard !saving, pendingShare == nil, !missingRecord else { return }
+        guard !saving, pendingCalendar == nil, pendingShare == nil, !missingRecord else { return }
         let k = kind
         let lunarFull = lunar && showLunarYear
         let titleTrimmed = form.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -829,6 +836,9 @@ struct ScheduleDialogView: View {
         if form.remind != "NONE" && form.time.isEmpty { showNotice("请选择提醒时刻"); return }
         if form.content.count > 500 { showNotice("内容不能超过 500 个字"); return }
 
+        calendarTask?.cancel()
+        saving = true
+        defer { saving = false }
         var resolvedDate = ScheduleLogic.isDateString(form.date) ? form.date : ""
         if lunarFull {
             guard let date = await convertLunarToSolar() else { return }
@@ -851,8 +861,6 @@ struct ScheduleDialogView: View {
             showNotice("该日期不存在，请重新选择"); return
         }
 
-        saving = true
-        defer { saving = false }
         do {
             let saved: ScheduleSavedRef
             if k == "PLAN" || k == "ITEM" {

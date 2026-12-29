@@ -99,14 +99,15 @@ struct ImageToolView: View {
         }
         .background { pageBackground }
         .navigationTitle("图片工具")
-        .confirmationDialog("选择图片", isPresented: $showSourceDialog, titleVisibility: .hidden) {
-            Button("照片图库") { showPhotosPicker = true }
-            Button("文件") { showFileImporter = true }
-            Button("取消", role: .cancel) {}
+        .ihomyActionSheet("选择图片", isPresented: $showSourceDialog) {
+            IhomyMenuButton("照片图库") { showPhotosPicker = true }
+            IhomyMenuButton("文件") { showFileImporter = true }
         }
         .photosPicker(isPresented: $showPhotosPicker, selection: $photoItem, matching: .images)
         .onChange(of: photoItem) { _, newItem in
             guard let newItem else { return }
+            // 文件导入不会更新图库的选择。取到本次图片就清空，失败重试或切回同一张也能收到变化。
+            photoItem = nil
             Task { await loadPhoto(newItem) }
         }
         .fileImporter(isPresented: $showFileImporter, allowedContentTypes: fileImporterTypes, allowsMultipleSelection: false) { result in
@@ -215,7 +216,7 @@ struct ImageToolView: View {
             Text("清空")
         }
         .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-        .disabled(originalData == nil)
+        .disabled(originalData == nil || busy)
         .opacity(originalData == nil ? 0.45 : 1)
     }
 
@@ -247,6 +248,7 @@ struct ImageToolView: View {
                 )
             }
             .buttonStyle(.plain)
+            .disabled(busy)
 
             if mode == "compress" {
                 compressControls
@@ -298,9 +300,9 @@ struct ImageToolView: View {
                 Text("输出格式")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
-                Menu {
+                IhomyMenu("图片格式") {
                     ForEach(formats, id: \.value) { item in
-                        Button {
+                        IhomyMenuButton {
                             outputFormat = item.value
                         } label: {
                             if outputFormat == item.value {

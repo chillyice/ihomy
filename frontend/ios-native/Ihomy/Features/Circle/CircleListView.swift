@@ -56,11 +56,9 @@ struct CircleListView: View {
     @State private var circlesLoading = true
     @State private var circlesError: String?
 
-    @State private var circleEnabled = true
-    @State private var sharePolicy = "SELF_ONLY"
+    private var policy: FamilyInfo? { env.circlePolicy.current(for: env.session.sessionGeneration) }
     @State private var policyLoading = true
     @State private var policyLoaded = false
-    @State private var policySaving = false
     @State private var policyError: String?
 
     @State private var defaultFamilies: [CircleShareFamily] = []
@@ -151,7 +149,7 @@ struct CircleListView: View {
         .navigationDestination(isPresented: $showShared) {
             CircleSharedView()
         }
-        .task(id: env.session.familyScopeKey) {
+        .task(id: env.session.sessionGeneration) {
             if loggedIn {
                 await loadAll()
             } else {
@@ -237,8 +235,7 @@ struct CircleListView: View {
                 } else if policyLoading && !policyLoaded {
                     LoadingBlock()
                 } else {
-                    Toggle(isOn: Binding(get: { circleEnabled }, set: { next in
-                        circleEnabled = next
+                    Toggle(isOn: Binding(get: { policy.map { $0.circleEnabled != 0 } ?? false }, set: { next in
                         Task { await savePolicy(enabled: next) }
                     })) {
                         Text("允许使用亲友圈")
@@ -246,31 +243,30 @@ struct CircleListView: View {
                             .foregroundStyle(palette.text)
                     }
                     .tint(palette.brand)
-                    .disabled(policySaving)
+                    .disabled(policy == nil || env.circlePolicy.saving)
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("谁能把内容分享到圈外")
+                        Text("谁能把内容分享到亲友圈")
                             .font(.system(size: 12))
                             .foregroundStyle(palette.textSecondary)
-                        Menu {
+                        IhomyMenu("分享策略") {
                             ForEach(CircleCatalog.policies) { option in
-                                Button {
-                                    sharePolicy = option.code
-                                    Task { await savePolicy(policy: option.code) }
+                                IhomyMenuButton {
+                                    Task { await savePolicy(code: option.code) }
                                 } label: {
                                     HStack {
                                         Text(option.label)
-                                        if option.code == sharePolicy { Image(systemName: "checkmark") }
+                                        if option == CircleCatalog.policy(policy?.sharePolicy) { Image(systemName: "checkmark") }
                                     }
                                 }
                             }
                         } label: {
                             HStack(spacing: 8) {
-                                Text(CircleCatalog.policyLabel(sharePolicy))
+                                Text(policy.map { CircleCatalog.policyLabel($0.sharePolicy) } ?? "尚未读取分享策略")
                                     .font(.system(size: 14))
                                     .foregroundStyle(palette.text)
                                 Spacer(minLength: 0)
-                                if policySaving {
+                                if env.circlePolicy.saving {
                                     ProgressView().controlSize(.small)
                                 } else {
                                     Image(systemName: "chevron.up.chevron.down")
@@ -280,10 +276,10 @@ struct CircleListView: View {
                             }
                             .ihomyField(palette: palette)
                         }
-                        .disabled(policySaving)
+                        .disabled(policy == nil || env.circlePolicy.saving)
                     }
 
-                    Text("关闭只影响之后能不能分享；已经分享出去的内容可以在下面收回。")
+                    Text(CircleCatalog.policyHint)
                         .font(.system(size: 12))
                         .foregroundStyle(palette.textTertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -760,6 +756,8 @@ struct CircleListView: View {
             policyLoading = false
             return
         }
+        let generation = env.session.sessionGeneration
+        let revision = env.circlePolicy.revision
         policyLoading = true
         policyError = nil
         defer {
@@ -767,11 +765,11 @@ struct CircleListView: View {
             policyLoaded = true
         }
         do {
-            let settings: CircleFamilySettings = try await env.api.get("/family")
-            circleEnabled = (settings.circleEnabled ?? 1) != 0
-            let raw = (settings.sharePolicy ?? "SELF_ONLY").uppercased()
-            sharePolicy = CircleCatalog.policies.contains(where: { $0.code == raw }) ? raw : "SELF_ONLY"
+            let settings: FamilyInfo = try await env.api.get("/family")
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+            env.circlePolicy.receive(settings, generation: generation, revision: revision)
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration, revision == env.circlePolicy.revision else { return }
             policyError = apiMessage(error)
         }
     }
@@ -851,40 +849,19 @@ struct CircleListView: View {
         }
     }
 
-    private func savePolicy(enabled: Bool? = nil, policy: String? = nil) async {
-        guard !policySaving else { return }
-        let nextEnabled = enabled ?? circleEnabled
-        let nextPolicy = policy ?? sharePolicy
-        circleEnabled = nextEnabled
-        sharePolicy = nextPolicy
-        policySaving = true
+    private func savePolicy(enabled: Bool? = nil, code: String? = nil) async {
+        guard !env.circlePolicy.saving else { return }
+        let generation = env.session.sessionGeneration
         policyError = nil
-        defer { policySaving = false }
         do {
-            try await env.api.putVoid(
-                "/family",
-                body: CirclePolicyRequest(circleEnabled: nextEnabled ? 1 : 0, sharePolicy: nextPolicy)
-            )
+            let saved = try await env.circlePolicy.save(enabled: enabled, code: code, generation: generation) {
+                try await env.api.put("/family", body: $0)
+            }
+            guard saved, generation == env.session.sessionGeneration else { return }
             env.showMobileToast("设置已保存", style: .success)
         } catch {
-            let message = apiMessage(error)
-            let previous = await fetchPolicySnapshot()
-            if let previous {
-                circleEnabled = previous.enabled
-                sharePolicy = previous.policy
-            }
-            policyError = message
-        }
-    }
-
-    private func fetchPolicySnapshot() async -> (enabled: Bool, policy: String)? {
-        do {
-            let settings: CircleFamilySettings = try await env.api.get("/family")
-            let raw = (settings.sharePolicy ?? "SELF_ONLY").uppercased()
-            let policy = CircleCatalog.policies.contains(where: { $0.code == raw }) ? raw : "SELF_ONLY"
-            return ((settings.circleEnabled ?? 1) != 0, policy)
-        } catch {
-            return nil
+            guard generation == env.session.sessionGeneration else { return }
+            policyError = apiMessage(error)
         }
     }
 

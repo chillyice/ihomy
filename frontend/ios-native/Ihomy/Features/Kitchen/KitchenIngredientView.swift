@@ -368,12 +368,12 @@ private struct KitchenIngredientContent: View {
             ) {
                 Task { await takeOne(item) }
             }
-            Menu {
-                Button {
+            IhomyMenu("食材操作") {
+                IhomyMenuButton {
                     editingItem = item
                     showEdit = true
                 } label: { Label("编辑食材", systemImage: "pencil") }
-                Button(role: .destructive) { deleteTarget = item } label: {
+                IhomyMenuButton(role: .destructive) { deleteTarget = item } label: {
                     Label("删除食材", systemImage: "trash")
                 }
             } label: {
@@ -835,12 +835,12 @@ private struct KitchenIngredientEditSheet: View {
                 TextField("单位", text: $unit)
                     .font(.system(size: 14))
                     .foregroundStyle(palette.text)
-                Menu {
+                IhomyMenu("选择单位") {
                     ForEach(units, id: \.self) { value in
-                        Button(value) { unit = value }
+                        IhomyMenuButton(value) { unit = value }
                     }
                     if !unit.isEmpty {
-                        Button("清空单位") { unit = "" }
+                        IhomyMenuButton("清空单位") { unit = "" }
                     }
                 } label: {
                     Image(systemName: "chevron.down")

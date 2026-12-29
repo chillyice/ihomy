@@ -56,9 +56,9 @@ struct UnitToolView: View {
     private var toolbar: some View {
         let palette = env.theme.palette
         return ToolsToolbarBar {
-            Menu {
+            IhomyMenu("换算类别") {
                 ForEach(ToolsUnitEngine.categories) { group in
-                    Button {
+                    IhomyMenuButton {
                         selection.choose(group)
                     } label: {
                         if selection.category.id == group.id {
@@ -192,9 +192,9 @@ struct UnitToolView: View {
     private func unitPicker(title: String, selection value: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ToolsFieldLabel(title: title)
-            Menu {
+            IhomyMenu("选择单位") {
                 ForEach(selection.category.units) { unit in
-                    Button {
+                    IhomyMenuButton {
                         value.wrappedValue = unit.id
                     } label: {
                         if value.wrappedValue == unit.id {

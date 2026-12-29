@@ -138,14 +138,14 @@ struct WebModuleView: View {
                 }
             } else if env.layout.isMobileLayout {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
+                    IhomyMenu("网页操作") {
                         if onCloseCall != nil || !env.session.isLoggedIn {
-                            Button("后退", systemImage: "chevron.left") { model.goBack() }
+                            IhomyMenuButton("后退", systemImage: "chevron.left") { model.goBack() }
                                 .disabled(!model.canGoBack)
                         }
-                        Button("前进", systemImage: "chevron.right") { model.goForward() }
+                        IhomyMenuButton("前进", systemImage: "chevron.right") { model.goForward() }
                             .disabled(!model.canGoForward)
-                        Button("刷新", systemImage: "arrow.clockwise") { model.reload(session: env.session) }
+                        IhomyMenuButton("刷新", systemImage: "arrow.clockwise") { model.reload(session: env.session) }
                     } label: {
                         Image(systemName: "ellipsis")
                             .frame(width: 44, height: 44)

@@ -541,12 +541,8 @@ private struct SettingsStorageDeviceEditor: View {
                     field("设备名称", text: $name, placeholder: "如：客厅 NAS", palette: palette)
                     VStack(alignment: .leading, spacing: 5) {
                         SettingsFormLabel(text: "设备类型")
-                        Picker("设备类型", selection: $deviceType) {
-                            ForEach(settingsStorageTypeChoices) { choice in
-                                Text(choice.title).tag(choice.id)
-                            }
-                        }
-                        .pickerStyle(.menu)
+                        IhomyChoiceField("设备类型", selection: $deviceType,
+                                         options: settingsStorageTypeChoices.map { ($0.id, $0.title) })
                         .tint(palette.brand)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

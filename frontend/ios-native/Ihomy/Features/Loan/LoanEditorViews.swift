@@ -180,24 +180,17 @@ struct LoanEditorView: View {
                             }
                             responsivePair(palette: palette) {
                                 LoanFormField(title: "资金渠道") {
-                                    Picker("资金渠道", selection: $channel) {
-                                        Text("商业贷款").tag("COMMERCIAL")
-                                        Text("公积金贷款").tag("FUND")
-                                        Text("其他贷款").tag("OTHER")
-                                    }
-                                    .labelsHidden()
-                                    .pickerStyle(.menu)
+                                    IhomyChoiceField("资金渠道", selection: $channel, options: [
+                                        ("COMMERCIAL", "商业贷款"), ("FUND", "公积金贷款"), ("OTHER", "其他贷款")
+                                    ])
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .loanEditorInput(palette)
                                 }
                             } second: {
                                 LoanFormField(title: "还款方式") {
-                                    Picker("还款方式", selection: $method) {
-                                        Text("等额本息").tag(LoanEngine.methodInstallment)
-                                        Text("等额本金").tag(LoanEngine.methodPrincipal)
-                                    }
-                                    .labelsHidden()
-                                    .pickerStyle(.menu)
+                                    IhomyChoiceField("还款方式", selection: $method, options: [
+                                        (LoanEngine.methodInstallment, "等额本息"), (LoanEngine.methodPrincipal, "等额本金")
+                                    ])
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .loanEditorInput(palette)
                                 }
@@ -222,14 +215,8 @@ struct LoanEditorView: View {
                             }
                             if showAccount {
                                 LoanFormField(title: "还款账户", hint: "绑定后，已到期期次会自动补记成该账户的支出；中途换账户请在事件时间轴点「换账户」") {
-                                    Picker("还款账户", selection: $accountId) {
-                                        Text("不绑定账户（不自动记账）").tag(Int64?.none)
-                                        ForEach(accounts) { account in
-                                            Text(account.name).tag(Optional(account.id))
-                                        }
-                                    }
-                                    .labelsHidden()
-                                    .pickerStyle(.menu)
+                                    IhomyChoiceField("还款账户", selection: $accountId, options:
+                                        [(Int64?.none, "不绑定账户（不自动记账）")] + accounts.map { (Optional($0.id), $0.name) })
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .loanEditorInput(palette)
                                 }
@@ -622,14 +609,8 @@ struct LoanEventEditorView: View {
                                 }
                             } else if type == LoanEngine.eventAccount {
                                 LoanFormField(title: "还款账户", hint: accountHint) {
-                                    Picker("还款账户", selection: $accountId) {
-                                        Text("未绑定账户").tag(Int64?.none)
-                                        ForEach(accounts) { account in
-                                            Text(account.name).tag(Optional(account.id))
-                                        }
-                                    }
-                                    .labelsHidden()
-                                    .pickerStyle(.menu)
+                                    IhomyChoiceField("还款账户", selection: $accountId, options:
+                                        [(Int64?.none, "未绑定账户")] + accounts.map { (Optional($0.id), $0.name) })
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                     .loanEditorInput(palette)
                                 }

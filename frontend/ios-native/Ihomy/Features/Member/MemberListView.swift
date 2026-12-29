@@ -163,9 +163,9 @@ struct MemberListView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(palette.brand)
                 HStack(spacing: 10) {
-                    Menu {
+                    IhomyMenu("邀请角色") {
                         ForEach(Array([("MEMBER", "成员"), ("CHILD", "孩子")].enumerated()), id: \.offset) { _, option in
-                            Button {
+                            IhomyMenuButton {
                                 inviteRole = option.0
                             } label: {
                                 if inviteRole == option.0 {
@@ -342,9 +342,9 @@ struct MemberListView: View {
                     ProgressView().controlSize(.small)
                 } else if isOwner && !isSelf {
                     HStack(spacing: 8) {
-                        Menu {
+                        IhomyMenu("成员角色") {
                             ForEach(Array([("OWNER", "家长"), ("MEMBER", "成员"), ("CHILD", "孩子")].enumerated()), id: \.offset) { _, option in
-                                Button {
+                                IhomyMenuButton {
                                     Task { await setRole(member, option.0) }
                                 } label: {
                                     if member.roleCode == option.0 {

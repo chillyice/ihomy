@@ -7,16 +7,21 @@ struct OpsTrafficView: View {
     @State private var startDate = ""
     @State private var endDate = ""
     @State private var traffic: OpsJSON?
-    @State private var trafficLoading = false
+    @State private var appliedDates: [String: String] = [:]
+    @State private var pendingTrace: (tid: String, date: String)?
+    @State private var trafficRead = OpsRead()
+    private var trafficLoading: Bool { trafficRead.loading }
     @State private var trafficFailed = false
 
     @State private var productStats: OpsJSON?
     @State private var productRange = "all"
-    @State private var productLoading = false
+    @State private var productRead = OpsRead()
+    private var productLoading: Bool { productRead.loading }
     @State private var productFailed = false
 
     @State private var detailVisible = false
-    @State private var detailLoading = false
+    @State private var detailRead = OpsRead()
+    private var detailLoading: Bool { detailRead.loading }
     @State private var detailMode = "entries"
     @State private var detailKind = ""
     @State private var detailTitle = ""
@@ -259,14 +264,14 @@ struct OpsTrafficView: View {
             await loadTraffic()
             await loadProducts()
         }
-        .task {
-            await loadTraffic()
-            await loadProducts()
-        }
-        .sheet(isPresented: Binding(
-            get: { detailVisible },
-            set: { if !$0 { detailVisible = false } }
-        )) {
+        .task { await loadTraffic() }
+        .task { await loadProducts() }
+        .sheet(isPresented: $detailVisible, onDismiss: {
+            detailRead.invalidate()
+            guard let target = pendingTrace else { return }
+            pendingTrace = nil
+            onNavigateTrace(target.tid, target.date)
+        }) {
             detailSheet
         }
     }
@@ -403,37 +408,35 @@ struct OpsTrafficView: View {
 
     @MainActor
     private func loadTraffic() async {
-        trafficLoading = true
+        guard !Task.isCancelled else { return }
         trafficFailed = false
         var query: [String: String] = [:]
         let start = startDate.trimmingCharacters(in: .whitespacesAndNewlines)
         let end = endDate.trimmingCharacters(in: .whitespacesAndNewlines)
         if !start.isEmpty { query["startDate"] = start }
         if !end.isEmpty { query["endDate"] = end }
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/traffic/stats", query: query)
+        await trafficRead.run {
+            try await OpsAPI(env: env).get("/ops/traffic/stats", query: query)
+        } apply: { value in
             traffic = value
-        } catch is CancellationError {
-            return
-        } catch {
+            appliedDates = query
+        } failure: { _ in
             trafficFailed = true
+            traffic = nil
         }
-        trafficLoading = false
     }
 
     @MainActor
     private func loadProducts() async {
-        productLoading = true
+        guard !Task.isCancelled else { return }
         productFailed = false
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/product/stats", query: ["range": productRange])
-            productStats = value
-        } catch is CancellationError {
-            return
-        } catch {
+        let query = ["range": productRange]
+        await productRead.run {
+            try await OpsAPI(env: env).get("/ops/product/stats", query: query)
+        } apply: { productStats = $0 } failure: { _ in
             productFailed = true
+            productStats = nil
         }
-        productLoading = false
     }
 
     private func openCard(_ key: String) {
@@ -454,7 +457,7 @@ struct OpsTrafficView: View {
         detailTitle = kind == "user" ? "独立用户" : "独立 IP"
         detailRows = kind == "user" ? (traffic?.arr("userList") ?? []) : (traffic?.arr("ipList") ?? [])
         detailEntries = []
-        detailLoading = false
+        detailRead.invalidate()
         detailHasBack = false
         detailCount = 0
         detailTruncated = false
@@ -463,40 +466,35 @@ struct OpsTrafficView: View {
 
     @MainActor
     private func openEntries(_ filters: [String: String], _ title: String, back: Bool = false) async {
+        guard !Task.isCancelled else { return }
         detailMode = "entries"
         detailTitle = title
         detailEntries = []
         detailCount = 0
         detailTruncated = false
-        detailLoading = true
         detailHasBack = back
         detailVisible = true
-        var query = filters
-        let start = startDate.trimmingCharacters(in: .whitespacesAndNewlines)
-        let end = endDate.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !start.isEmpty { query["startDate"] = start }
-        if !end.isEmpty { query["endDate"] = end }
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/traffic/entries", query: query)
+        // 明细跟随所点卡片已查询的日期，不使用尚未提交的筛选输入。
+        let query = appliedDates.merging(filters) { _, value in value }
+        await detailRead.run {
+            try await OpsAPI(env: env).get("/ops/traffic/entries", query: query)
+        } apply: { value in
+            guard detailVisible else { return }
             detailEntries = value.arr("entries")
             detailCount = value.int("count") ?? 0
             detailTruncated = value.boolOrFalse("truncated")
-        } catch is CancellationError {
-            detailLoading = false
-            return
-        } catch {
+        } failure: { error in
+            guard detailVisible else { return }
             OpsToast.error(env, apiMessage(error))
             detailEntries = []
         }
-        detailLoading = false
     }
 
     private func jumpToTrace(_ row: OpsJSON) {
         let tid = row.strOrEmpty("tid")
         let date = OpsFormat.dateOnly(row.str("time"))
+        guard !tid.isEmpty else { return }
+        pendingTrace = (tid, date)
         detailVisible = false
-        if !tid.isEmpty {
-            onNavigateTrace(tid, date)
-        }
     }
 }

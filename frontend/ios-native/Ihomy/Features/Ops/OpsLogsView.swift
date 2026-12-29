@@ -3,6 +3,7 @@ import SwiftUI
 struct OpsLogsView: View {
     @Environment(AppEnvironment.self) private var env
     let onNavigateTrace: (_ tid: String, _ date: String) -> Void
+    @State private var pendingTrace: (tid: String, date: String)?
 
     @State private var keyword = ""
     @State private var showFilters = false
@@ -20,7 +21,8 @@ struct OpsLogsView: View {
     @State private var total = 0
     @State private var page = 1
     @State private var pageSize = 20
-    @State private var loading = false
+    @State private var listRead = OpsRead()
+    private var loading: Bool { listRead.loading }
     @State private var failed = false
     @State private var detailRow: OpsJSON?
 
@@ -109,21 +111,22 @@ struct OpsLogsView: View {
             .ihomyCardList()
         }
         .refreshable { await loadLogs(page) }
-        .task {
-            await loadOptions()
-            await loadLogs(1)
-        }
+        .task { await loadOptions() }
+        .task { await loadLogs(1) }
         .sheet(isPresented: Binding(
             get: { detailRow != nil },
             set: { if !$0 { detailRow = nil } }
-        )) {
+        ), onDismiss: {
+            guard let target = pendingTrace else { return }
+            pendingTrace = nil
+            onNavigateTrace(target.tid, target.date)
+        }) {
             if let row = detailRow {
                 OpsLogDetailSheet(row: row) {
-                    detailRow = nil
                     let tid = row.strOrEmpty("traceId")
-                    if !tid.isEmpty {
-                        onNavigateTrace(tid, OpsFormat.dateOnly(row.str("createdAt")))
-                    }
+                    guard !tid.isEmpty else { return }
+                    pendingTrace = (tid, OpsFormat.dateOnly(row.str("createdAt")))
+                    detailRow = nil
                 }
             }
         }
@@ -133,6 +136,7 @@ struct OpsLogsView: View {
     private func loadOptions() async {
         do {
             let value: OpsJSON = try await OpsAPI(env: env).get("/ops/logs/options")
+            guard !Task.isCancelled else { return }
             moduleOptions = value.arr("modules").compactMap(\.string)
             typeOptions = value.arr("operationTypes").compactMap(\.string)
         } catch {
@@ -142,7 +146,7 @@ struct OpsLogsView: View {
 
     @MainActor
     private func loadLogs(_ target: Int) async {
-        loading = true
+        guard !Task.isCancelled else { return }
         failed = false
         page = target
         var query: [String: String] = [
@@ -158,18 +162,17 @@ struct OpsLogsView: View {
         if !selectedResults.isEmpty { query["result"] = selectedResults.sorted().joined(separator: ",") }
         if !startDate.isEmpty { query["startDate"] = startDate }
         if !endDate.isEmpty { query["endDate"] = endDate }
-        do {
-            let pageValue = try await OpsAPI(env: env).page("/ops/logs", query: query)
-            records = pageValue.records
-            total = pageValue.total
-        } catch is CancellationError {
-            return
-        } catch {
+        await listRead.run {
+            try await OpsAPI(env: env).page("/ops/logs", query: query)
+        } apply: { value in
+            records = value.records
+            total = value.total
+            page = value.current
+        } failure: { _ in
             failed = true
             records = []
             total = 0
         }
-        loading = false
     }
 }
 

@@ -11,6 +11,7 @@ struct OpsHomeView: View {
 
     @State private var selectedTab: String = ""
     @State private var alertSummary: OpsJSON?
+    @State private var summaryRead = OpsRead()
     @State private var tracePreset: OpsTracePreset?
 
     private struct TabItem: Identifiable {
@@ -87,6 +88,7 @@ struct OpsHomeView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task(id: env.session.isOps) {
             guard isOps else {
+                summaryRead.invalidate()
                 alertSummary = nil
                 return
             }
@@ -243,11 +245,8 @@ struct OpsHomeView: View {
     @MainActor
     private func loadSummary() async {
         guard isOps else { return }
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/alerts/summary")
-            alertSummary = value
-        } catch {
-            alertSummary = nil
-        }
+        await summaryRead.run {
+            try await OpsAPI(env: env).get("/ops/alerts/summary")
+        } apply: { alertSummary = $0 } failure: { _ in alertSummary = nil }
     }
 }

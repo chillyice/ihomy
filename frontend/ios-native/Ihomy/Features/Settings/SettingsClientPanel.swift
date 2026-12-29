@@ -278,9 +278,9 @@ struct SettingsClientPanel: View {
             }
 
             HStack(spacing: 10) {
-                Menu {
+                IhomyMenu("天气推送时间") {
                     ForEach(Array(stride(from: 0, to: 1440, by: 30)), id: \.self) { minute in
-                        Button {
+                        IhomyMenuButton {
                             setDailyWeatherMinute(minute)
                         } label: {
                             if minute == dailyWeatherMinute {

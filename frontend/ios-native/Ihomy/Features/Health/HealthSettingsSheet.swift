@@ -7,7 +7,6 @@ import UniformTypeIdentifiers
 struct HealthSettingsSheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
-    var onChanged: (() -> Void)?
 
     @State private var consent = false
     @State private var savingConsent = false
@@ -28,10 +27,11 @@ struct HealthSettingsSheet: View {
     // 导入
     @State private var showImporter = false
     @State private var importFileName = ""
-    @State private var parsing = false
+    @State private var fileTask: Task<Void, Never>?
     @State private var parsed: HealthImportPlan?
     @State private var parseError: String?
-    @State private var importing = false
+    private var parsing: Bool { fileTask != nil && parsed == nil }
+    private var importing: Bool { fileTask != nil && parsed != nil }
     @State private var importProgress = ""
     @State private var importResult: HealthIngestResult?
     @State private var importError: String?
@@ -58,7 +58,6 @@ struct HealthSettingsSheet: View {
 
                     AppleHealthSyncCard(tokens: tokens) {
                         await reload()
-                        onChanged?()
                     }
                     consentCard(palette: palette)
                     DisclosureGroup("上报令牌") {
@@ -80,8 +79,8 @@ struct HealthSettingsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("完成") {
-                        onChanged?()
+                    Button(importing ? "停止并关闭" : "完成") {
+                        fileTask?.cancel()
                         dismiss()
                     }
                     .foregroundStyle(palette.brand)
@@ -89,6 +88,14 @@ struct HealthSettingsSheet: View {
             }
         }
         .task { await reload() }
+        .interactiveDismissDisabled(importing)
+        .onDisappear { fileTask?.cancel() }
+        .onChange(of: env.session.sessionGeneration) { _, _ in
+            fileTask?.cancel()
+            showImporter = false
+            parsed = nil
+            dismiss()
+        }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.xml], allowsMultipleSelection: false) { result in
             handlePicked(result)
         }
@@ -285,7 +292,7 @@ struct HealthSettingsSheet: View {
                     }
                     HStack(spacing: 10) {
                         Button {
-                            Task { await runImport() }
+                            startImport(parsed)
                         } label: {
                             if importing { ProgressView().tint(palette.brandText) } else { Text("开始导入") }
                         }
@@ -300,7 +307,7 @@ struct HealthSettingsSheet: View {
                         .disabled(importing)
                     }
                     if importing {
-                        Text(importProgress)
+                        Text("\(importProgress) 停止后不再发送后续批次，已提交的记录会保留。")
                             .font(.system(size: 12))
                             .foregroundStyle(palette.textSecondary)
                     }
@@ -341,7 +348,6 @@ struct HealthSettingsSheet: View {
         do {
             let _: HealthConsent = try await env.api.put("/health/consent", body: HealthConsentRequest(reproductive: consent, clearData: false))
             infoText = "授权设置已保存"
-            onChanged?()
         } catch {
             errorText = apiMessage(error)
         }
@@ -406,51 +412,50 @@ struct HealthSettingsSheet: View {
     }
 
     private func handlePicked(_ result: Result<[URL], Error>) {
+        guard fileTask == nil else { return }
         parseError = nil
         parsed = nil
+        importFileName = ""
         importResult = nil
         importError = nil
+        infoText = nil
         switch result {
         case .failure(let error):
             parseError = error.localizedDescription
         case .success(let urls):
             guard let url = urls.first else { return }
             importFileName = url.lastPathComponent
-            parsing = true
-            Task {
-                let accessed = url.startAccessingSecurityScopedResource()
-                defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+            let generation = env.session.sessionGeneration
+            fileTask = Task { @MainActor in
+                defer { fileTask = nil }
                 do {
-                    let data = try Data(contentsOf: url)
-                    let collector = HealthAppleXMLCollector()
-                    let parser = XMLParser(data: data)
-                    parser.delegate = collector
-                    let ok = await Task.detached(priority: .userInitiated) { parser.parse() }.value
-                    if !ok {
-                        parseError = parser.parserError?.localizedDescription ?? "无法解析该 XML 文件"
-                        parsing = false
-                        return
-                    }
-                    let plan = collector.buildPlan()
+                    let plan = try await HealthAppleXMLCollector.read(url)
+                    guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
                     if plan.sampleCount == 0 && plan.sleepCount == 0 && plan.workoutCount == 0 {
                         parseError = "文件里没有可识别的健康记录"
                     } else {
                         parsed = plan
                     }
                 } catch {
-                    parseError = error.localizedDescription
+                    if !Task.isCancelled { parseError = error.localizedDescription }
                 }
-                parsing = false
             }
         }
     }
 
-    private func runImport() async {
-        guard let plan = parsed else { return }
-        importing = true
+    private func startImport(_ plan: HealthImportPlan) {
+        guard fileTask == nil, env.session.isLoggedIn else { return }
+        let generation = env.session.sessionGeneration
+        importProgress = "正在准备导入。"
         importError = nil
         importResult = nil
-        defer { importing = false }
+        fileTask = Task { @MainActor in
+            defer { fileTask = nil }
+            await runImport(plan, generation: generation)
+        }
+    }
+
+    private func runImport(_ plan: HealthImportPlan, generation: Int) async {
         var accepted = 0
         var duplicated = 0
         var rejected = 0
@@ -460,46 +465,21 @@ struct HealthSettingsSheet: View {
         let absMin = abs(tz)
         let timezone = String(format: "%@%02d:%02d", sign, absMin / 60, absMin % 60)
         do {
-            let sampleBatches = stride(from: 0, to: plan.samples.count, by: 1000).map { start -> [HealthIngestSample] in
-                let end = min(plan.samples.count, start + 1000)
-                return Array(plan.samples[start..<end])
-            }
-            let total = sampleBatches.count + (plan.sleep.isEmpty ? 0 : 1) + (plan.workouts.isEmpty ? 0 : 1)
-            var done = 0
-            for batch in sampleBatches {
-                let request = HealthIngestRequest(provider: "SHORTCUT", timezone: timezone, samples: batch, sleep: nil, workouts: nil)
-                let res: HealthIngestResult = try await env.api.post("/health/ingest", body: request)
+            try await plan.upload(timezone: timezone, isCurrent: {
+                env.session.isLoggedIn && generation == env.session.sessionGeneration
+            }, send: { request in
+                try await env.api.post("/health/ingest", body: request)
+            }) { res, done, total in
                 accepted += res.accepted ?? 0
                 duplicated += res.duplicated ?? 0
                 rejected += res.rejected ?? 0
                 skipped += res.skipped ?? 0
-                done += 1
-                importProgress = "已发送 \(done)/\(total) 批"
-            }
-            if !plan.sleep.isEmpty {
-                let request = HealthIngestRequest(provider: "SHORTCUT", timezone: timezone, samples: nil, sleep: plan.sleep, workouts: nil)
-                let res: HealthIngestResult = try await env.api.post("/health/ingest", body: request)
-                accepted += res.accepted ?? 0
-                duplicated += res.duplicated ?? 0
-                rejected += res.rejected ?? 0
-                skipped += res.skipped ?? 0
-                done += 1
-                importProgress = "已发送 \(done)/\(total) 批"
-            }
-            if !plan.workouts.isEmpty {
-                let request = HealthIngestRequest(provider: "SHORTCUT", timezone: timezone, samples: nil, sleep: nil, workouts: plan.workouts)
-                let res: HealthIngestResult = try await env.api.post("/health/ingest", body: request)
-                accepted += res.accepted ?? 0
-                duplicated += res.duplicated ?? 0
-                rejected += res.rejected ?? 0
-                skipped += res.skipped ?? 0
-                done += 1
                 importProgress = "已发送 \(done)/\(total) 批"
             }
             importResult = HealthIngestResult(accepted: accepted, duplicated: duplicated, rejected: rejected, skipped: skipped)
             infoText = "导入完成"
-            onChanged?()
         } catch {
+            guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
             importResult = HealthIngestResult(accepted: accepted, duplicated: duplicated, rejected: rejected, skipped: skipped)
             importError = apiMessage(error)
         }
@@ -518,11 +498,49 @@ struct HealthImportPlan {
     var sampleCount: Int { samples.count }
     var sleepCount: Int { sleep.count }
     var workoutCount: Int { workouts.count }
+
+    /// 单次请求的会话校验不能阻止关窗后继续发送下一批，因此每批前后都核对。
+    @MainActor
+    func upload(timezone: String, isCurrent: () -> Bool,
+                send: (HealthIngestRequest) async throws -> HealthIngestResult,
+                progress: (HealthIngestResult, Int, Int) -> Void) async throws {
+        let total = (samples.count + 999) / 1000 + (sleep.isEmpty ? 0 : 1) + (workouts.isEmpty ? 0 : 1)
+        var done = 0
+        func submit(_ request: HealthIngestRequest) async throws {
+            guard !Task.isCancelled, isCurrent() else { throw CancellationError() }
+            let result = try await send(request)
+            guard !Task.isCancelled, isCurrent() else { throw CancellationError() }
+            done += 1
+            progress(result, done, total)
+        }
+        for start in stride(from: 0, to: samples.count, by: 1000) {
+            let batch = Array(samples[start..<min(start + 1000, samples.count)])
+            try await submit(HealthIngestRequest(provider: "SHORTCUT", timezone: timezone, samples: batch))
+        }
+        if !sleep.isEmpty {
+            try await submit(HealthIngestRequest(provider: "SHORTCUT", timezone: timezone, sleep: sleep))
+        }
+        if !workouts.isEmpty {
+            try await submit(HealthIngestRequest(provider: "SHORTCUT", timezone: timezone, workouts: workouts))
+        }
+    }
 }
 
 /// 简化版 Apple Health XML 解析:把常见 Record / SleepAnalysis / Workout 归一成上报样本。
 /// 与 Web utils/health/appleHealthImport.js 同接口方向,但不覆盖其全部来源归并细节。
 private final class HealthAppleXMLCollector: NSObject, XMLParserDelegate {
+    static func read(_ url: URL) async throws -> HealthImportPlan {
+        try Task.checkCancellation()
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        guard let parser = XMLParser(contentsOf: url) else { throw CocoaError(.fileReadCorruptFile) }
+        let collector = HealthAppleXMLCollector()
+        parser.delegate = collector
+        guard parser.parse() else { throw parser.parserError ?? CocoaError(.fileReadCorruptFile) }
+        try Task.checkCancellation()
+        return collector.buildPlan()
+    }
+
     private var daySums: [String: Double] = [:]
     private var avgAcc: [String: (sum: Double, count: Int)] = [:]
     private var samples: [HealthIngestSample] = []
@@ -581,6 +599,7 @@ private final class HealthAppleXMLCollector: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes: [String: String] = [:]) {
+        guard !Task.isCancelled else { parser.abortParsing(); return }
         if elementName == "Record" {
             handleRecord(attributes)
         } else if elementName == "Workout" {

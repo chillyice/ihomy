@@ -166,26 +166,26 @@ struct MusicLinkForm {
     var album = ""
 }
 
-struct MusicAlbumUploadDraft: Identifiable {
-    let id = UUID()
-    var name: String
-    let files: [MusicSelectedFile]
-
-    init(name: String, files: [MusicSelectedFile]) {
-        self.name = name
-        self.files = files
-    }
-}
-
-struct MusicSelectedFile: Identifiable {
-    let id = UUID()
+struct MusicSelectedFile {
     let filename: String
     let mimeType: String
     let data: Data
 
-    init(filename: String, mimeType: String, data: Data) {
-        self.filename = filename
-        self.mimeType = mimeType
-        self.data = data
+    static func read(_ url: URL) async -> MusicSelectedFile? {
+        let accessing = url.startAccessingSecurityScopedResource()
+        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        guard !Task.isCancelled, let data = try? Data(contentsOf: url) else { return nil }
+        let mime: String
+        switch url.pathExtension.lowercased() {
+        case "mp3": mime = "audio/mpeg"
+        case "m4a", "aac": mime = "audio/mp4"
+        case "flac": mime = "audio/flac"
+        case "wav": mime = "audio/wav"
+        case "aiff", "aif": mime = "audio/aiff"
+        case "ogg", "oga": mime = "audio/ogg"
+        case "opus": mime = "audio/opus"
+        default: mime = "application/octet-stream"
+        }
+        return MusicSelectedFile(filename: url.lastPathComponent, mimeType: mime, data: data)
     }
 }

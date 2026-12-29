@@ -794,9 +794,9 @@ struct CinemaHomeView: View {
         let palette = self.palette
         let active = !current.isEmpty
         let currentLabel = options.first(where: { $0.0 == current })?.1 ?? title
-        Menu {
+        IhomyMenu(title) {
             ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                Button {
+                IhomyMenuButton {
                     selection.wrappedValue = option.0
                 } label: {
                     if current == option.0 {

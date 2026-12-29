@@ -253,8 +253,8 @@ struct CinemaMediaPlayerView: View {
         let palette = self.palette
         return HStack(spacing: 10) {
             if !subtitles.isEmpty {
-                Menu {
-                    Button {
+                IhomyMenu("字幕") {
+                    IhomyMenuButton {
                         changeSubtitle(-1)
                     } label: {
                         if subtitleIndex == -1 {
@@ -264,7 +264,7 @@ struct CinemaMediaPlayerView: View {
                         }
                     }
                     ForEach(subtitles) { track in
-                        Button {
+                        IhomyMenuButton {
                             changeSubtitle(track.index)
                         } label: {
                             if subtitleIndex == track.index {

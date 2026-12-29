@@ -661,13 +661,13 @@ struct ShareInboxView: View {
 
     private func albumMenu(_ palette: ThemePalette) -> some View {
         let disabled = savingFiles || uploaded > 0
-        return Menu {
+        return IhomyMenu("选择相册") {
             if albums.isEmpty {
-                Button("暂无相册") {}
+                IhomyMenuButton("暂无相册") {}
                     .disabled(true)
             } else {
                 ForEach(albums) { album in
-                    Button {
+                    IhomyMenuButton {
                         albumId = album.id
                         pickedAlbumName = album.name
                     } label: {

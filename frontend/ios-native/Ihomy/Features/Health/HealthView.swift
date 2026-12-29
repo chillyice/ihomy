@@ -63,6 +63,7 @@ private struct HealthContentView: View {
     @State private var reportPick = HealthRangeUtil.today
     @State private var reportCards: [String] = HealthReportCatalog.defaultCards
     @State private var cardDialog = false
+    @State private var cardAction = PanelHandoff()
     @State private var cardDraft: [String] = []
     @State private var shareVisible = false
     @State private var consentOn = false
@@ -184,18 +185,19 @@ private struct HealthContentView: View {
             if !Task.isCancelled { didLoad = true }
         }
         .refreshable { await reloadAll() }
-        .sheet(isPresented: $cardDialog) {
+        .sheet(isPresented: $cardDialog, onDismiss: {
+            let save = cardAction.take(generation: env.session.sessionGeneration)
+            save?()
+        }) {
             cardDialogSheet(palette: palette)
         }
         .sheet(isPresented: $shareVisible) {
             HealthShareSheet(report: report)
         }
-        .sheet(isPresented: $settingsVisible) {
-            HealthSettingsSheet(onChanged: {
-                Task {
-                    await reloadAll()
-                }
-            })
+        .sheet(isPresented: $settingsVisible, onDismiss: {
+            if env.session.isLoggedIn { Task { await reloadAll() } }
+        }) {
+            HealthSettingsSheet()
         }
     }
 
@@ -324,7 +326,8 @@ private struct HealthContentView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("确认") {
-                        saveCards()
+                        cardAction.enqueue(generation: env.session.sessionGeneration, saveCards)
+                        cardDialog = false
                     }
                     .disabled(cardDraft.isEmpty)
                     .foregroundStyle(palette.brand)
@@ -851,7 +854,6 @@ private struct HealthContentView: View {
     private func saveCards() {
         let sanitized = HealthReportCatalog.sanitize(cardDraft)
         reportCards = sanitized
-        cardDialog = false
         let account = env.session.familyScopeKey
         let anchor = reportPick
         if let data = try? JSONEncoder().encode(sanitized), let raw = String(data: data, encoding: .utf8) {

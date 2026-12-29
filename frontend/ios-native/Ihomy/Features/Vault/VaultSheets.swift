@@ -603,9 +603,9 @@ struct VaultEditorSheet: View {
 
     private var categoryField: some View {
         VaultFormField(label: "分类") {
-            Menu {
+            IhomyMenu("分类") {
                 ForEach(VaultDict.categories, id: \.self) { value in
-                    Button {
+                    IhomyMenuButton {
                         form.category = value
                     } label: {
                         if form.category == value {

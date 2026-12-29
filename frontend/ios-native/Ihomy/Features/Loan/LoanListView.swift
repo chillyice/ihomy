@@ -1064,15 +1064,15 @@ struct LoanListView: View {
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(palette.textSecondary)
                                 if canManage, let loan = singleLoan {
-                                    Menu {
-                                        Button("在第 \(row.period) 期后调整利率") {
+                                    IhomyMenu("还款调整") {
+                                        IhomyMenuButton("在第 \(row.period) 期后调整利率") {
                                             openEvent(type: LoanEngine.eventRate, event: nil, loan: loan, presetPeriod: row.period)
                                         }
-                                        Button("在第 \(row.period) 期后提前还款") {
+                                        IhomyMenuButton("在第 \(row.period) 期后提前还款") {
                                             openEvent(type: LoanEngine.eventPrepay, event: nil, loan: loan, presetPeriod: row.period)
                                         }
                                         if canWriteBook && (!accounts.isEmpty || loan.accountId != nil) {
-                                            Button("在第 \(row.period) 期后换账户") {
+                                            IhomyMenuButton("在第 \(row.period) 期后换账户") {
                                                 openEvent(type: LoanEngine.eventAccount, event: nil, loan: loan, presetPeriod: row.period)
                                             }
                                         }

@@ -61,10 +61,10 @@ struct LibraryCategoryDialog: View {
                         Text("父分类")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.textSecondary)
-                        Menu {
-                            Button("根分类(无父级)") { parentId = nil }
+                        IhomyMenu("上级分类") {
+                            IhomyMenuButton("根分类(无父级)") { parentId = nil }
                             ForEach(parentNodes) { node in
-                                Button(String(repeating: "　", count: node.depth) + node.category.name) {
+                                IhomyMenuButton(String(repeating: "　", count: node.depth) + node.category.name) {
                                     parentId = node.category.id
                                 }
                             }

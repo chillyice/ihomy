@@ -61,9 +61,8 @@ struct ItemPlacementPanel: View {
             } else {
                 if draft.furniture == nil {
                     TextField("家具名称", text: $draft.name).itemInputBox()
-                    Picker("家具类型", selection: $draft.type) {
-                        ForEach(ItemDict.furnitureTypes, id: \.self) { Text($0).tag($0) }
-                    }
+                    IhomyChoiceField("家具类型", selection: $draft.type,
+                                     options: ItemDict.furnitureTypes.map { ($0, $0) }, showsTitle: true)
                 }
                 if draft.room == 0 {
                     Text("这里有多间房重叠，请选择家具归属。").font(.headline)
@@ -98,9 +97,8 @@ struct ItemPlacementPanel: View {
     }
 
     private var roomControl: some View {
-        Picker("房间", selection: $draft.room) {
-            ForEach(rooms) { room in Text("\(room.floorValue)F · \(room.displayName)").tag(room.id) }
-        }.onChange(of: draft.room) { _, next in
+        IhomyChoiceField("房间", selection: $draft.room, options:
+            rooms.map { ($0.id, "\($0.floorValue)F · \($0.displayName)") }, showsTitle: true).onChange(of: draft.room) { _, next in
             if !keepCoordinates || !draft.candidates.contains(next) {
                 keepCoordinates = false
                 center()

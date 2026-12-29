@@ -40,7 +40,7 @@ struct MusicHomeView: View {
     @State private var showPlayer = false
     @State private var showLinkDialog = false
     @State private var showNewPlaylistDialog = false
-    @State private var albumDraft: MusicAlbumUploadDraft?
+    @State private var showAlbumUpload = false
     @State private var detailPlaylist: MusicPlaylist?
     @State private var playlistChooserTrack: MusicTrack?
     @State private var showPlaylistChooser = false
@@ -50,7 +50,6 @@ struct MusicHomeView: View {
     @State private var pendingConfirm: MusicConfirm?
 
     @State private var showSingleImporter = false
-    @State private var showAlbumImporter = false
     @State private var importing = false
 
     private var isGuest: Bool { !env.session.isLoggedIn }
@@ -199,6 +198,8 @@ struct MusicHomeView: View {
                 playlistChooserTrack = nil
                 pendingConfirm = nil
                 showSync = false
+                showAlbumUpload = false
+                showSingleImporter = false
                 showPlayer = false
                 exitSelectMode()
                 player.stop()
@@ -236,8 +237,8 @@ struct MusicHomeView: View {
                 Task { await loadPlaylists() }
             }
         }
-        .sheet(item: $albumDraft) { draft in
-            MusicAlbumUploadSheet(files: draft.files) {
+        .sheet(isPresented: $showAlbumUpload) {
+            MusicAlbumUploadSheet {
                 Task { await loadTracks() }
             }
         }
@@ -294,13 +295,6 @@ struct MusicHomeView: View {
             allowsMultipleSelection: true
         ) { result in
             Task { await handleSingleImport(result) }
-        }
-        .fileImporter(
-            isPresented: $showAlbumImporter,
-            allowedContentTypes: [.audio],
-            allowsMultipleSelection: true
-        ) { result in
-            Task { await handleAlbumImport(result) }
         }
     }
 
@@ -437,14 +431,14 @@ struct MusicHomeView: View {
     }
 
     private func sourceMenu(palette: ThemePalette) -> some View {
-        Menu {
-            Button("全部来源") { sourceFilter = "" }
-            Button("本地上传") { sourceFilter = "LOCAL" }
-            Button("外链") { sourceFilter = "EXTERNAL" }
+        IhomyMenu("来源筛选") {
+            IhomyMenuButton("全部来源") { sourceFilter = "" }
+            IhomyMenuButton("本地上传") { sourceFilter = "LOCAL" }
+            IhomyMenuButton("外链") { sourceFilter = "EXTERNAL" }
             if !sourceOptions.isEmpty {
                 Divider()
                 ForEach(sourceOptions) { option in
-                    Button(option.label) { sourceFilter = option.value }
+                    IhomyMenuButton(option.label) { sourceFilter = option.value }
                 }
             }
         } label: {
@@ -454,14 +448,14 @@ struct MusicHomeView: View {
     }
 
     private func deviceMenu(palette: ThemePalette) -> some View {
-        Menu {
-            Button {
+        IhomyMenu("设备映射") {
+            IhomyMenuButton {
                 Task { await CinemaSyncBackground.shared.refresh(.music, env: env) }
             } label: {
                 Label(refreshingMap ? "刷新中…" : "刷新映射", systemImage: "arrow.clockwise")
             }
             .disabled(refreshingMap || !hasMapped)
-            Button {
+            IhomyMenuButton {
                 showSync = true
             } label: {
                 Label("从设备同步", systemImage: "externaldrive.connected.to.line.below")
@@ -473,18 +467,18 @@ struct MusicHomeView: View {
     }
 
     private func uploadMenu(palette: ThemePalette) -> some View {
-        Menu {
-            Button {
+        IhomyMenu("上传音乐") {
+            IhomyMenuButton {
                 showSingleImporter = true
             } label: {
                 Label("上传单曲", systemImage: "music.note")
             }
-            Button {
-                showAlbumImporter = true
+            IhomyMenuButton {
+                showAlbumUpload = true
             } label: {
-                Label("上传专辑文件夹", systemImage: "folder")
+                Label("上传专辑", systemImage: "folder")
             }
-            Button {
+            IhomyMenuButton {
                 showLinkDialog = true
             } label: {
                 Label("添加外链", systemImage: "link")
@@ -1028,10 +1022,12 @@ struct MusicHomeView: View {
         guard case .success(let urls) = result, let url = urls.first else { return }
         importing = true
         defer { importing = false }
-        guard let file = await Self.readSelectedFile(url) else {
+        let generation = env.session.sessionGeneration
+        guard let file = await MusicSelectedFile.read(url) else {
             env.showMobileToast("上传失败", style: .error)
             return
         }
+        guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
         do {
             try await env.api.uploadVoid(
                 "/music/upload",
@@ -1042,35 +1038,6 @@ struct MusicHomeView: View {
         } catch {
             env.showMobileToast("上传失败", style: .error)
         }
-    }
-
-    private func handleAlbumImport(_ result: Result<[URL], Error>) async {
-        guard case .success(let urls) = result, !urls.isEmpty else { return }
-        importing = true
-        defer { importing = false }
-        var files: [MusicSelectedFile] = []
-        for url in urls {
-            if let file = await Self.readSelectedFile(url) {
-                files.append(file)
-            }
-        }
-        guard !files.isEmpty else {
-            env.showMobileToast("文件夹中没有音频文件", style: .warning)
-            return
-        }
-        albumDraft = MusicAlbumUploadDraft(name: "", files: files)
-    }
-
-    private static func readSelectedFile(_ url: URL) async -> MusicSelectedFile? {
-        await Task.detached(priority: .userInitiated) { () -> MusicSelectedFile? in
-            let accessing = url.startAccessingSecurityScopedResource()
-            defer {
-                if accessing { url.stopAccessingSecurityScopedResource() }
-            }
-            guard let data = try? Data(contentsOf: url) else { return nil }
-            let filename = url.lastPathComponent
-            return MusicSelectedFile(filename: filename, mimeType: musicMimeType(filename), data: data)
-        }.value
     }
 
     // MARK: - 带 body 的 DELETE(批量删除)
@@ -1111,18 +1078,5 @@ struct MusicHomeView: View {
         guard (200..<300).contains(http.statusCode) else {
             throw APIError.http(status: http.statusCode, message: nil)
         }
-    }
-}
-
-private func musicMimeType(_ filename: String) -> String {
-    switch (filename as NSString).pathExtension.lowercased() {
-    case "mp3": return "audio/mpeg"
-    case "m4a", "aac": return "audio/mp4"
-    case "flac": return "audio/flac"
-    case "wav": return "audio/wav"
-    case "aiff", "aif": return "audio/aiff"
-    case "ogg", "oga": return "audio/ogg"
-    case "opus": return "audio/opus"
-    default: return "application/octet-stream"
     }
 }

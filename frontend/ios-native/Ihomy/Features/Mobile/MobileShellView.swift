@@ -168,6 +168,7 @@ struct MobileShellView: View {
 
             if let toastText = env.mobileToastText {
                 MobileToastBanner(text: toastText, style: env.mobileToastStyle, palette: palette)
+                    .allowsHitTesting(false)
                     .padding(.top, 12)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                     .zIndex(20)

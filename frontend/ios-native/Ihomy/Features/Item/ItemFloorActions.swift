@@ -59,23 +59,17 @@ struct ItemResultFilter: View {
     @Bindable var store: ItemStore
     var body: some View {
         HStack(spacing: 0) {
-            Picker("定位范围", selection: $store.activeFilter) {
-                Text("全部结果").tag("all")
-                if store.submittedHouse != nil { Text("当前房屋").tag("home") }
-                Text("未标点").tag("unmarked")
-                Text("准确标点").tag("point")
-                Text("定位到家具").tag("furniture")
-                Text("定位到房间").tag("room")
-                Text("只有文字").tag("unplaced")
-                Text("待调整").tag("adjust")
-            }.pickerStyle(.menu)
+            IhomyChoiceField("定位范围", selection: $store.activeFilter, options:
+                [("all", "全部结果")] + (store.submittedHouse == nil ? [] : [("home", "当前房屋")]) +
+                [("unmarked", "未标点"), ("point", "准确标点"), ("furniture", "定位到家具"),
+                 ("room", "定位到房间"), ("unplaced", "只有文字"), ("adjust", "待调整")])
                 .onChange(of: store.activeFilter) { _, _ in store.locationGroup = nil }
             let options = store.scopedHits.itemScopes
             if !options.isEmpty || store.locationGroup != nil {
-                Menu {
-                    Button("所有位置") { store.locationGroup = nil }
+                IhomyMenu("筛选位置") {
+                    IhomyMenuButton("所有位置") { store.locationGroup = nil }
                     ForEach(options, id: \.self) { scope in
-                        Button {
+                        IhomyMenuButton {
                             store.locationGroup = scope
                         } label: {
                             if store.locationGroup == scope {

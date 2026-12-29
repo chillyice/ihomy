@@ -31,7 +31,6 @@ struct AlbumListView: View {
     @State private var confirm: AlbumListConfirm?
     @State private var detailReload = 0
     @State private var toast = AlbumToastState()
-    @State private var swallowUntil = Date.distantPast
 
     init(initialCascade: Bool = false) {
         _showCascade = State(initialValue: initialCascade)
@@ -430,15 +429,13 @@ struct AlbumListView: View {
                 .padding(.bottom, 6)
             }
             .contentShape(Rectangle())
-            .onTapGesture { onAlbumClick(album) }
-            .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 30) {
-                handleLongPress(album)
-            }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityAction { onAlbumClick(album) }
-            .accessibilityAction(named: Text("多选")) { handleLongPress(album) }
+            .modifier(ExclusivePress(
+                canHold: mobile && !selectMode,
+                tap: { onAlbumClick(album) }, hold: { handleLongPress(album) }
+            ))
 
             if !selectMode && manageable {
                 HStack(spacing: 4) {
@@ -651,10 +648,6 @@ struct AlbumListView: View {
             )
         )
         .contentShape(Rectangle())
-        .onTapGesture { onAlbumClick(album) }
-        .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 30) {
-            handleLongPress(album)
-        }
         .onHover { inside in
             if inside {
                 hoveredAlbumId = album.id
@@ -664,6 +657,11 @@ struct AlbumListView: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .modifier(ExclusivePress(
+            canHold: mobile && !selectMode,
+            tap: { onAlbumClick(album) }, hold: { handleLongPress(album) }
+        ))
 
         return row
     }
@@ -882,23 +880,23 @@ struct AlbumListView: View {
     }
 
     private func moreMenu(palette: ThemePalette) -> some View {
-        Menu {
-            Button("照片瀑布") { showCascade = true }
+        IhomyMenu("相册操作") {
+            IhomyMenuButton("照片瀑布") { showCascade = true }
             if !topAlbums.isEmpty {
-                Button("选择") { toggleSelect() }
+                IhomyMenuButton("选择") { toggleSelect() }
             }
             if !wideList {
-                Button(viewMode == .grid ? "列表视图" : "网格视图") {
+                IhomyMenuButton(viewMode == .grid ? "列表视图" : "网格视图") {
                     viewMode = viewMode == .grid ? .list : .grid
                 }
             }
             if isOwner {
-                Button("从设备同步") { showSync = true }
+                IhomyMenuButton("从设备同步") { showSync = true }
             }
             if backupAvailable {
-                Button("手机备份") { openBackupSettings() }
+                IhomyMenuButton("手机备份") { openBackupSettings() }
             }
-            Button("回收站") { openRecycle() }
+            IhomyMenuButton("回收站") { openRecycle() }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))
@@ -964,9 +962,9 @@ struct AlbumListView: View {
         palette: ThemePalette
     ) -> some View {
         let currentLabel = options.first(where: { $0.value == selection.wrappedValue })?.label ?? placeholder
-        let menu = Menu {
+        let menu = IhomyMenu(placeholder) {
             ForEach(options) { option in
-                Button {
+                IhomyMenuButton {
                     selection.wrappedValue = option.value
                 } label: {
                     if selection.wrappedValue == option.value {
@@ -1106,16 +1104,7 @@ struct AlbumListView: View {
 
     // MARK: - 点击 / 长按 / 多选
 
-    private func swallowClick() -> Bool {
-        if Date() < swallowUntil {
-            swallowUntil = .distantPast
-            return true
-        }
-        return false
-    }
-
     private func onAlbumClick(_ album: AlbumSummary) {
-        if swallowClick() { return }
         if selectMode {
             togglePick(album)
         } else {
@@ -1126,7 +1115,6 @@ struct AlbumListView: View {
     private func handleLongPress(_ album: AlbumSummary) {
         guard mobile, !selectMode else { return }
         UISelectionFeedbackGenerator().selectionChanged()
-        swallowUntil = Date().addingTimeInterval(0.7)
         selectMode = true
         selectedIds = [album.id]
     }

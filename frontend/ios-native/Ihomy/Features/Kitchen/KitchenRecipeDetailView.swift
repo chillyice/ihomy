@@ -61,12 +61,6 @@ struct KitchenRecipeDetailView: View {
                         TouchBindButton(kind: "RECIPE", id: recipeId)
                         if !steps.isEmpty && saved != nil {
                             Button("从头开始") { restarting = true }.frame(minHeight: 44)
-                                .confirmationDialog("清空已勾选的备料和本次计时？", isPresented: $restarting, titleVisibility: .visible) {
-                                    Button("从头开始", role: .destructive) {
-                                        persist(CookingState(step: -1))
-                                        guide = KitchenGuideStart(index: 0)
-                                    }
-                                }
                         }
                     }
                     .frame(maxWidth: .infinity)
@@ -116,11 +110,21 @@ struct KitchenRecipeDetailView: View {
             if value == .active, guide == nil { Task { await refreshProgress() } }
         }
         .onChange(of: env.session.sessionGeneration) { _, _ in
+            restarting = false
             guide = nil
             history = nil
             saved = nil
             recipe = nil
             Task { await load() }
+        }
+        .ihomyActionSheet("从头开始", isPresented: $restarting) {
+            Text("将清空已勾选的备料和本次计时，确定从头开始吗？")
+                .fixedSize(horizontal: false, vertical: true)
+            IhomyMenuButton("从头开始", role: .destructive) {
+                guard saved != nil, !steps.isEmpty, guide == nil else { return }
+                persist(CookingState(step: -1))
+                guide = KitchenGuideStart(index: 0)
+            }
         }
         .fullScreenCover(item: $guide) { start in
             if let recipe, !steps.isEmpty {
@@ -194,12 +198,12 @@ struct KitchenRecipeDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if canEdit {
-                    Menu {
-                        Button {
+                    IhomyMenu("菜谱操作") {
+                        IhomyMenuButton {
                             didLoad = false
                             kitchenPush(env: env, route: .kitchenRecipeEdit(String(recipe.id)))
                         } label: { Label("编辑菜谱", systemImage: "pencil") }
-                        Button(role: .destructive) { showDeleteConfirm = true } label: {
+                        IhomyMenuButton(role: .destructive) { showDeleteConfirm = true } label: {
                             Label("删除菜谱", systemImage: "trash")
                         }
                         .disabled(deleting)

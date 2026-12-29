@@ -634,20 +634,7 @@ struct OpsMultiSelect: View {
             if !label.isEmpty {
                 Text(label).font(.caption2).foregroundStyle(palette.textTertiary)
             }
-            Menu {
-                if !options.isEmpty {
-                    Button("清空") { selection.removeAll() }
-                    ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                        Button {
-                            if selection.contains(option.value) { selection.remove(option.value) } else { selection.insert(option.value) }
-                        } label: {
-                            Label(option.label, systemImage: selection.contains(option.value) ? "checkmark.square.fill" : "square")
-                        }
-                    }
-                } else {
-                    Text("暂无可选项")
-                }
-            } label: {
+            IhomyMultiChoice(label, selection: $selection, options: options) {
                 HStack(spacing: 6) {
                     Text(summary).font(.footnote).foregroundStyle(selection.isEmpty ? palette.textTertiary : palette.text).lineLimit(1)
                     Spacer(minLength: 0)
@@ -687,9 +674,9 @@ struct OpsChoiceField: View {
             if !label.isEmpty {
                 Text(label).font(.caption2).foregroundStyle(palette.textTertiary)
             }
-            Menu {
+            IhomyMenu(label.isEmpty ? "选择" : label) {
                 ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                    Button {
+                    IhomyMenuButton {
                         value = option.value
                     } label: {
                         if option.value == value {
@@ -733,9 +720,9 @@ struct OpsPaginationBar: View {
                 .font(.caption)
                 .foregroundStyle(palette.textTertiary)
             Spacer(minLength: 4)
-            Menu {
+            IhomyMenu("每页条数") {
                 ForEach(sizes, id: \.self) { item in
-                    Button("\(item) 条/页") { onChange(1, item) }
+                    IhomyMenuButton("\(item) 条/页") { onChange(1, item) }
                 }
             } label: {
                 Text("\(size) 条/页")

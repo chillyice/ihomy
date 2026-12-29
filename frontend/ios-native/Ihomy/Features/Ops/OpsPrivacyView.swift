@@ -132,11 +132,6 @@ struct OpsPrivacyCheckRow: View {
     }
 }
 
-private struct OpsFamilySwitchRequest: Encodable {
-    let familyId: Int64
-    let setDefault: Bool
-}
-
 struct OpsPrivacyView: View {
     @Environment(AppEnvironment.self) private var env
 
@@ -382,7 +377,7 @@ struct OpsPrivacyView: View {
             placeholder: "切换家庭"
         )
         .frame(maxWidth: 190)
-        .disabled(busy)
+        .disabled(busy || env.switchingFamilyId != nil)
         .opacity(busy ? 0.55 : 1)
     }
 
@@ -519,9 +514,7 @@ struct OpsPrivacyView: View {
     private func switchHousehold(_ id: Int) async {
         guard id != profile?.int("familyId") else { return }
         await reload {
-            let request = OpsFamilySwitchRequest(familyId: Int64(id), setDefault: false)
-            let response: TokenResponse = try await env.api.post("/auth/family/switch", body: request)
-            env.session.applySessionResponse(response)
+            guard try await env.switchFamily(to: Int64(id), setDefault: false) else { throw CancellationError() }
         }
     }
 }

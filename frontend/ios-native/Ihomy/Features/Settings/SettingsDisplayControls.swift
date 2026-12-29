@@ -806,10 +806,10 @@ private struct SettingsMorningEditorSheet: View {
                             VStack(alignment: .leading, spacing: 8) {
                                 SettingsFormLabel(text: "预览场景")
                                 HStack(spacing: 10) {
-                                    Menu {
+                                    IhomyMenu("天气场景") {
                                         ForEach(scenes.indices, id: \.self) { index in
                                             let scene = scenes[index]
-                                            Button {
+                                            IhomyMenuButton {
                                                 sceneCondition = scene.id
                                             } label: {
                                                 if sceneCondition == scene.id {
@@ -1897,9 +1897,9 @@ struct SettingsDisplayModeCard: View {
                 if isOwner {
                     VStack(alignment: .leading, spacing: 6) {
                         SettingsFormLabel(text: "为谁设置")
-                        Menu {
+                        IhomyMenu("选择成员") {
                             ForEach(memberOptions) { option in
-                                Button {
+                                IhomyMenuButton {
                                     targetId = option.id
                                 } label: {
                                     if targetId == option.id {

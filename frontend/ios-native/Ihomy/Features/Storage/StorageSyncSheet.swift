@@ -155,11 +155,11 @@ struct StorageDirNode: Identifiable, Equatable {
 final class StorageDirTreeModel {
     var roots: [StorageDirNode] = []
     var expanded: Set<String> = []
-    var loading: Set<String> = []
     var checked: Set<String> = []
-    var rootLoading = false
-    var errorText: String?
+    var rootLoading: Bool { browse.isLoading(rootPath) }
+    var errorText: String? { browse.error(rootPath) }
 
+    private var browse = DirectoryBrowseRequests()
     private var deviceId: Int64 = 0
     private var rootPath = ""
 
@@ -182,45 +182,44 @@ final class StorageDirTreeModel {
     func reset() {
         roots = []
         expanded = []
-        loading = []
+        browse = DirectoryBrowseRequests()
         checked = []
-        rootLoading = false
-        errorText = nil
         deviceId = 0
         rootPath = ""
     }
 
-    func loadRoot(env: AppEnvironment, deviceId: Int64, rootPath: String) async {
+    func loadRoot(env: AppEnvironment, deviceId: Int64, rootPath: String) {
         reset()
         self.deviceId = deviceId
         self.rootPath = rootPath
-        rootLoading = true
-        defer { rootLoading = false }
-        do {
-            let items: [StorageEntry] = try await env.api.get(
-                "/storage/browse",
-                query: [
-                    URLQueryItem(name: "deviceId", value: String(deviceId)),
-                    URLQueryItem(name: "path", value: rootPath),
-                ]
-            )
-            guard deviceId == self.deviceId else { return }
-            roots = items.filter { $0.isDir }.map {
-                StorageDirNode(name: $0.name, path: Self.joinPath(rootPath, $0.name))
+        loadChildren(env: env, path: rootPath)
+    }
+
+    func loadChildren(env: AppEnvironment, path: String) {
+        guard path == rootPath || node(at: path) != nil,
+              let request = browse.begin(deviceId: deviceId, path: path) else { return }
+        Task { @MainActor in
+            do {
+                let items: [StorageEntry] = try await env.api.get("/storage/browse", query: request.query)
+                guard browse.finish(request) else { return }
+                let children = items.filter { $0.isDir }.map {
+                    StorageDirNode(name: $0.name, path: Self.joinPath(path, $0.name))
+                }
+                if path == rootPath {
+                    roots = children
+                } else {
+                    mutate(path) { $0.children = children }
+                }
+            } catch {
+                _ = browse.finish(request, error: apiMessage(error))
             }
-        } catch is CancellationError {
-        } catch {
-            guard deviceId == self.deviceId else { return }
-            let message = apiMessage(error)
-            let text = message.isEmpty ? "读取目录失败" : message
-            errorText = text
-            env.showMobileToast(text, style: .error)
         }
     }
 
+    func error(for path: String) -> String? { browse.error(path) }
     func isExpanded(_ path: String) -> Bool { expanded.contains(path) }
     func isChecked(_ path: String) -> Bool { checked.contains(path) }
-    func isLoading(_ path: String) -> Bool { loading.contains(path) }
+    func isLoading(_ path: String) -> Bool { browse.isLoading(path) }
 
     func node(at path: String) -> StorageDirNode? {
         Self.find(path, in: roots)
@@ -234,38 +233,13 @@ final class StorageDirTreeModel {
         }
     }
 
-    func toggleExpand(env: AppEnvironment, path: String) async {
+    func toggleExpand(env: AppEnvironment, path: String) {
         if expanded.contains(path) {
             expanded.remove(path)
             return
         }
         expanded.insert(path)
-        guard let existing = node(at: path), existing.children == nil, !loading.contains(path) else { return }
-        loading.insert(path)
-        defer { loading.remove(path) }
-        let device = deviceId
-        do {
-            let items: [StorageEntry] = try await env.api.get(
-                "/storage/browse",
-                query: [
-                    URLQueryItem(name: "deviceId", value: String(device)),
-                    URLQueryItem(name: "path", value: path),
-                ]
-            )
-            guard device == deviceId else { return }
-            let children = items.filter { $0.isDir }.map {
-                StorageDirNode(name: $0.name, path: Self.joinPath(path, $0.name))
-            }
-            mutate(path) { $0.children = children }
-        } catch is CancellationError {
-        } catch {
-            guard device == deviceId else { return }
-            let message = apiMessage(error)
-            let text = message.isEmpty ? "读取目录失败" : message
-            errorText = text
-            env.showMobileToast(text, style: .error)
-            mutate(path) { $0.children = [] }
-        }
+        loadChildren(env: env, path: path)
     }
 
     private func mutate(_ path: String, _ body: (inout StorageDirNode) -> Void) {
@@ -428,13 +402,12 @@ struct StorageSyncSheet: View {
         Text("勾选要同步到「\(deviceName)」的目录（含子目录）")
             .font(.system(size: 13))
             .foregroundStyle(palette.textSecondary)
-        if let error = tree.errorText, !error.isEmpty {
-            ErrorBanner(message: error) {
-                Task { await tree.loadRoot(env: env, deviceId: deviceId, rootPath: rootPathFor(deviceId)) }
-            }
-        }
         CardBox(padding: 8) {
-            if tree.rootLoading && tree.roots.isEmpty {
+            if let error = tree.errorText {
+                ErrorBanner(message: error) {
+                    tree.loadChildren(env: env, path: rootPathFor(deviceId))
+                }
+            } else if tree.rootLoading && tree.roots.isEmpty {
                 LoadingBlock()
             } else if tree.roots.isEmpty {
                 Text("暂无可同步的目录")
@@ -451,7 +424,7 @@ struct StorageSyncSheet: View {
                             model: tree,
                             onToggleCheck: { tree.toggleCheck($0.path) },
                             onToggleExpand: { target in
-                                Task { await tree.toggleExpand(env: env, path: target.path) }
+                                tree.toggleExpand(env: env, path: target.path)
                             }
                         )
                     }
@@ -544,9 +517,7 @@ struct StorageSyncSheet: View {
         deviceId = device.id
         deviceName = device.name
         step = 2
-        tree.reset()
-        let rootPath = rootPathFor(device.id)
-        Task { await tree.loadRoot(env: env, deviceId: device.id, rootPath: rootPath) }
+        tree.loadRoot(env: env, deviceId: device.id, rootPath: rootPathFor(device.id))
     }
 }
 
@@ -608,7 +579,10 @@ private struct StorageTreeRowView: View {
             .padding(.vertical, 4)
             .background(checked ? palette.brand.opacity(0.07) : Color.clear)
 
-            if expanded, let children = node.children {
+            if expanded, let error = model.error(for: node.path) {
+                ErrorBanner(message: error) { model.loadChildren(env: env, path: node.path) }
+                    .padding(.leading, CGFloat(depth + 1) * 18)
+            } else if expanded, let children = node.children {
                 if children.isEmpty {
                     Text("空目录")
                         .font(.system(size: 11))

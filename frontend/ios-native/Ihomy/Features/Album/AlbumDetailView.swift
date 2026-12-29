@@ -101,7 +101,6 @@ struct AlbumDetailView: View {
     @State private var childView: AlbumViewMode
     @State private var hoveredPhotoId: Int64?
     @State private var hoveredChildId: Int64?
-    @State private var swallowUntil = Date.distantPast
     @State private var activeSheet: AlbumDetailSheet?
     @State private var moveLoading = false
     @State private var moveMoving = false
@@ -605,16 +604,16 @@ struct AlbumDetailView: View {
         let showSelect = canSelectContent
         let showShare = !shareBase.isEmpty
         if showCover || showSelect || showShare {
-            Menu {
+            IhomyMenu("相册操作") {
                 if showCover {
-                    Button("设置封面") { openCoverPicker() }
+                    IhomyMenuButton("设置封面") { openCoverPicker() }
                         .disabled(coverUploading || dropBusy)
                 }
                 if showSelect {
-                    Button("选择") { toggleSelect() }
+                    IhomyMenuButton("选择") { toggleSelect() }
                 }
                 if showShare {
-                    Button("分享") { copyAlbumShare() }
+                    IhomyMenuButton("分享") { copyAlbumShare() }
                 }
             } label: {
                 Text("更多")
@@ -998,7 +997,7 @@ struct AlbumDetailView: View {
         let selected = selectMode && selectedIds.contains(photo.id)
         let hovered = hoveredPhotoId == photo.id && !mobile
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        let cover = Color.clear
+        let image = Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 AlbumThumbnailView(url: photo.url, alt: photoAlt(photo), size: 64, publicAccess: publicAccess)
@@ -1016,6 +1015,7 @@ struct AlbumDetailView: View {
                         .padding(8)
                 }
             }
+        let cover = photoEntry(image, photo: photo, selected: selected)
             .overlay {
                 if hovered && !selectMode {
                     photoHoverOverlay(photo, palette: palette)
@@ -1029,11 +1029,6 @@ struct AlbumDetailView: View {
                         .inset(by: 1)
                         .strokeBorder(palette.leaf, lineWidth: 2)
                 }
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { onPhotoClick(photo) }
-            .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 30) {
-                handlePhotoLongPress(photo)
             }
             .onHover { inside in
                 if inside {
@@ -1082,31 +1077,43 @@ struct AlbumDetailView: View {
             .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
+    // 只给缩略图或列表主区域添加手势，悬浮按钮与行尾操作独立响应。
+    private func photoEntry<Content: View>(_ content: Content, photo: PhotoItem, selected: Bool) -> some View {
+        content
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(photoRowTitle(photo))
+            .accessibilityValue(photoRowMeta(photo))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .modifier(ExclusivePress(
+                canHold: mobile && !isMapped && !readOnly && !selectMode,
+                tap: { onPhotoClick(photo) }, hold: { handlePhotoLongPress(photo) }
+            ))
+    }
+
     private func photoHoverOverlay(_ photo: PhotoItem, palette: ThemePalette) -> some View {
         ZStack {
             Color.black.opacity(0.45)
+                .allowsHitTesting(false)
             AlbumFlowLayout(spacing: 6) {
                 if canManagePhoto(photo) {
                     hoverChip(icon: "pencil", title: "备注") {
-                        swallowNextTap()
                         openDesc(photo)
                     }
                 }
                 if canManagePhoto(photo) && aiAvailable {
                     hoverChip(icon: "sparkles", title: "AI 生成") {
-                        swallowNextTap()
                         openAiCaption(photo)
                     }
                 }
                 if canEditPhotoAudience(photo) {
                     hoverChip(icon: "square.and.arrow.up", title: "分享") {
-                        swallowNextTap()
                         openPhotoAudience(photo)
                     }
                 }
                 if canManagePhoto(photo) {
                     hoverChip(icon: "trash", title: "删除") {
-                        swallowNextTap()
                         requestPhotoDelete(photo)
                     }
                 }
@@ -1127,6 +1134,7 @@ struct AlbumDetailView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -1177,7 +1185,7 @@ struct AlbumDetailView: View {
         let selected = selectMode && selectedIds.contains(photo.id)
         let hovered = hoveredPhotoId == photo.id && !mobile
         let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        let base = HStack(spacing: 12) {
+        let entry = HStack(spacing: 12) {
             if selectMode {
                 AlbumPickBadge(on: selected, size: 22)
             }
@@ -1206,10 +1214,12 @@ struct AlbumDetailView: View {
                     .truncationMode(.tail)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
 
+        HStack(spacing: 12) {
+            photoEntry(entry, photo: photo, selected: selected)
             if !selectMode && canManagePhoto(photo) {
                 Button {
-                    swallowNextTap()
                     requestPhotoDelete(photo)
                 } label: {
                     Image(systemName: "trash")
@@ -1240,11 +1250,6 @@ struct AlbumDetailView: View {
         .overlay(
             shape.strokeBorder(selected ? palette.leaf : palette.border, lineWidth: selected ? 1.5 : 1)
         )
-        .contentShape(Rectangle())
-        .onTapGesture { onPhotoClick(photo) }
-        .onLongPressGesture(minimumDuration: 0.45, maximumDistance: 30) {
-            handlePhotoLongPress(photo)
-        }
         .onHover { inside in
             if inside {
                 hoveredPhotoId = photo.id
@@ -1252,11 +1257,6 @@ struct AlbumDetailView: View {
                 hoveredPhotoId = nil
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-
-        base
     }
 
     private func photoRowTitle(_ photo: PhotoItem) -> String {
@@ -1314,20 +1314,7 @@ struct AlbumDetailView: View {
         }
     }
 
-    private func swallowClick() -> Bool {
-        if Date() < swallowUntil {
-            swallowUntil = Date.distantPast
-            return true
-        }
-        return false
-    }
-
-    private func swallowNextTap() {
-        swallowUntil = Date().addingTimeInterval(0.5)
-    }
-
     private func onPhotoClick(_ photo: PhotoItem) {
-        if swallowClick() { return }
         if selectMode {
             togglePickPhoto(photo.id)
         } else {
@@ -1338,7 +1325,6 @@ struct AlbumDetailView: View {
     private func handlePhotoLongPress(_ photo: PhotoItem) {
         guard mobile, !isMapped, !readOnly, !selectMode else { return }
         UISelectionFeedbackGenerator().selectionChanged()
-        swallowUntil = Date().addingTimeInterval(0.7)
         selectMode = true
         selectedIds = [photo.id]
         selectedChildIds = []

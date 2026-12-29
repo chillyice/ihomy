@@ -768,12 +768,9 @@ private struct AssistantActionCardView: View {
         let label = Text(AssistantCopy.t("audience", language))
             .font(.system(size: 12))
             .foregroundStyle(palette.textSecondary)
-        let picker = Picker("", selection: $visibility) {
-            Text(AssistantCopy.t("private", language)).tag("PRIVATE")
-            Text(AssistantCopy.t("family", language)).tag("FAMILY")
-        }
-        .pickerStyle(.menu)
-        .labelsHidden()
+        let picker = IhomyChoiceField(AssistantCopy.t("audience", language), selection: $visibility, options: [
+                         ("PRIVATE", AssistantCopy.t("private", language)), ("FAMILY", AssistantCopy.t("family", language))
+                     ])
         .disabled(disabled)
         .tint(palette.brand)
         ViewThatFits(in: .horizontal) {

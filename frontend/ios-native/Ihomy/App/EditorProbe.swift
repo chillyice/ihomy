@@ -43,6 +43,8 @@ struct EditorProbe: View {
                                                 tabBarVisible: false, onSwitch: { _ in }, onEdgeBack: {})
                         }
                     }
+                } else if ProcessInfo.processInfo.arguments.contains("--choice-panels") {
+                    ChoicePanelProbe()
                 } else if ProcessInfo.processInfo.arguments.contains("--reminder-editor") {
                     ReminderEditorView(onSaved: {})
                 } else if testingTools {
@@ -89,6 +91,30 @@ struct EditorProbe: View {
         }
         .environment(env)
         .preferredColorScheme(env.theme.preferredColorScheme)
+    }
+}
+
+private struct ChoicePanelProbe: View {
+    @State private var selected = "SELF_ONLY"
+    @State private var detail = false
+    @State private var filters: Set<String> = []
+
+    var body: some View {
+        VStack(spacing: 16) {
+            IhomyChoiceField("分享策略", selection: $selected,
+                             options: CircleCatalog.policies.map { ($0.code, $0.label) })
+            Text(selected).accessibilityIdentifier("choice.selection")
+            IhomyMultiChoice("筛选", selection: $filters, options: [("甲", "A"), ("乙", "B")]) {
+                Text("选择筛选项")
+            }
+            Text(filters.sorted().joined()).accessibilityIdentifier("choice.filters")
+            IhomyMenu("更多操作") {
+                IhomyMenuButton("打开详情") { detail = true }
+            }
+        }
+        .sheet(isPresented: $detail) {
+            Button("关闭详情") { detail = false }
+        }
     }
 }
 #endif

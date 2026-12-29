@@ -465,9 +465,8 @@ struct WarmPhotosWidgetView: View {
 
     @State private var index = 0
     @State private var direction = 1
-    @State private var pan: CGFloat = 0
-    @State private var dragging = false
-    @State private var suppressClick = false
+    @GestureState private var pan: CGFloat = 0
+    private var dragging: Bool { pan != 0 }
     @State private var hoveredPrint: Int?
     @State private var focused = false
 
@@ -531,8 +530,12 @@ struct WarmPhotosWidgetView: View {
                     .frame(width: width, height: height)
                     .background(palette.line)
                     .contentShape(Rectangle())
-                    .onTapGesture { activate() }
                     .simultaneousGesture(swipeGesture(width: width))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(variant == .carousel ? "打开相册" : "下一张照片")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { activate() }
+                    .accessibilityHidden(editMode)
                 frameView(current, offset: 0, width: width, height: height)
                     .id(current.id)
                     .transition(
@@ -676,50 +679,32 @@ struct WarmPhotosWidgetView: View {
     }
 
     private func swipeGesture(width: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .onChanged { value in
-                guard !editMode, slides.count > 1 else { return }
-                if !dragging {
-                    suppressClick = false
-                    dragging = true
-                }
+        // 轻触允许手指微移。只有明确的横拖才跟手，取消和松手由 GestureState 复位。
+        DragGesture(minimumDistance: 10)
+            .updating($pan) { value, offset, _ in
                 let dx = value.translation.width
-                let dy = value.translation.height
-                if abs(dx) <= abs(dy) && abs(dx) < 8 { return }
-                guard abs(dx) > abs(dy) else {
-                    suppressClick = true
-                    dragging = false
-                    pan = 0
+                guard !editMode, !reduceMotion, slides.count > 1, abs(dx) > abs(value.translation.height) else {
+                    offset = 0
                     return
                 }
-                suppressClick = true
-                let clamped = max(-width, min(dx, width))
-                if !reduceMotion { pan = clamped }
+                offset = max(-width, min(dx, width))
             }
-            .onEnded { value in
-                guard dragging else { return }
-                let dx = value.translation.width
-                dragging = false
-                let threshold = min(42, width / 4)
-                let advance = !editMode && abs(dx) >= threshold && abs(dx) > abs(value.translation.height)
-                if advance {
-                    suppressClick = true
-                    pan = 0
+            .exclusively(before: TapGesture())
+            .onEnded { outcome in
+                switch outcome {
+                case .first(let value):
+                    let dx = value.translation.width
+                    guard !editMode, slides.count > 1, abs(dx) >= min(42, width / 4),
+                          abs(dx) > abs(value.translation.height) else { return }
                     if dx < 0 { next() } else { prev() }
-                } else {
-                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
-                        pan = 0
-                    }
+                case .second:
+                    activate()
                 }
             }
     }
 
     private func activate() {
         guard !editMode else { return }
-        if suppressClick {
-            suppressClick = false
-            return
-        }
         if variant == .carousel {
             onOpenAlbum()
         } else {

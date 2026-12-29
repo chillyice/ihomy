@@ -303,13 +303,13 @@ struct BlogListView: View {
 
     private func categoryFilterMenu(palette: ThemePalette) -> some View {
         let flat = flattenedTree(categoryCounts)
-        return Menu {
-            Button("全部") { selectCategory("") }
+        return IhomyMenu("文章分类") {
+            IhomyMenuButton("全部") { selectCategory("") }
             if !flat.isEmpty {
                 Divider()
                 ForEach(flat, id: \.identity) { node in
                     let path = node.path ?? node.name ?? ""
-                    Button("\(String(repeating: "　", count: node.depth ?? 0))\(node.name ?? "")") {
+                    IhomyMenuButton("\(String(repeating: "　", count: node.depth ?? 0))\(node.name ?? "")") {
                         selectCategory(path)
                     }
                 }
@@ -331,11 +331,11 @@ struct BlogListView: View {
     }
 
     private func tagFilterMenu(palette: ThemePalette) -> some View {
-        Menu {
-            Button("全部标签") { activeTag = "" }
+        IhomyMenu("标签") {
+            IhomyMenuButton("全部标签") { activeTag = "" }
             Divider()
             ForEach(allTags, id: \.self) { tag in
-                Button("#\(tag)") { activeTag = tag }
+                IhomyMenuButton("#\(tag)") { activeTag = tag }
             }
         } label: {
             HStack(spacing: 4) {
@@ -991,12 +991,12 @@ private struct BlogCategoryEditorSheet: View {
                 Text("父分类")
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
-                Menu {
-                    Button("顶级分类") { parentId = nil }
+                IhomyMenu("上级分类") {
+                    IhomyMenuButton("顶级分类") { parentId = nil }
                     Divider()
                     ForEach(choices, id: \.identity) { item in
                         if let id = item.id {
-                            Button("\(String(repeating: "　", count: item.depth ?? 0))\(item.name ?? "")") { parentId = id }
+                            IhomyMenuButton("\(String(repeating: "　", count: item.depth ?? 0))\(item.name ?? "")") { parentId = id }
                         }
                     }
                 } label: {

@@ -151,6 +151,7 @@ private struct NativeChatDock: View {
     @AppStorage("ihomy:float:chat:y") private var y = -1.0
     @GestureState private var drag: CGSize? = nil
     @State private var expanded = false
+    @State private var fullScreen = PanelHandoff()
 
     private var storedPoint: CGPoint? {
         guard (0...1).contains(x), (0...1).contains(y) else { return nil }
@@ -207,16 +208,23 @@ private struct NativeChatDock: View {
                                     }
                                     ToolbarItem(placement: .primaryAction) {
                                         Button("全屏") {
+                                            // 进入聊天路由会移除浮球，先让它承载的弹窗退出。
+                                            fullScreen.enqueue(generation: env.session.sessionGeneration) { [router = env.router] in
+                                                if mobile { router.pushMobile(.chat) }
+                                                else if warm { router.desktopPath.append(.chat) }
+                                                else { router.open(.chat) }
+                                            }
                                             expanded = false
-                                            if mobile { env.router.pushMobile(.chat) }
-                                            else if warm { env.router.desktopPath.append(.chat) }
-                                            else { env.router.open(.chat) }
                                         }
                                     }
                                 }
                         }
                         .frame(width: mobile ? nil : 360, height: mobile ? nil : 520)
                         .presentationDetents([.large])
+                        .onDisappear {
+                            let open = fullScreen.take(generation: env.session.sessionGeneration)
+                            open?()
+                        }
                     }
                     .position(point)
             }

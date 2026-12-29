@@ -149,8 +149,8 @@ struct FamilyScanView: View {
                     results = []
                 }
             if labels.count > 1 {
-                Menu("选择识别文字") {
-                    ForEach(Array(labels.enumerated()), id: \.offset) { _, text in Button(text) { keyword = text } }
+                IhomyMenu("选择识别文字") {
+                    ForEach(Array(labels.enumerated()), id: \.offset) { _, text in IhomyMenuButton(text) { keyword = text } }
                 }
             }
             Text("仅发送你确认的搜索词到日常家庭，不上传照片。")

@@ -233,40 +233,40 @@ struct KitchenRecipeEditView: View {
                 if isCompact {
                     VStack(alignment: .leading, spacing: 14) {
                         selectField("菜系", value: KitchenDict.cuisine(cuisine).isEmpty ? "—" : KitchenDict.cuisine(cuisine), palette: palette) {
-                            Button("未设置") { cuisine = "" }
+                            IhomyMenuButton("未设置") { cuisine = "" }
                             ForEach(KitchenDict.cuisines, id: \.self) { code in
-                                Button(KitchenDict.cuisine(code)) { cuisine = code }
+                                IhomyMenuButton(KitchenDict.cuisine(code)) { cuisine = code }
                             }
                         }
                         selectField("类别", value: KitchenDict.category(category), palette: palette) {
                             ForEach(KitchenDict.categories, id: \.self) { code in
-                                Button(KitchenDict.category(code)) { category = code }
+                                IhomyMenuButton(KitchenDict.category(code)) { category = code }
                             }
                         }
                         selectField("风味", value: KitchenDict.flavor(flavor).isEmpty ? "—" : KitchenDict.flavor(flavor), palette: palette) {
-                            Button("未设置") { flavor = "" }
+                            IhomyMenuButton("未设置") { flavor = "" }
                             ForEach(KitchenDict.flavors, id: \.self) { code in
-                                Button(KitchenDict.flavor(code)) { flavor = code }
+                                IhomyMenuButton(KitchenDict.flavor(code)) { flavor = code }
                             }
                         }
                     }
                 } else {
                     HStack(alignment: .top, spacing: 12) {
                         selectField("菜系", value: KitchenDict.cuisine(cuisine).isEmpty ? "—" : KitchenDict.cuisine(cuisine), palette: palette) {
-                            Button("未设置") { cuisine = "" }
+                            IhomyMenuButton("未设置") { cuisine = "" }
                             ForEach(KitchenDict.cuisines, id: \.self) { code in
-                                Button(KitchenDict.cuisine(code)) { cuisine = code }
+                                IhomyMenuButton(KitchenDict.cuisine(code)) { cuisine = code }
                             }
                         }
                         selectField("类别", value: KitchenDict.category(category), palette: palette) {
                             ForEach(KitchenDict.categories, id: \.self) { code in
-                                Button(KitchenDict.category(code)) { category = code }
+                                IhomyMenuButton(KitchenDict.category(code)) { category = code }
                             }
                         }
                         selectField("风味", value: KitchenDict.flavor(flavor).isEmpty ? "—" : KitchenDict.flavor(flavor), palette: palette) {
-                            Button("未设置") { flavor = "" }
+                            IhomyMenuButton("未设置") { flavor = "" }
                             ForEach(KitchenDict.flavors, id: \.self) { code in
-                                Button(KitchenDict.flavor(code)) { flavor = code }
+                                IhomyMenuButton(KitchenDict.flavor(code)) { flavor = code }
                             }
                         }
                     }
@@ -469,7 +469,7 @@ struct KitchenRecipeEditView: View {
             Text(label)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
-            Menu {
+            IhomyMenu(label) {
                 content()
             } label: {
                 HStack {

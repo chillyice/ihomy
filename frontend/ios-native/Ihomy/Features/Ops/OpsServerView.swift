@@ -4,7 +4,9 @@ struct OpsServerView: View {
     @Environment(AppEnvironment.self) private var env
 
     @State private var server: OpsJSON?
-    @State private var loading = false
+    @State private var serverRead = OpsRead()
+    @State private var silentRefresh = false
+    private var loading: Bool { serverRead.loading && !silentRefresh }
     @State private var failed = false
     @State private var autoRefresh = true
 
@@ -246,19 +248,16 @@ struct OpsServerView: View {
 
     @MainActor
     private func load(silent: Bool) async {
-        if !silent {
-            loading = true
-            failed = false
-        }
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/server")
+        guard !Task.isCancelled, !silent || !serverRead.loading else { return }
+        silentRefresh = silent
+        if !silent { failed = false }
+        await serverRead.run {
+            try await OpsAPI(env: env).get("/ops/server")
+        } apply: { value in
             server = value
             failed = false
-        } catch is CancellationError {
-            return
-        } catch {
+        } failure: { _ in
             if !silent { failed = true }
         }
-        if !silent { loading = false }
     }
 }

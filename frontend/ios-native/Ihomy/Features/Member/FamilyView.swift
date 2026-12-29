@@ -28,7 +28,6 @@ struct FamilySwitchView: View {
     @State private var families: [FamilyMembership] = []
     @State private var loading = false
     @State private var errorText: String?
-    @State private var busyFamilyId: Int64?
     @State private var inviteCode = ""
     @State private var joining = false
     @State private var keyword = ""
@@ -111,17 +110,18 @@ struct FamilySwitchView: View {
                                 .foregroundStyle(palette.textSecondary)
                         }
                         Spacer(minLength: 0)
-                        if busyFamilyId == item.familyId {
+                        if env.switchingFamilyId == item.familyId {
                             ProgressView().controlSize(.small)
                         } else if item.isCurrent != true {
-                            Menu {
-                                Button("切换到该家庭") { Task { await switchFamily(item, setDefault: false) } }
-                                Button("切换并设为默认") { Task { await switchFamily(item, setDefault: true) } }
+                            IhomyMenu("切换家庭") {
+                                IhomyMenuButton("切换到该家庭") { Task { await switchFamily(item, setDefault: false) } }
+                                IhomyMenuButton("切换并设为默认") { Task { await switchFamily(item, setDefault: true) } }
                             } label: {
                                 Image(systemName: "arrow.left.arrow.right.circle")
                                     .font(.title3)
                                     .foregroundStyle(palette.brand)
                             }
+                            .disabled(env.switchingFamilyId != nil)
                         }
                     }
                 }
@@ -236,14 +236,8 @@ struct FamilySwitchView: View {
     }
 
     private func switchFamily(_ item: FamilyMembership, setDefault: Bool) async {
-        busyFamilyId = item.familyId
-        defer { busyFamilyId = nil }
         do {
-            let response: TokenResponse = try await env.api.post(
-                "/auth/family/switch",
-                body: FamilySwitchRequest(familyId: item.familyId, setDefault: setDefault)
-            )
-            env.session.applySessionResponse(response)
+            guard try await env.switchFamily(to: item.familyId, setDefault: setDefault) else { return }
             env.router.reset()
             infoMessage = "已切换到「\(item.name ?? "家庭")」"
             await load()

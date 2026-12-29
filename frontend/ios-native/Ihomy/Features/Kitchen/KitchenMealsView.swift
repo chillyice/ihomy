@@ -57,13 +57,9 @@ struct KitchenMealsView: View {
         VStack(spacing: 10) {
             HStack(spacing: 6) {
                 Text("今日").font(.subheadline)
-                Picker("餐次", selection: $slot) {
-                    Text("早餐").tag("BREAKFAST")
-                    Text("午餐").tag("LUNCH")
-                    Text("晚餐").tag("DINNER")
-                    Text("加餐").tag("SNACK")
-                }
-                .pickerStyle(.menu)
+                IhomyChoiceField("餐次", selection: $slot, options: [
+                    ("BREAKFAST", "早餐"), ("LUNCH", "午餐"), ("DINNER", "晚餐"), ("SNACK", "加餐")
+                ])
                 .frame(minHeight: 44)
                 Spacer(minLength: 4)
                 Button { refresh = UUID() } label: {

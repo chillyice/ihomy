@@ -108,8 +108,7 @@ struct SettingsFamilyPanel: View {
     @State private var description = ""
     @State private var coverImage = ""
     @State private var isPublic = true
-    @State private var circleEnabled = true
-    @State private var sharePolicy = "SELF_ONLY"
+    private var policy: FamilyInfo? { env.circlePolicy.current(for: env.session.sessionGeneration) }
     @State private var shareToken = ""
     @State private var weatherCity = ""
     @State private var weatherLat: Double?
@@ -153,12 +152,10 @@ struct SettingsFamilyPanel: View {
     @State private var newPlaylistName = ""
     @State private var showAudioPicker = false
     @State private var pickedTracks: [URL] = []
-    @State private var showAlbumNamePrompt = false
     @State private var albumName = ""
     @State private var uploadingAudio = false
 
     @State private var families: [FamilyMembership] = []
-    @State private var busyFamilyId: Int64?
     @State private var showJoinFamily = false
     @State private var joinFamilyCode = ""
     @State private var joiningFamily = false
@@ -196,7 +193,7 @@ struct SettingsFamilyPanel: View {
                 createFamilyCard(palette: palette)
             }
         }
-        .task { await loadAll() }
+        .task(id: env.session.sessionGeneration) { await loadAll() }
         .refreshable { await loadAll() }
         .photosPicker(isPresented: $showCoverPicker, selection: Binding(get: { nil }, set: { item in
             guard let item else { return }
@@ -242,15 +239,6 @@ struct SettingsFamilyPanel: View {
             Button("取消", role: .cancel) {}
             Button("创建") { Task { await createPlaylist() } }
         }
-        .alert("上传专辑", isPresented: $showAlbumNamePrompt) {
-            TextField("专辑名称", text: $albumName)
-            Button("取消", role: .cancel) {
-                pickedTracks = []
-            }
-            Button("上传") { Task { await uploadAlbum() } }
-        } message: {
-            Text("已选择 \(pickedTracks.count) 个音乐文件,请输入专辑名称。")
-        }
         .alert("加入新家庭", isPresented: $showJoinFamily) {
             TextField("请输入邀请码", text: $joinFamilyCode)
             Button("取消", role: .cancel) {}
@@ -271,10 +259,14 @@ struct SettingsFamilyPanel: View {
                 guard !urls.isEmpty else { return }
                 pickedTracks = urls
                 albumName = urls.first?.deletingLastPathComponent().lastPathComponent ?? ""
-                showAlbumNamePrompt = true
             case .failure:
                 errorText = "无法读取所选音频文件"
             }
+        }
+        .onChange(of: env.session.sessionGeneration) { _, _ in
+            showAudioPicker = false
+            pickedTracks = []
+            albumName = ""
         }
         .confirmationDialog("确定解散亲友圈「\(pendingCircleDisband?.name ?? "")」？", isPresented: Binding(get: { pendingCircleDisband != nil }, set: { if !$0 { pendingCircleDisband = nil } }), titleVisibility: .visible) {
             Button("解散", role: .destructive) {
@@ -388,7 +380,7 @@ struct SettingsFamilyPanel: View {
             }
             SettingsTipText(text: "访客需家庭开启「对访客公开」才能浏览公开内容。")
 
-            SettingsActionButton(title: "保存家庭设置", busy: familySaving, disabled: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+            SettingsActionButton(title: "保存家庭设置", busy: familySaving, disabled: env.circlePolicy.saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
                 Task { await saveFamily() }
             }
         }
@@ -400,29 +392,41 @@ struct SettingsFamilyPanel: View {
         SettingsSectionCard(title: "亲友圈") {
             if canManageFamily {
                 VStack(alignment: .leading, spacing: 10) {
-                    SettingsToggleCard(title: "启用亲友圈", isOn: Binding(get: { circleEnabled }, set: { value in
-                        circleEnabled = value
-                        Task { await saveCirclePolicy() }
+                    SettingsToggleCard(title: "启用亲友圈", isOn: Binding(get: { policy.map { $0.circleEnabled != 0 } ?? false }, set: { value in
+                        Task { await saveCirclePolicy(enabled: value) }
                     }))
                     SettingsFormLabel(text: "分享策略")
-                    Menu {
-                        ForEach(Array([("SELF_ONLY", "仅家长可分享"), ("OWNER_ONLY", "仅家长可分享(成员不可)"), ("OFF", "关闭分享")].enumerated()), id: \.offset) { _, option in
-                            Button(option.1) { Task { await saveCirclePolicy(policy: option.0) } }
+                    IhomyMenu("分享策略") {
+                        ForEach(CircleCatalog.policies) { option in
+                            IhomyMenuButton {
+                                Task { await saveCirclePolicy(code: option.code) }
+                            } label: {
+                                HStack {
+                                    Text(option.label)
+                                    Spacer()
+                                    if option == CircleCatalog.policy(policy?.sharePolicy) { Image(systemName: "checkmark") }
+                                }
+                            }
                         }
                     } label: {
                         HStack {
-                            Text(policyLabel(sharePolicy))
+                            Text(policy.map { CircleCatalog.policyLabel($0.sharePolicy) } ?? "尚未读取分享策略")
                                 .font(.subheadline)
                                 .foregroundStyle(palette.text)
                             Spacer()
-                            Image(systemName: "chevron.up.chevron.down")
-                                .font(.caption)
-                                .foregroundStyle(palette.textTertiary)
+                            if env.circlePolicy.saving {
+                                ProgressView().controlSize(.small)
+                            } else {
+                                Image(systemName: "chevron.up.chevron.down")
+                                    .font(.caption)
+                                    .foregroundStyle(palette.textTertiary)
+                            }
                         }
                         .ihomyField(palette: palette)
                     }
-                    SettingsTipText(text: "策略由家长控制:关闭后本家庭不能向亲友圈分享新内容,已分享的内容仍可在分享记录中收回。")
+                    SettingsTipText(text: CircleCatalog.policyHint)
                 }
+                .disabled(policy == nil || env.circlePolicy.saving || familySaving)
                 .padding(11)
                 .background(palette.backgroundSecondary.opacity(0.35), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
@@ -619,10 +623,29 @@ struct SettingsFamilyPanel: View {
             SettingsFormLabel(text: "上传音乐")
             HStack(spacing: 8) {
                 SettingsInlineButton(title: "上传单曲", icon: "music.note.list") { showAudioPicker = true }
+                    .disabled(uploadingAudio)
                 SettingsInlineButton(title: "上传专辑文件夹", icon: "folder") { showAudioPicker = true }
+                    .disabled(uploadingAudio)
                 SettingsInlineButton(title: "新建歌单", icon: "plus") {
                     newPlaylistName = ""
                     showNewPlaylist = true
+                }
+            }
+            if !pickedTracks.isEmpty {
+                SettingsFormLabel(text: "已选择 \(pickedTracks.count) 个音乐文件")
+                TextField("专辑名称", text: $albumName)
+                    .ihomyField(palette: palette)
+                    .disabled(uploadingAudio)
+                HStack(spacing: 10) {
+                    SettingsInlineButton(title: "取消") {
+                        pickedTracks = []
+                        albumName = ""
+                    }
+                    .disabled(uploadingAudio)
+                    SettingsActionButton(title: "上传专辑", busy: uploadingAudio,
+                                         disabled: albumName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                        Task { await uploadAlbum() }
+                    }
                 }
             }
             SettingsFormLabel(text: "BGM 歌单")
@@ -714,12 +737,13 @@ struct SettingsFamilyPanel: View {
                         Spacer(minLength: 6)
                         if family.isCurrent == true {
                             TagChip(text: "当前家庭", tint: palette.green)
-                        } else if busyFamilyId == family.familyId {
+                        } else if env.switchingFamilyId == family.familyId {
                             ProgressView().controlSize(.small)
                         } else {
                             SettingsInlineButton(title: "切换", icon: "arrow.left.arrow.right") {
                                 Task { await switchFamily(family) }
                             }
+                            .disabled(env.switchingFamilyId != nil || creatingFamily)
                         }
                     }
                     .padding(.vertical, 4)
@@ -743,6 +767,7 @@ struct SettingsFamilyPanel: View {
                 newFamilyName = ""
                 showCreateFamily = true
             }
+            .disabled(env.switchingFamilyId != nil || creatingFamily)
         }
     }
 
@@ -750,6 +775,8 @@ struct SettingsFamilyPanel: View {
 
     private func loadAll() async {
         guard env.session.state == .authenticated else { return }
+        let generation = env.session.sessionGeneration
+        let revision = env.circlePolicy.revision
         loading = true
         errorText = nil
         defer { loading = false }
@@ -757,17 +784,19 @@ struct SettingsFamilyPanel: View {
         async let familiesTask: [FamilyMembership] = (try? await env.api.get("/auth/families")) ?? []
         async let circlesTask: [SettingsCircleItem] = (try? await env.api.get("/circle/list")) ?? []
         let (fetchedFamily, fetchedFamilies, fetchedCircles) = await (familyTask, familiesTask, circlesTask)
+        guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
         if let fetchedFamily {
             name = fetchedFamily.name ?? ""
             description = fetchedFamily.description ?? ""
             coverImage = fetchedFamily.coverImage ?? ""
             isPublic = (fetchedFamily.isPublic ?? 1) != 0
-            circleEnabled = (fetchedFamily.circleEnabled ?? 1) != 0
-            sharePolicy = fetchedFamily.sharePolicy ?? "SELF_ONLY"
+            env.circlePolicy.receive(fetchedFamily, generation: generation, revision: revision)
             shareToken = fetchedFamily.shareToken ?? ""
             weatherCity = fetchedFamily.weatherCity ?? ""
             weatherLat = fetchedFamily.weatherLat
             weatherLng = fetchedFamily.weatherLng
+        } else {
+            errorText = "家庭设置加载失败，请重试"
         }
         families = fetchedFamilies
         circles = fetchedCircles
@@ -777,6 +806,9 @@ struct SettingsFamilyPanel: View {
     }
 
     private func saveFamily() async {
+        guard !familySaving, !env.circlePolicy.saving else { return }
+        let generation = env.session.sessionGeneration
+        let revision = env.circlePolicy.revision
         familySaving = true
         errorText = nil
         defer { familySaving = false }
@@ -785,14 +817,14 @@ struct SettingsFamilyPanel: View {
             description: description,
             coverImage: coverImage,
             isPublic: isPublic ? 1 : 0,
-            circleEnabled: circleEnabled ? 1 : 0,
-            sharePolicy: sharePolicy,
             weatherCity: weatherCity,
             weatherLat: weatherLat,
             weatherLng: weatherLng
         )
         do {
             let updated: FamilyInfo = try await env.api.put("/family", body: request)
+            guard generation == env.session.sessionGeneration else { return }
+            env.circlePolicy.receive(updated, generation: generation, revision: revision)
             applyFamily(updated)
             infoMessage = "家庭设置已保存"
         } catch {
@@ -820,30 +852,25 @@ struct SettingsFamilyPanel: View {
         description = info.description ?? description
         coverImage = info.coverImage ?? coverImage
         isPublic = (info.isPublic ?? (isPublic ? 1 : 0)) != 0
-        circleEnabled = (info.circleEnabled ?? (circleEnabled ? 1 : 0)) != 0
-        sharePolicy = info.sharePolicy ?? sharePolicy
         shareToken = info.shareToken ?? shareToken
         weatherCity = info.weatherCity ?? weatherCity
         weatherLat = info.weatherLat ?? weatherLat
         weatherLng = info.weatherLng ?? weatherLng
     }
 
-    private func saveCirclePolicy(policy newPolicy: String? = nil) async {
-        if let newPolicy { sharePolicy = newPolicy }
+    private func saveCirclePolicy(enabled: Bool? = nil, code: String? = nil) async {
+        guard !familySaving, !env.circlePolicy.saving else { return }
+        let generation = env.session.sessionGeneration
+        infoMessage = nil
+        errorText = nil
         do {
-            let updated: FamilyInfo = try await env.api.put(
-                "/family",
-                body: FamilyUpdateRequest(
-                    circleEnabled: circleEnabled ? 1 : 0,
-                    sharePolicy: sharePolicy,
-                    weatherCity: weatherCity,
-                    weatherLat: weatherLat,
-                    weatherLng: weatherLng
-                )
-            )
-            applyFamily(updated)
+            let saved = try await env.circlePolicy.save(enabled: enabled, code: code, generation: generation) {
+                try await env.api.put("/family", body: $0)
+            }
+            guard saved, generation == env.session.sessionGeneration else { return }
             infoMessage = "亲友圈策略已保存"
         } catch {
+            guard generation == env.session.sessionGeneration else { return }
             errorText = apiMessage(error)
         }
     }
@@ -1052,7 +1079,7 @@ struct SettingsFamilyPanel: View {
 
     private func uploadAlbum() async {
         let trimmed = albumName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !pickedTracks.isEmpty else { return }
+        guard !uploadingAudio, !trimmed.isEmpty, !pickedTracks.isEmpty else { return }
         uploadingAudio = true
         errorText = nil
         defer { uploadingAudio = false }
@@ -1085,21 +1112,10 @@ struct SettingsFamilyPanel: View {
     // MARK: - 家庭切换 / 加入 / 创建
 
     private func switchFamily(_ membership: FamilyMembership) async {
-        guard busyFamilyId == nil else { return }
-        let generation = env.session.sessionGeneration
-        busyFamilyId = membership.familyId
-        defer { busyFamilyId = nil }
         do {
-            let response: TokenResponse = try await env.api.post(
-                "/auth/family/switch",
-                body: FamilySwitchRequest(familyId: membership.familyId, setDefault: nil)
-            )
-            guard generation == env.session.sessionGeneration else { return }
-            env.session.applySessionResponse(response)
-            env.resetMobileSessionCaches()
+            guard try await env.switchFamily(to: membership.familyId, setDefault: nil) else { return }
             env.router.reset()
             infoMessage = "已切换到「\(membership.name ?? "家庭")」"
-            await loadAll()
         } catch {
             errorText = apiMessage(error)
         }
@@ -1137,13 +1153,7 @@ struct SettingsFamilyPanel: View {
                 return
             }
             do {
-                let response: TokenResponse = try await env.api.post(
-                    "/auth/family/switch",
-                    body: FamilySwitchRequest(familyId: id, setDefault: true)
-                )
-                guard generation == env.session.sessionGeneration else { return }
-                env.session.applySessionResponse(response)
-                env.resetMobileSessionCaches()
+                guard try await env.switchFamily(to: id, setDefault: true) else { return }
                 env.router.reset()
                 env.showMobileToast("已切换到新家庭", style: .success)
             } catch {
@@ -1156,14 +1166,6 @@ struct SettingsFamilyPanel: View {
     }
 
     // MARK: - 文案
-
-    private func policyLabel(_ value: String) -> String {
-        switch value {
-        case "OWNER_ONLY": return "仅家长可分享"
-        case "OFF": return "关闭分享"
-        default: return "仅家长可分享(成员不可)"
-        }
-    }
 
     private func kindLabel(_ code: String?) -> String {
         switch code {

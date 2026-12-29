@@ -56,9 +56,9 @@ struct SettingsFeaturesPanel: View {
                 if isOwner {
                     VStack(alignment: .leading, spacing: 6) {
                         SettingsFormLabel(text: "为谁设置")
-                        Menu {
+                        IhomyMenu("选择成员") {
                             ForEach(memberOptions) { option in
-                                Button {
+                                IhomyMenuButton {
                                     targetId = option.id
                                 } label: {
                                     if (targetId ?? myId) == option.id {

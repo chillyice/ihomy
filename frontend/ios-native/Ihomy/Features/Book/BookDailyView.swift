@@ -665,11 +665,11 @@ struct BookDailyView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("删除")
                 }
-                Menu {
-                    Button("复制摘要") { copySummary(record) }
+                IhomyMenu("账目操作") {
+                    IhomyMenuButton("复制摘要") { copySummary(record) }
                     if editable {
-                        Button("编辑") { editorRequest = BookEditorRequest(record: record) }
-                        Button("删除", role: .destructive) { pendingDelete = record }
+                        IhomyMenuButton("编辑") { editorRequest = BookEditorRequest(record: record) }
+                        IhomyMenuButton("删除", role: .destructive) { pendingDelete = record }
                     }
                 } label: {
                     Image(systemName: "ellipsis")

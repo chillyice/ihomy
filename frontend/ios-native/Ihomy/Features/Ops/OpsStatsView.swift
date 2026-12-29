@@ -14,7 +14,8 @@ struct OpsStatsView: View {
     let onOpenReview: () -> Void
 
     @State private var stats: OpsJSON?
-    @State private var loading = false
+    @State private var listRead = OpsRead()
+    private var loading: Bool { listRead.loading }
     @State private var failed = false
 
     @State private var showFilters = false
@@ -23,6 +24,7 @@ struct OpsStatsView: View {
     @State private var draftUser = ""
     @State private var draftFamily = ""
     @State private var applied: [String: String] = [:]
+    @State private var requested: [String: String] = [:]
 
     @State private var expandedGroups: Set<String> = ["content", "interact", "family", "report"]
     @State private var recordTarget: OpsRecordTarget?
@@ -287,20 +289,19 @@ struct OpsStatsView: View {
 
     @MainActor
     private func loadStats(_ override: [String: String]? = nil) async {
-        loading = true
+        guard !Task.isCancelled else { return }
+        let params = override ?? requested
+        requested = params
         failed = false
-        do {
-            let params = override ?? applied
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/stats", query: params)
+        await listRead.run {
+            try await OpsAPI(env: env).get("/ops/stats", query: params)
+        } apply: { value in
             stats = value
             applied = params
-        } catch is CancellationError {
-            return
-        } catch {
+        } failure: { _ in
             failed = true
             stats = nil
         }
-        loading = false
     }
 }
 
@@ -315,7 +316,8 @@ private struct OpsStatsRecordsSheet: View {
     @State private var records: [OpsJSON] = []
     @State private var total = 0
     @State private var page = 1
-    @State private var loading = false
+    @State private var listRead = OpsRead()
+    private var loading: Bool { listRead.loading }
     @State private var failed = false
     private let size = 20
 
@@ -415,23 +417,22 @@ private struct OpsStatsRecordsSheet: View {
 
     @MainActor
     private func loadPage(_ target: Int) async {
-        loading = true
+        guard !Task.isCancelled else { return }
         failed = false
         page = target
         var query = recordFilter
         query["kind"] = kind
         query["current"] = String(target)
         query["size"] = String(size)
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/stats/records", query: query)
+        await listRead.run {
+            try await OpsAPI(env: env).get("/ops/stats/records", query: query)
+        } apply: { value in
             total = value.int("total") ?? 0
             records = value.arr("records")
-        } catch is CancellationError {
-            return
-        } catch {
+        } failure: { _ in
             failed = true
             records = []
+            total = 0
         }
-        loading = false
     }
 }

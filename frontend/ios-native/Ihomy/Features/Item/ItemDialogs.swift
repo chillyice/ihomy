@@ -96,12 +96,12 @@ struct ItemIntMenu: View {
     var body: some View {
         let palette = env.theme.palette
         let selectedLabel = options.first(where: { $0.id == selection })?.label
-        Menu {
+        IhomyMenu(placeholder) {
             if clearable {
-                Button("不选择") { selection = nil }
+                IhomyMenuButton("不选择") { selection = nil }
             }
             ForEach(options, id: \.id) { opt in
-                Button(opt.label) { selection = opt.id }
+                IhomyMenuButton(opt.label) { selection = opt.id }
             }
         } label: {
             HStack(spacing: 6) {
@@ -127,9 +127,9 @@ private struct ItemStringMenu: View {
 
     var body: some View {
         let palette = env.theme.palette
-        Menu {
+        IhomyMenu(placeholder) {
             ForEach(options, id: \.self) { opt in
-                Button(opt) { selection = opt }
+                IhomyMenuButton(opt) { selection = opt }
             }
         } label: {
             HStack(spacing: 6) {
@@ -303,9 +303,8 @@ struct ItemFormSheet: View {
                         VStack(alignment: .leading,spacing: 12) {
                             field("别名","多个名字用逗号分隔",$draft.aliases)
                     ItemFormField(label: "类别") {
-                        Picker("类别",selection: $draft.type) {
-                            ForEach(ItemDict.itemTypes,id: \.self) { Text(ItemDict.itemTypeLabel($0)).tag($0) }
-                        }.labelsHidden()
+                        IhomyChoiceField("类别", selection: $draft.type,
+                                         options: ItemDict.itemTypes.map { ($0, ItemDict.itemTypeLabel($0)) })
                     }
                     field("数量","数量",$draft.quantity,.decimalPad)
                     field("单位","如件、盒",$draft.unit)
@@ -365,10 +364,10 @@ struct ItemFormSheet: View {
         ItemFormField(label: "保质期") {
             HStack {
                 TextField("天数或月数",text: $draft.shelfLife).keyboardType(.numberPad).itemInputBox()
-                Picker("单位",selection: Binding(get: { draft.shelfLifeUnit.isEmpty ? "DAY" : draft.shelfLifeUnit },
-                                                set: { draft.shelfLifeUnit = $0 })) {
-                    Text("天").tag("DAY"); Text("月").tag("MONTH"); Text("年").tag("YEAR")
-                }.labelsHidden()
+                IhomyChoiceField("单位", selection: Binding(
+                    get: { draft.shelfLifeUnit.isEmpty ? "DAY" : draft.shelfLifeUnit },
+                    set: { draft.shelfLifeUnit = $0 }
+                ), options: [("DAY", "天"), ("MONTH", "月"), ("YEAR", "年")])
             }
         }
     }

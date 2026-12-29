@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import Observation
 
 // MARK: - 亲友圈模型
 
@@ -66,14 +67,45 @@ struct CircleAliasRequest: Encodable {
     let alias: String
 }
 
-struct CircleFamilySettings: Decodable {
-    let circleEnabled: Int?
-    let sharePolicy: String?
-}
+/// 两个入口共享已确认的策略。跨会话不展示旧值，写入时使之前发出的读取失效。
+@MainActor @Observable
+final class CirclePolicyStore {
+    private var generation: Int?
+    private var family: FamilyInfo?
+    private(set) var revision = 0
+    private(set) var saving = false
 
-struct CirclePolicyRequest: Encodable {
-    let circleEnabled: Int
-    let sharePolicy: String
+    func current(for generation: Int) -> FamilyInfo? {
+        self.generation == generation ? family : nil
+    }
+
+    func receive(_ value: FamilyInfo, generation: Int, revision: Int) {
+        guard self.generation != generation || (!saving && self.revision == revision) else { return }
+        self.generation = generation
+        family = value
+        saving = false
+    }
+
+    func save(enabled: Bool? = nil, code: String? = nil, generation: Int,
+              send: (FamilyUpdateRequest) async throws -> FamilyInfo) async throws -> Bool {
+        guard !saving, let previous = current(for: generation) else { return false }
+        saving = true
+        revision += 1
+        defer {
+            if self.generation == generation {
+                saving = false
+                revision += 1
+            }
+        }
+        // PUT /family 对未传的天气字段也会置空。保留原位置，只更新本次选择的策略或开关。
+        let updated = try await send(FamilyUpdateRequest(
+            circleEnabled: enabled.map { $0 ? 1 : 0 }, sharePolicy: code,
+            weatherCity: previous.weatherCity, weatherLat: previous.weatherLat, weatherLng: previous.weatherLng
+        ))
+        guard self.generation == generation, updated.id == previous.id else { return false }
+        family = updated
+        return true
+    }
 }
 
 struct CircleShareFamily: Decodable, Identifiable {
@@ -200,16 +232,20 @@ struct CirclePolicyOption: Identifiable, Hashable {
 
 enum CircleCatalog {
     static let maxCircles = 3
+    static let policyHint = "此设置只适用于可对外分享的内容。私密内容、保险箱和账本不能对外分享。关闭后，已分享的内容仍可在分享记录中收回。"
 
     static let policies: [CirclePolicyOption] = [
-        CirclePolicyOption(code: "SELF_ONLY", label: "每位家人都能分享自己的内容"),
-        CirclePolicyOption(code: "OWNER_ONLY", label: "只有家长能分享家庭内容"),
+        CirclePolicyOption(code: "SELF_ONLY", label: "每位家人只能分享自己的内容"),
+        CirclePolicyOption(code: "OWNER_ONLY", label: "家人可分享自己的内容，家长还可分享其他家人的内容"),
         CirclePolicyOption(code: "OFF", label: "关闭对外分享")
     ]
 
     static func policyLabel(_ code: String?) -> String {
-        let value = (code ?? "SELF_ONLY").uppercased()
-        return policies.first(where: { $0.code == value })?.label ?? "每位家人都能分享自己的内容"
+        policy(code).label
+    }
+
+    static func policy(_ code: String?) -> CirclePolicyOption {
+        policies.first(where: { $0.code == code?.uppercased() }) ?? policies[0]
     }
 
     private static let auditKinds: [String: String] = [

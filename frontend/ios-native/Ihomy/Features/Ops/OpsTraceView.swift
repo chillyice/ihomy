@@ -9,7 +9,8 @@ struct OpsTraceView: View {
     @State private var selectedSources: Set<String> = []
     @State private var selectedLevels: Set<String> = []
     @State private var result: OpsJSON?
-    @State private var loading = false
+    @State private var traceRead = OpsRead()
+    private var loading: Bool { traceRead.loading }
     @State private var failed = false
 
     private let sources = ["access", "server", "thirdparty"]
@@ -96,7 +97,7 @@ struct OpsTraceView: View {
             .ihomyCardList()
         }
         .task(id: preset?.nonce) {
-            applyPreset()
+            await applyPreset()
         }
     }
 
@@ -165,34 +166,35 @@ struct OpsTraceView: View {
         OpsToast.success(env, "已复制")
     }
 
-    private func applyPreset() {
-        guard let preset, !preset.tid.isEmpty else { return }
+    private func applyPreset() async {
+        guard !Task.isCancelled, let preset, !preset.tid.isEmpty else { return }
         tid = preset.tid
         date = preset.date
         result = nil
-        Task { await loadTrace() }
+        await loadTrace()
     }
 
     @MainActor
     private func loadTrace() async {
         let trimmed = tid.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.count >= 6 else { return }
-        loading = true
+        guard !Task.isCancelled else { return }
         failed = false
+        guard trimmed.count >= 6 else {
+            traceRead.invalidate()
+            result = nil
+            return
+        }
         var query: [String: String] = ["tid": trimmed]
         if !date.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             query["date"] = date.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         if !selectedSources.isEmpty { query["sources"] = selectedSources.sorted().joined(separator: ",") }
         if !selectedLevels.isEmpty { query["levels"] = selectedLevels.sorted().joined(separator: ",") }
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/logs/trace", query: query)
-            result = value
-        } catch is CancellationError {
-            return
-        } catch {
+        await traceRead.run {
+            try await OpsAPI(env: env).get("/ops/logs/trace", query: query)
+        } apply: { result = $0 } failure: { _ in
             failed = true
+            result = nil
         }
-        loading = false
     }
 }

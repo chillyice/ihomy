@@ -571,15 +571,13 @@ private struct ChatMessageRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("举报这条消息")
                     .disabled(reporting)
-                    .confirmationDialog("举报这条消息", isPresented: $choosingReport, titleVisibility: .visible) {
-                        Button("通信保护") { protecting = true }
-                        Button("骚扰") { reportMessage("ABUSE") }
-                        Button("垃圾信息") { reportMessage("SPAM") }
-                        Button("泄露隐私") { reportMessage("PRIVACY") }
-                        Button("危险内容") { reportMessage("HARM") }
-                        Button("取消", role: .cancel) {}
-                    } message: {
+                    .ihomyActionSheet("举报这条消息", isPresented: $choosingReport) {
                         Text("选择原因后提交给系统审核人。仅附消息编号、会话类型和相关账号信息，不附正文，不会自动屏蔽。")
+                        IhomyMenuButton("通信保护") { protecting = true }
+                        IhomyMenuButton("骚扰") { reportMessage("ABUSE") }
+                        IhomyMenuButton("垃圾信息") { reportMessage("SPAM") }
+                        IhomyMenuButton("泄露隐私") { reportMessage("PRIVACY") }
+                        IhomyMenuButton("危险内容") { reportMessage("HARM") }
                     }
                     .sheet(isPresented: $protecting) {
                         if let peer = message.senderId {

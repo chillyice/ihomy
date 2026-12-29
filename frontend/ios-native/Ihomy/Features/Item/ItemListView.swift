@@ -516,12 +516,12 @@ private struct ItemPageBody: View {
     }
 
     private var houseMenu: some View {
-        Menu {
+        IhomyMenu("选择房子") {
             if store.houses.isEmpty {
                 Text("请选择房子")
             } else {
                 ForEach(store.houses) { h in
-                    Button {
+                    IhomyMenuButton {
                         Task {
                             await store.selectHouse(h.id)
                         }
@@ -550,7 +550,7 @@ private struct ItemPageBody: View {
             .background(palette.backgroundSecondary.opacity(0.7), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(palette.border, lineWidth: 1))
         }
-        .disabled(store.houses.isEmpty)
+        .disabled(store.houses.isEmpty || store.writing || store.refreshing || store.checking)
     }
 
     private var searchField: some View {
@@ -1426,14 +1426,14 @@ private struct ItemPageBody: View {
         return VStack(alignment: .leading, spacing: 10) {
             directorySearch("搜房间、楼层或备注", $roomQuery)
             HStack(spacing: 8) {
-                Menu {
-                    Button {
+                IhomyMenu("房子筛选") {
+                    IhomyMenuButton {
                         store.roomHouseFilter = nil
                     } label: {
                         if store.roomHouseFilter == nil { Label("全部房子", systemImage: "checkmark") } else { Text("全部房子") }
                     }
                     ForEach(store.houses) { h in
-                        Button {
+                        IhomyMenuButton {
                             store.roomHouseFilter = h.id
                         } label: {
                             if store.roomHouseFilter == h.id { Label(store.houseLabel(h), systemImage: "checkmark") } else { Text(store.houseLabel(h)) }
@@ -1582,14 +1582,14 @@ private struct ItemPageBody: View {
         return VStack(alignment: .leading, spacing: 10) {
             directorySearch("搜家具、房间、类型或备注", $furnitureQuery)
             HStack(spacing: 8) {
-                Menu {
-                    Button {
+                IhomyMenu("房间筛选") {
+                    IhomyMenuButton {
                         store.roomFilter = nil
                     } label: {
                         if store.roomFilter == nil { Label("全部房间", systemImage: "checkmark") } else { Text("全部房间") }
                     }
                     ForEach(store.allRooms) { r in
-                        Button {
+                        IhomyMenuButton {
                             store.roomFilter = r.id
                         } label: {
                             if store.roomFilter == r.id { Label(store.destinationLabel(r), systemImage: "checkmark") } else { Text(store.destinationLabel(r)) }
@@ -1814,9 +1814,12 @@ private struct ItemPageBody: View {
                     .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
             }
             HStack {
-                Menu {
-                    Picker("按位置筛选", selection: $store.tidyFilter) {
-                        ForEach(ItemTidyFilter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                IhomyMenu("按位置筛选") {
+                    ForEach(ItemTidyFilter.allCases, id: \.self) { option in
+                        IhomyMenuButton { store.tidyFilter = option } label: {
+                            if store.tidyFilter == option { Label(option.rawValue, systemImage: "checkmark") }
+                            else { Text(option.rawValue) }
+                        }
                     }
                 } label: {
                     Label(store.tidyFilter.rawValue, systemImage: "line.3.horizontal.decrease.circle")
@@ -2211,9 +2214,9 @@ private struct ItemFloorSidebarContent: View {
                 Spacer(minLength: 4)
                 if roomSelectMode {
                     if store.floors.count > 1 {
-                        Menu("移层") {
+                        IhomyMenu("移层") {
                             ForEach(store.floors.filter { $0 != store.currentFloor },id: \.self) { floor in
-                                Button("\(floor)F") {
+                                IhomyMenuButton("\(floor)F") {
                                     Task {
                                         if await store.level("MOVE_ROOMS",ids: Array(selectedRoomIds),target: floor,next: floor) {
                                             selectedRoomIds = []
@@ -2435,17 +2438,17 @@ private struct ItemFloorSidebarContent: View {
                 if locked { store.toggleFurnitureLock(f.id) }
                 else { selectFurniture(f) }
             }.font(.subheadline).frame(minWidth: 44,minHeight: 44)
-            Menu {
-                Button("柜内物品") { onOpenFurnItems(f.id) }
+            IhomyMenu("家具操作") {
+                IhomyMenuButton("柜内物品") { onOpenFurnItems(f.id) }
                 if f.hasGeometry {
-                    Button(locked ? "解锁" : "临时锁定") { store.toggleFurnitureLock(f.id) }
-                    Button("调整位置和尺寸") { selectFurniture(f) }.disabled(locked)
+                    IhomyMenuButton(locked ? "解锁" : "临时锁定") { store.toggleFurnitureLock(f.id) }
+                    IhomyMenuButton("调整位置和尺寸") { selectFurniture(f) }.disabled(locked)
                 }
-                Button("编辑资料") { onEditFurniture(f) }.disabled(locked)
+                IhomyMenuButton("编辑资料") { onEditFurniture(f) }.disabled(locked)
                 if f.roomId != nil {
-                    Button("移回家具库") { onDeleteFurniture(f) }.disabled(locked)
+                    IhomyMenuButton("移回家具库") { onDeleteFurniture(f) }.disabled(locked)
                 }
-                Button("删除家具", role: .destructive) { onDeleteLibrary(f) }.disabled(locked)
+                IhomyMenuButton("删除家具", role: .destructive) { onDeleteLibrary(f) }.disabled(locked)
             } label: {
                 Image(systemName: "ellipsis.circle").frame(width: 44,height: 44)
             }.accessibilityLabel("管理\(f.displayName)")

@@ -156,13 +156,13 @@ struct TreeMemberEditorView: View {
                     }
 
                     fieldLabel("关联账号")
-                    Menu {
-                        Button("不关联（仅家谱记录）") { userId = nil }
+                    IhomyMenu("关联账号") {
+                        IhomyMenuButton("不关联（仅家谱记录）") { userId = nil }
                         let list = linkableAccounts
                         if !list.isEmpty {
                             Divider()
                             ForEach(list) { account in
-                                Button(account.displayName) { selectAccount(account) }
+                                IhomyMenuButton(account.displayName) { selectAccount(account) }
                             }
                         }
                     } label: {
@@ -282,12 +282,12 @@ struct TreeMemberEditorView: View {
 
     private func memberMenu(selection: Binding<Int64?>, placeholder: String) -> some View {
         let current = options.first(where: { $0.id == selection.wrappedValue })
-        return Menu {
-            Button(placeholder) { selection.wrappedValue = nil }
+        return IhomyMenu(placeholder) {
+            IhomyMenuButton(placeholder) { selection.wrappedValue = nil }
             if !options.isEmpty {
                 Divider()
                 ForEach(options) { option in
-                    Button(option.displayName) { selection.wrappedValue = option.id }
+                    IhomyMenuButton(option.displayName) { selection.wrappedValue = option.id }
                 }
             }
         } label: {

@@ -380,11 +380,11 @@ struct SettingsProfilePanel: View {
     private func labelPicker(palette: ThemePalette) -> some View {
         if let savedLabel {
             WarmFlowLayout(spacing: 8) {
-                Menu {
+                IhomyMenu("选择标签") {
                     ForEach(labelOptions, id: \.self) { option in
-                        Button(option) { label = option }
+                        IhomyMenuButton(option) { label = option }
                     }
-                    if !label.isEmpty { Button("清空选择") { label = "" } }
+                    if !label.isEmpty { IhomyMenuButton("清空选择") { label = "" } }
                 } label: {
                     HStack(spacing: 8) {
                         Text(label.isEmpty ? "选择标签" : label)

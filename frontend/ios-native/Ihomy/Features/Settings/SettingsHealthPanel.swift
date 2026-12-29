@@ -285,9 +285,9 @@ struct SettingsHealthPanel: View {
                     .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(palette.text)
                 HStack(spacing: 8) {
-                    Menu {
+                    IhomyMenu("数据来源") {
                         ForEach(["SHORTCUT", "HEALTH_CONNECT", "IOS_NATIVE"], id: \.self) { source in
-                            Button(sourceLabel(source)) { clearSource = source }
+                            IhomyMenuButton(sourceLabel(source)) { clearSource = source }
                         }
                     } label: {
                         HStack(spacing: 4) {

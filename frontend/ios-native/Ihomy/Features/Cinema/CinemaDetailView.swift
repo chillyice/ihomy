@@ -23,6 +23,7 @@ struct CinemaDetailView: View {
     @State private var season: Int?
     @State private var playerItem: CinemaPlaybackItem?
     @State private var wishOpen = false
+    @State private var systemShareOpen = false
     @State private var appliedInitialEpisode: String?
 
     private var palette: ThemePalette { env.theme.palette }
@@ -90,6 +91,9 @@ struct CinemaDetailView: View {
             if let detail { selectEpisode(id, in: detail) }
         }
         .refreshable { await load() }
+        .sheet(isPresented: $systemShareOpen) {
+            if let url = shareURL { ToolsShareSheet(items: [url]) }
+        }
         .sheet(item: $playingVideo) { video in
             CinemaVideoPlayerSheet(video: video)
         }
@@ -306,9 +310,9 @@ struct CinemaDetailView: View {
 
     private func shareMenu(_ detail: CinemaMediaWork) -> some View {
         let palette = self.palette
-        return Menu {
+        return IhomyMenu("分享") {
             if env.session.isLoggedIn {
-                Button {
+                IhomyMenuButton {
                     ChatShareDraft.prepare(
                         ChatObjectItem(objType: "VIDEO", objId: itemId, title: detail.displayName,
                                        sub: detail.year.map(String.init) ?? "", url: "/cinema/\(itemId)",
@@ -319,16 +323,14 @@ struct CinemaDetailView: View {
                     Label("分享到聊天", systemImage: "bubble.left.and.bubble.right")
                 }
             }
-            Button {
+            IhomyMenuButton {
                 UIPasteboard.general.string = shareURL?.absoluteString ?? ""
                 env.showMobileToast("分享链接已复制", style: .success)
             } label: {
                 Label("复制分享链接", systemImage: "link")
             }
-            if let url = shareURL {
-                ShareLink(item: url) {
-                    Label("系统分享", systemImage: "square.and.arrow.up")
-                }
+            if shareURL != nil {
+                IhomyMenuButton("系统分享", systemImage: "square.and.arrow.up") { systemShareOpen = true }
             }
         } label: {
             Image(systemName: "bubble.left.and.bubble.right")
@@ -351,9 +353,9 @@ struct CinemaDetailView: View {
                     .foregroundStyle(palette.text)
                 Spacer(minLength: 8)
                 if let seasons = detail.seasons, !seasons.isEmpty {
-                    Menu {
+                    IhomyMenu("选择季") {
                         ForEach(seasons) { item in
-                            Button {
+                            IhomyMenuButton {
                                 season = item.seasonNumber
                             } label: {
                                 if season == item.seasonNumber {

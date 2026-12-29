@@ -953,9 +953,9 @@ struct SettingsWindowDeskSettings: View {
                 SettingsFormLabel(text: "点击物品时打开")
 
                 HStack(spacing: 8) {
-                    Menu {
+                    IhomyMenu("选择物件") {
                         ForEach(SettingsWindowDeskState.objectOrder, id: \.self) { id in
-                            Button {
+                            IhomyMenuButton {
                                 kind = id
                             } label: {
                                 if kind == id {
@@ -974,12 +974,12 @@ struct SettingsWindowDeskSettings: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(palette.textTertiary)
 
-                    Menu {
+                    IhomyMenu("打开页面") {
                         if available.isEmpty {
                             Text("暂无可打开的页面")
                         } else {
                             ForEach(Array(available.enumerated()), id: \.offset) { _, entry in
-                                Button {
+                                IhomyMenuButton {
                                     setTarget(entry.path)
                                 } label: {
                                     if targetPath == entry.path {

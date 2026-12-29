@@ -462,9 +462,9 @@ struct StorageFilesView: View {
 
     private func devicePickerAndBack(palette: ThemePalette) -> some View {
         HStack(spacing: 8) {
-            Menu {
+            IhomyMenu("选择设备") {
                 ForEach(customDevices) { device in
-                    Button {
+                    IhomyMenuButton {
                         selectDevice(device.id)
                     } label: {
                         if device.id == activeDeviceId {

@@ -221,13 +221,13 @@ struct BlogEditView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(palette.textSecondary)
                 Spacer(minLength: 4)
-                Menu {
-                    Button("无分类") { category = "" }
+                IhomyMenu("文章分类") {
+                    IhomyMenuButton("无分类") { category = "" }
                     if !categories.isEmpty {
                         Divider()
                         ForEach(categories.filter { $0.id != nil || !($0.path ?? "").isEmpty }, id: \.identity) { item in
                             let path = item.path ?? item.name ?? ""
-                            Button("\(String(repeating: "　", count: item.depth ?? 0))\(item.name ?? "")") {
+                            IhomyMenuButton("\(String(repeating: "　", count: item.depth ?? 0))\(item.name ?? "")") {
                                 category = path
                             }
                         }
@@ -368,12 +368,12 @@ struct BlogEditView: View {
             Text("父分类")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)
-            Menu {
-                Button("顶级分类") { newCategoryParentId = nil }
+            IhomyMenu("上级分类") {
+                IhomyMenuButton("顶级分类") { newCategoryParentId = nil }
                 Divider()
                 ForEach(choices, id: \.identity) { item in
                     if let id = item.id {
-                        Button("\(String(repeating: "　", count: item.depth ?? 0))\(item.name ?? "")") { newCategoryParentId = id }
+                        IhomyMenuButton("\(String(repeating: "　", count: item.depth ?? 0))\(item.name ?? "")") { newCategoryParentId = id }
                     }
                 }
             } label: {

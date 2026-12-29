@@ -113,8 +113,6 @@ private struct MobileTabSlotView: View {
     let onPick: () -> Void
     let onEdit: () -> Void
 
-    @State private var suppressTap = false
-
     private var symbol: String {
         switch item.code {
         case "home": return "house.fill"
@@ -150,13 +148,7 @@ private struct MobileTabSlotView: View {
     }
 
     private var regularSlot: some View {
-        Button {
-            if suppressTap {
-                suppressTap = false
-                return
-            }
-            onPick()
-        } label: {
+        Button(action: onPick) {
             VStack(spacing: 2) {
                 MobileTabIcon(symbol: symbol, tint: tint, isActive: isActive)
                 Text(label)
@@ -169,25 +161,15 @@ private struct MobileTabSlotView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .contentShape(Rectangle())
         }
-        .buttonStyle(MobileTabItemButtonStyle())
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.55).onEnded { _ in
-                suppressTap = true
-                onEdit()
-            }
-        )
+        .buttonStyle(ExclusivePressButtonStyle(
+            duration: 0.55, holdLabel: Text(MobileLocale.t("编辑底栏", "Edit tabs", locale: locale)), hold: onEdit
+        ))
         .accessibilityLabel(label)
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private var captureSlot: some View {
-        Button {
-            if suppressTap {
-                suppressTap = false
-                return
-            }
-            onPick()
-        } label: {
+        Button(action: onPick) {
             if palette.isLiquid {
                 Group {
                     if capturing {
@@ -211,13 +193,9 @@ private struct MobileTabSlotView: View {
                 .contentShape(Rectangle())
             }
         }
-        .buttonStyle(MobileCaptureButtonStyle())
-        .simultaneousGesture(
-            LongPressGesture(minimumDuration: 0.55).onEnded { _ in
-                suppressTap = true
-                onEdit()
-            }
-        )
+        .buttonStyle(ExclusivePressButtonStyle(
+            duration: 0.55, holdLabel: Text(MobileLocale.t("编辑底栏", "Edit tabs", locale: locale)), hold: onEdit
+        ))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityLabel(label)
     }
@@ -228,7 +206,7 @@ private struct MobileTabIcon: View {
     let symbol: String
     let tint: Color
     let isActive: Bool
-    @Environment(\.tabSlotPressed) private var pressed
+    @Environment(\.exclusivePressActive) private var pressed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -246,7 +224,7 @@ private struct MobileTabIcon: View {
 private struct MobileCaptureCircle: View {
     let capturing: Bool
     let palette: ThemePalette
-    @Environment(\.tabSlotPressed) private var pressed
+    @Environment(\.exclusivePressActive) private var pressed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -292,33 +270,5 @@ private struct MobileCaptureSpinner: View {
             value: spinning
         )
         .onAppear { spinning = true }
-    }
-}
-
-/// 把 `ButtonStyle` 的按压态传进 label 子树(Web `:active` 只作用于图标/圆面)。
-private struct TabSlotPressedKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-private extension EnvironmentValues {
-    var tabSlotPressed: Bool {
-        get { self[TabSlotPressedKey.self] }
-        set { self[TabSlotPressedKey.self] = newValue }
-    }
-}
-
-private struct MobileTabItemButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .environment(\.tabSlotPressed, configuration.isPressed)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
-    }
-}
-
-private struct MobileCaptureButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .environment(\.tabSlotPressed, configuration.isPressed)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }

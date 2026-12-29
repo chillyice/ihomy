@@ -226,11 +226,25 @@ struct SettingsAiModel: Decodable, Identifiable {
 struct SettingsAiFeature: Decodable, Identifiable {
     let featureCode: String?
     let modelTypes: [String]?
-    let modelId: Int64?
-    let fallbackModelId: Int64?
+    var modelId: Int64?
+    var fallbackModelId: Int64?
     let available: Bool?
 
     var id: String { featureCode ?? UUID().uuidString }
+
+    enum Selection { case primary(Int64?), fallback(Int64?) }
+
+    func selecting(_ selection: Selection) -> Self {
+        var next = self
+        switch selection {
+        case .primary(let id):
+            next.modelId = id
+            if id == fallbackModelId { next.fallbackModelId = nil }
+        case .fallback(let id):
+            if id != modelId || id == nil { next.fallbackModelId = id }
+        }
+        return next
+    }
 }
 
 private struct SettingsAiStatus: Decodable {
@@ -498,31 +512,32 @@ struct SettingsAiPanel: View {
                     .accessibilityLabel(feature.available == true ? "可用" : "未配置")
             }
             HStack(spacing: 8) {
-                Menu {
-                    Button("未选择(该功能停用)") {
-                        Task { await bindFeature(feature, modelId: nil, fallbackModelId: feature.fallbackModelId) }
+                IhomyMenu("主模型") {
+                    IhomyMenuButton("未选择(该功能停用)") {
+                        Task { await bindFeature(code, .primary(nil)) }
                     }
                     ForEach(candidates) { item in
-                        Button("\(item.name ?? "模型") (\(item.model ?? ""))") {
-                            Task { await bindFeature(feature, modelId: item.rawId, fallbackModelId: feature.fallbackModelId == item.rawId ? nil : feature.fallbackModelId) }
+                        IhomyMenuButton("\(item.name ?? "模型") (\(item.model ?? ""))") {
+                            Task { await bindFeature(code, .primary(item.rawId)) }
                         }
                     }
                 } label: {
                     pickerLabel(selectedModelText(feature.modelId, models: models, placeholder: "未选择(该功能停用)"), palette: palette)
                 }
-                Menu {
-                    Button("兜底模型(可选)") {
-                        Task { await bindFeature(feature, modelId: feature.modelId, fallbackModelId: nil) }
+                IhomyMenu("兜底模型") {
+                    IhomyMenuButton("兜底模型(可选)") {
+                        Task { await bindFeature(code, .fallback(nil)) }
                     }
                     ForEach(fallbackCandidates) { item in
-                        Button("\(item.name ?? "模型") (\(item.model ?? ""))") {
-                            Task { await bindFeature(feature, modelId: feature.modelId, fallbackModelId: item.rawId) }
+                        IhomyMenuButton("\(item.name ?? "模型") (\(item.model ?? ""))") {
+                            Task { await bindFeature(code, .fallback(item.rawId)) }
                         }
                     }
                 } label: {
                     pickerLabel(selectedModelText(feature.fallbackModelId, models: models, placeholder: "兜底模型(可选)"), palette: palette)
                 }
             }
+            .disabled(loading || bindingFeature != nil)
         }
         .padding(10)
         .background(palette.backgroundSecondary.opacity(0.35), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -712,18 +727,25 @@ struct SettingsAiPanel: View {
         }
     }
 
-    private func bindFeature(_ feature: SettingsAiFeature, modelId: Int64?, fallbackModelId: Int64?) async {
-        let code = feature.featureCode ?? ""
+    private func bindFeature(_ code: String, _ selection: SettingsAiFeature.Selection) async {
+        guard !loading, bindingFeature == nil, !code.isEmpty,
+              let current = features.first(where: { $0.featureCode == code }) else { return }
+        let next = current.selecting(selection)
+        guard next.modelId != current.modelId || next.fallbackModelId != current.fallbackModelId else { return }
+        let generation = env.session.sessionGeneration
         bindingFeature = code
         errorText = nil
+        infoMessage = nil
         defer { bindingFeature = nil }
         do {
-            try await env.api.putVoid("/ai/features/\(code)", body: SettingsAiBindRequest(modelId: modelId, fallbackModelId: fallbackModelId))
+            try await env.api.putVoid("/ai/features/\(code)", body: SettingsAiBindRequest(modelId: next.modelId, fallbackModelId: next.fallbackModelId))
+            guard generation == env.session.sessionGeneration else { return }
+            if let index = features.firstIndex(where: { $0.featureCode == code }) { features[index] = next }
             infoMessage = "已保存"
             await load()
         } catch {
+            guard generation == env.session.sessionGeneration else { return }
             errorText = apiMessage(error)
-            await load()
         }
     }
 

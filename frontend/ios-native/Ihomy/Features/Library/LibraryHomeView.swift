@@ -44,7 +44,6 @@ struct LibraryHomeView: View {
 
     @State private var batchMode = false
     @State private var selectedIds: Set<Int64> = []
-    @State private var lastLongPressAt = Date.distantPast
 
     @State private var showFilters = false
     @State private var showCategoryDialog = false
@@ -558,14 +557,12 @@ struct LibraryHomeView: View {
                     }
                 }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ExclusivePressButtonStyle(canHold: isLoggedIn && editable && !batchMode) {
+                startLongPress(book)
+            })
             .disabled(dimmed)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .opacity(dimmed ? 0.45 : 1)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                    startLongPress(book)
-                }
-            )
             if !batchMode {
                 cardActions(book, palette: palette, fullWidth: true)
             }
@@ -630,14 +627,12 @@ struct LibraryHomeView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(ExclusivePressButtonStyle(canHold: isLoggedIn && editable && !batchMode) {
+                startLongPress(book)
+            })
             .disabled(dimmed)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             .opacity(dimmed ? 0.45 : 1)
-            .simultaneousGesture(
-                LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                    startLongPress(book)
-                }
-            )
             if !batchMode {
                 cardActions(book, palette: palette, fullWidth: false)
             }
@@ -662,9 +657,9 @@ struct LibraryHomeView: View {
             }
             Spacer(minLength: 0)
             if canShowMenu {
-                Menu {
+                IhomyMenu("图书操作") {
                     if (book.visibility ?? "FAMILY") != "PRIVATE" {
-                        Button {
+                        IhomyMenuButton {
                             shareBook = book
                             showShareDialog = true
                         } label: {
@@ -672,12 +667,12 @@ struct LibraryHomeView: View {
                         }
                     }
                     if editable {
-                        Button {
+                        IhomyMenuButton {
                             moveTarget = LibraryMoveTarget(ids: [book.id])
                         } label: {
                             Label("移动分类", systemImage: "folder")
                         }
-                        Button(role: .destructive) {
+                        IhomyMenuButton(role: .destructive) {
                             pendingDelete = book
                             showDeleteConfirm = true
                         } label: {
@@ -788,7 +783,6 @@ struct LibraryHomeView: View {
     }
 
     private func onBookClick(_ book: LibraryBook) {
-        if Date().timeIntervalSince(lastLongPressAt) < 0.6 { return }
         guard !loading else { return }
         if batchMode {
             if book.canEdit(env: env) {
@@ -809,7 +803,6 @@ struct LibraryHomeView: View {
 
     private func startLongPress(_ book: LibraryBook) {
         guard isLoggedIn, !loading, book.canEdit(env: env), !batchMode else { return }
-        lastLongPressAt = Date()
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         detailBookId = nil
         batchMode = true
@@ -1060,24 +1053,24 @@ private struct LibraryFilterSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     menuRow("分类", value: categoryLabel, palette: palette) {
-                        Button("全部分类") {
+                        IhomyMenuButton("全部分类") {
                             categoryId = nil
                             onChanged()
                         }
                         ForEach(nodes) { node in
-                            Button(String(repeating: "　", count: node.depth) + node.category.name) {
+                            IhomyMenuButton(String(repeating: "　", count: node.depth) + node.category.name) {
                                 categoryId = node.category.id
                                 onChanged()
                             }
                         }
                     }
                     menuRow("格式", value: format.isEmpty ? "全部格式" : format, palette: palette) {
-                        Button("全部格式") {
+                        IhomyMenuButton("全部格式") {
                             format = ""
                             onChanged()
                         }
                         ForEach(libraryFormats, id: \.self) { item in
-                            Button(item) {
+                            IhomyMenuButton(item) {
                                 format = item
                                 onChanged()
                             }
@@ -1085,12 +1078,12 @@ private struct LibraryFilterSheet: View {
                     }
                     if env.session.isLoggedIn {
                         menuRow("阅读状态", value: statusLabel, palette: palette) {
-                            Button("全部状态") {
+                            IhomyMenuButton("全部状态") {
                                 status = ""
                                 onChanged()
                             }
                             ForEach(LibraryStatusFilter.allCases) { option in
-                                Button(option.label) {
+                                IhomyMenuButton(option.label) {
                                     status = option.rawValue
                                     onChanged()
                                 }
@@ -1099,16 +1092,16 @@ private struct LibraryFilterSheet: View {
                     }
                     menuRow("排序", value: sortLabel, palette: palette) {
                         if env.session.isLoggedIn {
-                            Button("最近阅读") {
+                            IhomyMenuButton("最近阅读") {
                                 sortBy = "recent"
                                 onChanged()
                             }
                         }
-                        Button("添加时间") {
+                        IhomyMenuButton("添加时间") {
                             sortBy = "created"
                             onChanged()
                         }
-                        Button("书名") {
+                        IhomyMenuButton("书名") {
                             sortBy = "title"
                             onChanged()
                         }
@@ -1168,7 +1161,7 @@ private struct LibraryFilterSheet: View {
             Text(label)
                 .font(.system(size: 13))
                 .foregroundStyle(palette.textSecondary)
-            Menu {
+            IhomyMenu(label) {
                 content()
             } label: {
                 HStack {

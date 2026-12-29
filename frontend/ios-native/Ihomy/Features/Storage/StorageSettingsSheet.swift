@@ -568,12 +568,8 @@ private struct StorageDeviceEditorSheet: View {
                     field("设备名称", text: $name, placeholder: "如：客厅 NAS", palette: palette)
                     VStack(alignment: .leading, spacing: 5) {
                         fieldLabel("设备类型", palette: palette)
-                        Picker("设备类型", selection: $deviceType) {
-                            ForEach(storageDeviceTypeChoices) { choice in
-                                Text(choice.title).tag(choice.id)
-                            }
-                        }
-                        .pickerStyle(.menu)
+                        IhomyChoiceField("设备类型", selection: $deviceType,
+                                         options: storageDeviceTypeChoices.map { ($0.id, $0.title) })
                         .tint(palette.brand)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

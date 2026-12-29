@@ -346,11 +346,7 @@ struct TreeGraphView: View {
             }
             let links = TreeSupport.existingLinks(member)
             if !links.isEmpty {
-                Menu {
-                    ForEach(links) { link in
-                        Button(link.label) { onUnlink(member) }
-                    }
-                } label: {
+                Button { onUnlink(member) } label: {
                     Label("解除关系", systemImage: "link.badge.minus")
                 }
             }

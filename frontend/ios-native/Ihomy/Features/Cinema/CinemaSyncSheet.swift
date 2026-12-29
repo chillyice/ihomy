@@ -29,8 +29,7 @@ struct CinemaSyncSheet: View {
     @State private var selectedDevice: CinemaStorageDevice?
 
     @State private var children: [String: [CinemaStorageNode]] = [:]
-    @State private var loadedPaths: Set<String> = []
-    @State private var loadingPaths: Set<String> = []
+    @State private var browse = DirectoryBrowseRequests()
     @State private var expanded: Set<String> = []
     @State private var checked: Set<String> = []
 
@@ -150,6 +149,7 @@ struct CinemaSyncSheet: View {
                     )
                     .padding(.top, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
+                    .allowsHitTesting(false)
                     .zIndex(30)
             }
         }
@@ -198,8 +198,11 @@ struct CinemaSyncSheet: View {
             HStack(spacing: 8) {
                 Spacer(minLength: 0)
                 if step == 2 && !syncing {
-                    Button("返回") { step = 1 }
-                        .buttonStyle(WarmGhostButtonStyle(palette: palette))
+                    Button("返回") {
+                        browse = DirectoryBrowseRequests()
+                        step = 1
+                    }
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette))
                 }
                 Button(syncing ? "后台运行" : "取消") {
                     if syncing {
@@ -290,7 +293,7 @@ struct CinemaSyncSheet: View {
             .padding(.bottom, 12)
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                if loadingPaths.contains(rootPath) {
+                if browse.isLoading(rootPath) {
                     HStack(spacing: 8) {
                         ProgressView().controlSize(.small)
                         Text("加载中…")
@@ -299,6 +302,8 @@ struct CinemaSyncSheet: View {
                     }
                     .padding(.vertical, 20)
                     .frame(maxWidth: .infinity)
+                } else if let error = browse.error(rootPath) {
+                    ErrorBanner(message: error) { loadChildren(path: rootPath) }
                 } else if let nodes = children[rootPath], nodes.isEmpty {
                     Text("空目录")
                         .font(.system(size: 12))
@@ -315,7 +320,7 @@ struct CinemaSyncSheet: View {
                     ForEach(visibleRows) { row in
                         nodeRow(row)
                         if expanded.contains(row.node.path) {
-                            if loadingPaths.contains(row.node.path) {
+                            if browse.isLoading(row.node.path) {
                                 HStack(spacing: 6) {
                                     ProgressView().controlSize(.mini)
                                     Text("加载中…")
@@ -324,7 +329,10 @@ struct CinemaSyncSheet: View {
                                 }
                                 .padding(.leading, CGFloat(row.level + 1) * 18 + 30)
                                 .padding(.vertical, 5)
-                            } else if loadedPaths.contains(row.node.path), (children[row.node.path] ?? []).isEmpty {
+                            } else if let error = browse.error(row.node.path) {
+                                ErrorBanner(message: error) { loadChildren(path: row.node.path) }
+                                    .padding(.leading, CGFloat(row.level + 1) * 18)
+                            } else if children[row.node.path]?.isEmpty == true {
                                 Text("空目录")
                                     .font(.system(size: 12))
                                     .foregroundStyle(palette.textTertiary)
@@ -420,13 +428,12 @@ struct CinemaSyncSheet: View {
     private func pickDevice(_ device: CinemaStorageDevice) {
         selectedDevice = device
         children = [:]
-        loadedPaths = []
-        loadingPaths = []
+        browse = DirectoryBrowseRequests()
         expanded = []
         checked = []
         resultMessage = nil
         step = 2
-        loadChildren(path: rootPath, deviceId: device.id)
+        loadChildren(path: rootPath)
     }
 
     private func joinPath(_ parent: String, _ name: String) -> String {
@@ -434,30 +441,19 @@ struct CinemaSyncSheet: View {
         return parent.replacingOccurrences(of: "/$", with: "", options: .regularExpression) + "/" + name
     }
 
-    private func loadChildren(path: String, deviceId: Int64) {
-        if loadingPaths.contains(path) || loadedPaths.contains(path) { return }
-        loadingPaths.insert(path)
+    private func loadChildren(path: String) {
+        guard let request = browse.begin(deviceId: deviceId, path: path) else { return }
         Task { @MainActor in
             do {
-                let entries: [CinemaStorageEntry] = try await env.api.get(
-                    "/storage/browse",
-                    query: [
-                        URLQueryItem(name: "deviceId", value: String(deviceId)),
-                        URLQueryItem(name: "path", value: path)
-                    ]
-                )
-                let nodes = entries.filter { $0.isDir == true }.compactMap { entry -> CinemaStorageNode? in
+                let entries: [CinemaStorageEntry] = try await env.api.get("/storage/browse", query: request.query)
+                guard browse.finish(request) else { return }
+                children[path] = entries.filter { $0.isDir == true }.compactMap { entry in
                     guard let name = entry.name, !name.isEmpty else { return nil }
                     return CinemaStorageNode(name: name, path: joinPath(path, name))
                 }
-                children[path] = nodes
-                loadedPaths.insert(path)
             } catch {
-                showToast(apiMessage(error), style: .error)
-                children[path] = []
-                loadedPaths.insert(path)
+                _ = browse.finish(request, error: apiMessage(error))
             }
-            loadingPaths.remove(path)
         }
     }
 
@@ -466,7 +462,7 @@ struct CinemaSyncSheet: View {
             expanded.remove(node.path)
         } else {
             expanded.insert(node.path)
-            loadChildren(path: node.path, deviceId: deviceId)
+            loadChildren(path: node.path)
         }
     }
 

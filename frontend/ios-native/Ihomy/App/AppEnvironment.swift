@@ -12,6 +12,8 @@ final class AppEnvironment {
     let api: APIClient
     let theme: ThemeStore
     let appLock = DeviceAppLock()
+    let circlePolicy = CirclePolicyStore()
+    private(set) var switchingFamilyId: Int64?
     @ObservationIgnored var shortcutBookDraft: ShortcutBookDraft?
     var quickTool: FamilyQuickTool?
     var reminderConfirmation: ReminderNotice.Confirmation?
@@ -156,6 +158,22 @@ final class AppEnvironment {
         NotificationRouter.shared.onLink = { [weak self] link in
             self?.handle(link: link)
         }
+    }
+
+    /// 所有入口共用同一个切换过程。退出、重新登录后，旧请求不能替换新会话。
+    func switchFamily(to id: Int64, setDefault: Bool?) async throws -> Bool {
+        guard session.isLoggedIn, switchingFamilyId == nil else { return false }
+        let generation = session.sessionGeneration
+        switchingFamilyId = id
+        defer { switchingFamilyId = nil }
+        let response: TokenResponse = try await api.post(
+            "/auth/family/switch",
+            body: FamilySwitchRequest(familyId: id, setDefault: setDefault)
+        )
+        guard generation == session.sessionGeneration, !Task.isCancelled else { return false }
+        session.applySessionResponse(response)
+        resetMobileSessionCaches()
+        return true
     }
 
     /// 退出登录 / 切换账号或家庭时清空手机端会话级缓存(底栏偏好、随手拍相册 id 与模块)。

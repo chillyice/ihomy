@@ -162,13 +162,13 @@ struct MusicTrackCard: View {
         )
         .overlay(alignment: .topTrailing) {
             if canManage && !selectMode {
-                Menu {
-                    Button {
+                IhomyMenu("歌曲操作") {
+                    IhomyMenuButton {
                         onAddToPlaylist()
                     } label: {
                         Label("加入歌单", systemImage: "text.badge.plus")
                     }
-                    Button(role: .destructive) {
+                    IhomyMenuButton(role: .destructive) {
                         onDelete()
                     } label: {
                         Label("删除", systemImage: "trash")
@@ -277,13 +277,13 @@ struct MusicTrackRow: View {
             .buttonStyle(.plain)
 
             if canManage && !selectMode {
-                Menu {
-                    Button {
+                IhomyMenu("歌曲操作") {
+                    IhomyMenuButton {
                         onAddToPlaylist()
                     } label: {
                         Label("加入歌单", systemImage: "text.badge.plus")
                     }
-                    Button(role: .destructive) {
+                    IhomyMenuButton(role: .destructive) {
                         onDelete()
                     } label: {
                         Label("删除", systemImage: "trash")
@@ -407,9 +407,9 @@ struct MusicAlbumCard: View {
 
             if canManage && !selectMode && !playlists.isEmpty {
                 Divider().overlay(palette.line)
-                Menu {
+                IhomyMenu("加入歌单") {
                     ForEach(playlists) { playlist in
-                        Button(playlist.displayName) {
+                        IhomyMenuButton(playlist.displayName) {
                             onAddAlbumToPlaylist(playlist)
                         }
                     }

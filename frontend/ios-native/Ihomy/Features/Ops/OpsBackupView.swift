@@ -14,17 +14,21 @@ private struct BackupPolicyForm {
 struct OpsBackupView: View {
     @Environment(AppEnvironment.self) private var env
 
-    @State private var loading = false
+    @State private var overviewRead = OpsRead()
+    @State private var modulesRead = OpsRead()
+    private var loading: Bool { overviewRead.loading || policiesLoading || modulesRead.loading || jobsLoading }
     @State private var overview: OpsJSON?
     @State private var overviewFailed = false
 
     @State private var policies: [OpsJSON] = []
-    @State private var policiesLoading = false
+    @State private var policiesRead = OpsRead()
+    private var policiesLoading: Bool { policiesRead.loading }
     @State private var policiesFailed = false
     @State private var moduleCatalog: [OpsJSON] = []
 
     @State private var jobsPage = OpsPage.empty
-    @State private var jobsLoading = false
+    @State private var jobsRead = OpsRead()
+    private var jobsLoading: Bool { jobsRead.loading }
     @State private var jobsFailed = false
     @State private var pageNum = 1
     @State private var pageSize = 20
@@ -343,7 +347,7 @@ struct OpsBackupView: View {
             .padding(.top, 8)
             .padding(.bottom, 4)
 
-            if jobsFailed && records.isEmpty {
+            if jobsFailed {
                 ErrorBanner(message: "执行记录加载失败") {
                     Task { _ = await loadJobs(page: pageNum) }
                 }
@@ -361,7 +365,7 @@ struct OpsBackupView: View {
             }
 
             if total > pageSize {
-                OpsPaginationBar(current: jobsPage.current, size: pageSize, total: total, sizes: [10, 20, 50]) { newPage, newSize in
+                OpsPaginationBar(current: pageNum, size: pageSize, total: total, sizes: [10, 20, 50]) { newPage, newSize in
                     pageNum = newPage
                     pageSize = newSize
                     Task { _ = await loadJobs(page: newPage) }
@@ -744,94 +748,76 @@ struct OpsBackupView: View {
 
     @MainActor
     private func refreshAll() async {
-        loading = true
-        _ = await loadOverview()
-        _ = await loadPolicies()
-        _ = await loadModules()
+        async let overview = loadOverview()
+        async let policies = loadPolicies()
+        async let modules: Void = loadModules()
         _ = await loadJobs(page: pageNum)
-        loading = false
+        _ = await (overview, policies, modules)
     }
 
     @MainActor
     @discardableResult
     private func loadOverview() async -> Bool {
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/backup/overview")
+        await overviewRead.run {
+            try await OpsAPI(env: env).get("/ops/backup/overview")
+        } apply: { value in
             overview = value
             overviewFailed = false
-            return true
-        } catch is CancellationError {
-            return false
-        } catch {
+        } failure: { _ in
             overviewFailed = true
-            return false
         }
     }
 
     @MainActor
     @discardableResult
     private func loadPolicies() async -> Bool {
-        policiesLoading = true
-        do {
-            let value: [OpsJSON] = try await OpsAPI(env: env).list("/ops/backup/policies")
+        await policiesRead.run {
+            try await OpsAPI(env: env).list("/ops/backup/policies")
+        } apply: { value in
             policies = value
             policiesFailed = false
-            policiesLoading = false
-            return true
-        } catch is CancellationError {
-            policiesLoading = false
-            return false
-        } catch {
+        } failure: { _ in
             policiesFailed = true
-            policiesLoading = false
-            return false
         }
     }
 
     @MainActor
     private func loadModules() async {
-        do {
-            let value: [OpsJSON] = try await OpsAPI(env: env).list("/ops/backup/modules")
-            moduleCatalog = value
-        } catch {
-            // 模块目录失败时表单仍可打开,仅显示为空,不覆盖已有目录。
-        }
+        await modulesRead.run {
+            try await OpsAPI(env: env).list("/ops/backup/modules")
+        } apply: { moduleCatalog = $0 }
     }
 
     @MainActor
     @discardableResult
     private func loadJobs(page: Int) async -> Bool {
-        jobsLoading = true
-        var query: [String: String] = [
-            "current": String(page),
-            "size": String(pageSize)
-        ]
+        guard !Task.isCancelled else { return false }
+        pageNum = page
+        jobsFailed = false
+        var query = ["current": String(page), "size": String(pageSize)]
         if !kindFilter.isEmpty { query["kind"] = kindFilter }
         if !statusFilter.isEmpty { query["status"] = statusFilter }
         if !policyFilter.isEmpty { query["policyId"] = policyFilter }
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/backup/jobs", query: query)
-            let parsed = OpsPage(value)
+        return await jobsRead.run {
+            try await OpsAPI(env: env).page("/ops/backup/jobs", query: query)
+        } apply: { parsed in
             jobsPage = parsed
             pageNum = parsed.current > 0 ? parsed.current : page
-            jobsFailed = false
-            jobsLoading = false
-            return true
-        } catch is CancellationError {
-            jobsLoading = false
-            return false
-        } catch {
+        } failure: { _ in
             jobsFailed = true
-            jobsLoading = false
-            return false
         }
     }
 
     @MainActor
     private func pollOnce() async {
+        // 切页或手动刷新时，让下一轮轮询接着检查，过期的轮询不能停止新一轮。
+        guard !loading, !Task.isCancelled else { return }
+        let revision = jobsRead.revision
         let jobsOK = await loadJobs(page: pageNum)
+        guard !Task.isCancelled, jobsRead.revision == revision &+ 1 else { return }
         let overviewOK = await loadOverview()
         let policiesOK = await loadPolicies()
+        guard !Task.isCancelled, jobsRead.revision == revision &+ 1 else { return }
         let stillRunning = jobsPage.records.contains { $0.str("status") == "RUNNING" }
         if !jobsOK || !overviewOK || !policiesOK || !stillRunning {
             pollActive = false
@@ -932,12 +918,13 @@ struct OpsBackupView: View {
     @MainActor
     private func runPolicy(_ row: OpsJSON) async {
         guard let id = row.str("id"), !id.isEmpty else { return }
+        let initialPageRequest = jobsRead.revision
         do {
             try await OpsAPI(env: env).postVoid("/ops/backup/policies/\(id)/run")
             OpsToast.success(env, "备份任务已开始,可在执行记录中查看进度")
             _ = await loadOverview()
             _ = await loadPolicies()
-            _ = await loadJobs(page: 1)
+            _ = await loadJobs(page: jobsRead.revision == initialPageRequest ? 1 : pageNum)
             pollActive = true
         } catch is CancellationError {
             return
@@ -959,11 +946,12 @@ struct OpsBackupView: View {
 
     @MainActor
     private func runMigration() async {
+        let initialPageRequest = jobsRead.revision
         do {
             try await OpsAPI(env: env).postVoid("/ops/backup/jobs", body: .object(["kind": .string("MIGRATION")]))
             OpsToast.success(env, "备份任务已开始,可在执行记录中查看进度")
             _ = await loadOverview()
-            _ = await loadJobs(page: 1)
+            _ = await loadJobs(page: jobsRead.revision == initialPageRequest ? 1 : pageNum)
             pollActive = true
         } catch is CancellationError {
             return

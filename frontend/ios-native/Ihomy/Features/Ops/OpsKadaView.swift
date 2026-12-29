@@ -16,11 +16,14 @@ struct OpsKadaView: View {
     @State private var total = 0
     @State private var page = 1
     @State private var pageSize = 20
-    @State private var loading = false
+    @State private var listRead = OpsRead()
+    private var loading: Bool { listRead.loading }
     @State private var failed = false
     @State private var summary: OpsJSON?
     @State private var detail: OpsKadaDetail?
     @State private var detailLoadingId: Int?
+    @State private var summaryRead = OpsRead()
+    @State private var detailRead = OpsRead()
 
     var body: some View {
         let palette = env.theme.palette
@@ -43,12 +46,12 @@ struct OpsKadaView: View {
                             }
                         }
                         HStack(spacing: 8) {
-                            Menu {
-                                Button("全部危险等级") { level = "" }
-                                Button("安全") { level = "0" }
-                                Button("低风险") { level = "1" }
-                                Button("中风险") { level = "2" }
-                                Button("高风险") { level = "3" }
+                            IhomyMenu("危险等级") {
+                                IhomyMenuButton("全部危险等级") { level = "" }
+                                IhomyMenuButton("安全") { level = "0" }
+                                IhomyMenuButton("低风险") { level = "1" }
+                                IhomyMenuButton("中风险") { level = "2" }
+                                IhomyMenuButton("高风险") { level = "3" }
                             } label: {
                                 HStack(spacing: 4) {
                                     Text(levelLabel(Int(level))).font(.caption)
@@ -109,15 +112,14 @@ struct OpsKadaView: View {
             await load(page)
             await loadSummary()
         }
-        .task {
-            await load(1)
-            await loadSummary()
-        }
+        .task { await load(1) }
+        .task { await loadSummary() }
+        .onDisappear { detailRead.invalidate() }
         .sheet(item: $detail) { item in
             OpsKadaDetailSheet(item: item.item, content: item.content) {
                 Task {
-                    await loadSummary()
                     await load(page)
+                    await loadSummary()
                 }
             }
         }
@@ -182,7 +184,7 @@ struct OpsKadaView: View {
                 }
                 .buttonStyle(.plain)
                 Spacer(minLength: 4)
-                if detailLoadingId == id {
+                if detailRead.loading && detailLoadingId == id {
                     ProgressView().controlSize(.small)
                 }
                 OpsIconButton(systemImage: "eye", label: "查看") {
@@ -219,17 +221,15 @@ struct OpsKadaView: View {
 
     @MainActor
     private func loadSummary() async {
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/kada/snippets/summary")
-            summary = value
-        } catch {
-            // 概览失败不阻塞列表
-        }
+        await summaryRead.run {
+            try await OpsAPI(env: env).get("/ops/kada/snippets/summary")
+        } apply: { summary = $0 }
     }
 
     @MainActor
     private func load(_ target: Int) async {
-        loading = true
+        guard !Task.isCancelled else { return }
+        detailRead.invalidate()
         failed = false
         page = target
         var query = ["current": String(target), "size": String(pageSize)]
@@ -237,32 +237,28 @@ struct OpsKadaView: View {
         if !level.isEmpty { query["level"] = level }
         let keyword = q.trimmingCharacters(in: .whitespacesAndNewlines)
         if !keyword.isEmpty { query["q"] = keyword }
-        do {
-            let pageValue = try await OpsAPI(env: env).page("/ops/kada/snippets", query: query)
-            records = pageValue.records
-            total = pageValue.total
-            page = pageValue.current
-        } catch is CancellationError {
-            return
-        } catch {
+        await listRead.run {
+            try await OpsAPI(env: env).page("/ops/kada/snippets", query: query)
+        } apply: { value in
+            records = value.records
+            total = value.total
+            page = value.current
+        } failure: { _ in
             failed = true
             records = []
+            total = 0
         }
-        loading = false
     }
 
     @MainActor
     private func openDetail(_ id: Int) async {
+        guard !Task.isCancelled else { return }
         detailLoadingId = id
-        do {
-            let value: OpsJSON = try await OpsAPI(env: env).get("/ops/kada/snippets/\(id)")
-            detailLoadingId = nil
+        await detailRead.run {
+            try await OpsAPI(env: env).get("/ops/kada/snippets/\(id)")
+        } apply: { value in
             detail = OpsKadaDetail(id: id, item: value.obj("item"), content: value.strOrEmpty("content"))
-        } catch is CancellationError {
-            detailLoadingId = nil
-            return
-        } catch {
-            detailLoadingId = nil
+        } failure: { error in
             OpsToast.error(env, apiMessage(error))
         }
     }

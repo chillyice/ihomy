@@ -362,9 +362,9 @@ struct StoreAccountContent: View {
                     }
                     Spacer(minLength: 8)
                     if (profile.families ?? []).count > 1 {
-                        Menu {
+                        IhomyMenu("切换家庭") {
                             ForEach(profile.families ?? []) { family in
-                                Button(family.name ?? "家庭 #\(family.id)") {
+                                IhomyMenuButton(family.name ?? "家庭 #\(family.id)") {
                                     Task { await switchHousehold(family.id) }
                                 }
                             }
@@ -373,6 +373,7 @@ struct StoreAccountContent: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(palette.brand)
                         }
+                        .disabled(env.switchingFamilyId != nil)
                     }
                     if profile.open == true {
                         TagChip(text: "守护中", tint: palette.green)
@@ -578,9 +579,9 @@ struct StoreAccountContent: View {
                 }
             }
             HStack(spacing: 8) {
-                Menu {
+                IhomyMenu("举报原因") {
                     ForEach(["ABUSE", "PRIVACY", "HARM", "SPAM"], id: \.self) { reason in
-                        Button(reasonLabel(reason)) { reportReason = reason }
+                        IhomyMenuButton(reasonLabel(reason)) { reportReason = reason }
                     }
                 } label: {
                     HStack(spacing: 4) {
@@ -891,15 +892,11 @@ struct StoreAccountContent: View {
     }
 
     private func switchHousehold(_ id: Int64) async {
-        guard id != profile?.familyId else { return }
+        guard !busy, id != profile?.familyId else { return }
         busy = true
         defer { busy = false }
         do {
-            let generation = env.session.sessionGeneration
-            let response: TokenResponse = try await env.api.post("/auth/family/switch", body: FamilySwitchRequest(familyId: id, setDefault: true))
-            guard generation == env.session.sessionGeneration else { return }
-            env.session.applySessionResponse(response)
-            env.resetMobileSessionCaches()
+            guard try await env.switchFamily(to: id, setDefault: true) else { return }
             env.router.reset()
             env.showMobileToast("已切换家庭", style: .success)
         } catch {

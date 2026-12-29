@@ -76,9 +76,9 @@ struct CinemaEditorSheet: View {
                     }
                     HStack(alignment: .top, spacing: 12) {
                         field("类型") {
-                            Menu {
+                            IhomyMenu("视频类型") {
                                 ForEach([("movie", "电影"), ("series", "剧集"), ("other", "视频")], id: \.0) { option in
-                                    Button {
+                                    IhomyMenuButton {
                                         mediaType = option.0
                                     } label: {
                                         if mediaType == option.0 {
@@ -111,10 +111,10 @@ struct CinemaEditorSheet: View {
                     }
                     field("地区") {
                         VStack(alignment: .leading, spacing: 8) {
-                            Menu {
-                                Button("不指定") { region = "" }
+                            IhomyMenu("地区") {
+                                IhomyMenuButton("不指定") { region = "" }
                                 ForEach(regionOptions, id: \.self) { option in
-                                    Button {
+                                    IhomyMenuButton {
                                         region = option
                                     } label: {
                                         if region == option {

@@ -14,7 +14,6 @@ struct MobileMeView: View {
     @State private var family: FamilyInfo?
     @State private var families: [FamilyMembership] = []
     @State private var showFamilySwitch = false
-    @State private var switchingFamilyId: Int64?
     @State private var lightEffectsOn = MobileLightEffects.isEnabled
 
     private var activeLocale: String {
@@ -230,7 +229,7 @@ struct MobileMeView: View {
                         Image(systemName: "checkmark")
                             .font(.system(size: 14))
                             .foregroundStyle(activeColor)
-                    } else if switchingFamilyId == item.familyId {
+                    } else if env.switchingFamilyId == item.familyId {
                         ProgressView().controlSize(.small)
                     }
                 }
@@ -249,6 +248,7 @@ struct MobileMeView: View {
             }
         }
         .buttonStyle(MeRowButtonStyle(isDark: false))
+        .disabled(env.switchingFamilyId != nil)
         .accessibilityLabel(item.name ?? "")
         .accessibilityAddTraits(active ? .isSelected : [])
     }
@@ -586,18 +586,8 @@ struct MobileMeView: View {
     }
 
     private func switchFamily(_ item: FamilyMembership) async {
-        guard switchingFamilyId == nil else { return }
-        let generation = env.session.sessionGeneration
-        switchingFamilyId = item.familyId
-        defer { switchingFamilyId = nil }
         do {
-            let response: TokenResponse = try await env.api.post(
-                "/auth/family/switch",
-                body: FamilySwitchRequest(familyId: item.familyId, setDefault: true)
-            )
-            guard generation == env.session.sessionGeneration else { return }
-            env.session.applySessionResponse(response)
-            env.resetMobileSessionCaches()
+            guard try await env.switchFamily(to: item.familyId, setDefault: true) else { return }
             env.router.reset()
             env.showMobileToast("切换家庭 ✓", style: .success)
             await load()

@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - 通用表单输入
 
@@ -186,9 +187,10 @@ struct MusicNewPlaylistDialog: View {
 struct MusicAlbumUploadSheet: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
-    let files: [MusicSelectedFile]
     let onUploaded: () -> Void
 
+    @State private var choosingFiles = false
+    @State private var files: [URL] = []
     @State private var albumName = ""
     @State private var uploading = false
     @State private var errorText: String?
@@ -201,16 +203,20 @@ struct MusicAlbumUploadSheet: View {
                     if let errorText {
                         ErrorBanner(message: errorText)
                     }
-                    Text("已选择 \(files.count) 个音乐文件，请输入专辑名称：")
-                        .font(.subheadline)
-                        .foregroundStyle(palette.text)
                     MusicFormField(title: "专辑名称 *", placeholder: "专辑名称", text: $albumName)
+                        .disabled(uploading)
+                    Button(files.isEmpty ? "选择音频文件（可多选）" : "重新选择音频文件") { choosingFiles = true }
+                        .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                        .disabled(uploading)
                     VStack(alignment: .leading, spacing: 6) {
-                        ForEach(files) { file in
+                        Text("已选择 \(files.count) 个音乐文件")
+                            .font(.subheadline)
+                            .foregroundStyle(palette.text)
+                        ForEach(files, id: \.self) { file in
                             HStack(spacing: 8) {
                                 Image(systemName: "music.note")
                                     .foregroundStyle(palette.brand)
-                                Text(file.filename)
+                                Text(file.lastPathComponent)
                                     .font(.footnote)
                                     .foregroundStyle(palette.textSecondary)
                                     .lineLimit(1)
@@ -248,17 +254,35 @@ struct MusicAlbumUploadSheet: View {
             }
         }
         .interactiveDismissDisabled(uploading)
+        // 由已打开的专辑表单承载文件选择器，返回时只更新待上传清单。
+        .fileImporter(isPresented: $choosingFiles, allowedContentTypes: [.audio], allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls):
+                guard !urls.isEmpty else { return }
+                files = urls
+                errorText = nil
+            case .failure:
+                errorText = "无法读取所选音频文件，请重新选择。"
+            }
+        }
     }
 
     private func upload() async {
         let trimmed = albumName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !files.isEmpty else { return }
+        guard !uploading, !trimmed.isEmpty, !files.isEmpty else { return }
+        let generation = env.session.sessionGeneration
         uploading = true
         errorText = nil
         defer { uploading = false }
         do {
-            let parts = files.map {
-                MultipartFile(field: "files", filename: $0.filename, mimeType: $0.mimeType, data: $0.data)
+            var parts: [MultipartFile] = []
+            for url in files {
+                guard let file = await MusicSelectedFile.read(url) else {
+                    errorText = "无法读取《\(url.lastPathComponent)》，请重新选择音频文件。"
+                    return
+                }
+                guard !Task.isCancelled, generation == env.session.sessionGeneration else { return }
+                parts.append(MultipartFile(field: "files", filename: file.filename, mimeType: file.mimeType, data: file.data))
             }
             try await env.api.uploadVoid("/music/upload-album", fields: ["album": trimmed], files: parts)
             env.showMobileToast("已上传专辑《\(trimmed)》共 \(files.count) 首", style: .success)

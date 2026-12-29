@@ -15,8 +15,7 @@ struct AlbumSyncDialog: View {
     @State private var selectedDevice: AlbumStorageDevice?
 
     @State private var children: [String: [AlbumSyncNode]] = [:]
-    @State private var loadedPaths: Set<String> = []
-    @State private var loadingPaths: Set<String> = []
+    @State private var browse = DirectoryBrowseRequests()
     @State private var expanded: Set<String> = []
     @State private var checked: Set<String> = []
 
@@ -168,6 +167,7 @@ struct AlbumSyncDialog: View {
                 Spacer(minLength: 0)
                 if step == 2 && !syncing {
                     Button("返回") {
+                        browse = DirectoryBrowseRequests()
                         step = 1
                     }
                     .buttonStyle(AlbumButtonStyle(palette: palette, kind: .ghost))
@@ -261,7 +261,7 @@ struct AlbumSyncDialog: View {
             .padding(.bottom, 12)
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
-                if loadingPaths.contains(rootPath) {
+                if browse.isLoading(rootPath) {
                     HStack(spacing: 8) {
                         ProgressView()
                             .controlSize(.small)
@@ -271,6 +271,8 @@ struct AlbumSyncDialog: View {
                     }
                     .padding(.vertical, 20)
                     .frame(maxWidth: .infinity)
+                } else if let error = browse.error(rootPath) {
+                    ErrorBanner(message: error) { loadChildren(path: rootPath) }
                 } else if let nodes = children[rootPath], nodes.isEmpty {
                     Text("空目录")
                         .font(.system(size: 12))
@@ -281,7 +283,7 @@ struct AlbumSyncDialog: View {
                     ForEach(visibleRows) { row in
                         nodeRow(row)
                         if expanded.contains(row.node.path) {
-                            if loadingPaths.contains(row.node.path) {
+                            if browse.isLoading(row.node.path) {
                                 HStack(spacing: 6) {
                                     ProgressView()
                                         .controlSize(.mini)
@@ -291,8 +293,10 @@ struct AlbumSyncDialog: View {
                                 }
                                 .padding(.leading, CGFloat(row.level + 1) * 18 + 30)
                                 .padding(.vertical, 5)
-                            } else if loadedPaths.contains(row.node.path),
-                                      (children[row.node.path] ?? []).isEmpty {
+                            } else if let error = browse.error(row.node.path) {
+                                ErrorBanner(message: error) { loadChildren(path: row.node.path) }
+                                    .padding(.leading, CGFloat(row.level + 1) * 18)
+                            } else if children[row.node.path]?.isEmpty == true {
                                 Text("空目录")
                                     .font(.system(size: 12))
                                     .foregroundStyle(palette.textTertiary)
@@ -428,42 +432,27 @@ struct AlbumSyncDialog: View {
         syncing = false
         selectedDevice = device
         children = [:]
-        loadedPaths = []
-        loadingPaths = []
+        browse = DirectoryBrowseRequests()
         expanded = []
         checked = []
         progress = nil
         resultMessage = nil
         step = 2
-        let root = rootPath
-        Task { await loadChildren(parent: root) }
+        loadChildren(path: rootPath)
     }
 
-    @MainActor
-    private func loadChildren(parent: String) async {
-        guard !loadingPaths.contains(parent), !loadedPaths.contains(parent) else { return }
-        loadingPaths.insert(parent)
-        defer { loadingPaths.remove(parent) }
-        do {
-            let items: [AlbumStorageBrowseItem] = try await env.api.get(
-                "/storage/browse",
-                query: [
-                    URLQueryItem(name: "deviceId", value: String(deviceId)),
-                    URLQueryItem(name: "path", value: parent)
-                ]
-            )
-            guard !Task.isCancelled else { return }
-            let dirs = items
-                .filter { $0.isDir == true }
-                .map { AlbumSyncNode(path: joinPath(parent, $0.name), name: $0.name) }
-            children[parent] = dirs
-            loadedPaths.insert(parent)
-        } catch {
-            guard !Task.isCancelled else { return }
-            children[parent] = []
-            loadedPaths.insert(parent)
-            let message = apiMessage(error)
-            toastState.show(message.isEmpty ? "浏览目录失败" : message, style: .error)
+    private func loadChildren(path: String) {
+        guard let request = browse.begin(deviceId: deviceId, path: path) else { return }
+        Task { @MainActor in
+            do {
+                let items: [AlbumStorageBrowseItem] = try await env.api.get("/storage/browse", query: request.query)
+                guard browse.finish(request) else { return }
+                children[path] = items.filter { $0.isDir == true }.map {
+                    AlbumSyncNode(path: joinPath(path, $0.name), name: $0.name)
+                }
+            } catch {
+                _ = browse.finish(request, error: apiMessage(error))
+            }
         }
     }
 
@@ -481,9 +470,7 @@ struct AlbumSyncDialog: View {
             return
         }
         expanded.insert(node.path)
-        if !loadedPaths.contains(node.path) && !loadingPaths.contains(node.path) {
-            Task { await loadChildren(parent: node.path) }
-        }
+        loadChildren(path: node.path)
     }
 
     private func toggleChecked(_ path: String) {
