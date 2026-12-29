@@ -53,6 +53,8 @@
 	<string>$(IHOMY_APP_GROUP)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSRemindersFullAccessUsageDescription</key>
+	<string>经你确认后，将选中的家庭提醒和时间复制到指定提醒列表。不会上传系统提醒事项。</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>把你选择导出的日程同步到 ihomy 专用日历，核对并清理本应用创建的日程，避免重复。</string>
 	<key>NSCameraUsageDescription</key>

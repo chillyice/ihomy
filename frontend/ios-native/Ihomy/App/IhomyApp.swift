@@ -39,7 +39,7 @@ struct IhomyApp: App {
     }
 
     private var mayStart: Bool {
-        env.session.isLoggedIn && env.session.accountGate.phase == .ready &&
+        !env.session.isReview && env.session.isLoggedIn && env.session.accountGate.phase == .ready &&
         !env.appLock.requiresLock(for: env.session.user?.id)
     }
 
@@ -47,6 +47,14 @@ struct IhomyApp: App {
         RootView()
             .environment(env)
             .preferredColorScheme(env.theme.preferredColorScheme)
+            .overlay {
+                if env.appLock.enabled && scenePhase != .active {
+                    ZStack {
+                        Color(uiColor: .systemBackground).ignoresSafeArea()
+                        Label("ihomy", systemImage: "lock.fill").font(.headline)
+                    }
+                }
+            }
             .onOpenURL { url in
                 env.handle(url: url)
             }
@@ -59,6 +67,7 @@ struct IhomyApp: App {
                 }
             }
             .task {
+                FamilyShortcut.environment = env
                 env.session.bootstrap()
                 env.theme.refreshAutoMode()
             }
@@ -68,6 +77,7 @@ struct IhomyApp: App {
             }
             .task(id: "\(env.session.familyScopeKey):\(scenePhase == .active):\(mayStart):\(env.session.sessionGeneration)") {
                 guard scenePhase == .active, mayStart else { return }
+                KitchenCountdown.shared.restore(env.session)
                 env.activateAuthenticatedSession()
                 env.session.synchronizeWidgets()
                 await LocalSchedules.shared.activate(session: env.session)

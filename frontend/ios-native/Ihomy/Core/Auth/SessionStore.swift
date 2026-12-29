@@ -258,6 +258,7 @@ final class SessionStore {
 
     private func resetFamilyTasks() {
         guard !isReview else { return }
+        KitchenCountdown.shared.reset()
         KitchenDishTasks.reset()
         LocalSchedules.shared.reset()
     }

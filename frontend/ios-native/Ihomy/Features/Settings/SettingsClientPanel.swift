@@ -41,7 +41,7 @@ struct SettingsClientPanel: View {
         VStack(alignment: .leading, spacing: 16) {
             updateCard(palette: palette)
             gameCacheCard(palette: palette)
-            remindersCard(palette: palette)
+            if !env.session.isReview { remindersCard(palette: palette) }
             backupCard(palette: palette)
             deviceCard(palette: palette)
         }
@@ -206,6 +206,11 @@ struct SettingsClientPanel: View {
                 divider(palette)
 
                 calendarExportRow(palette: palette)
+                if !env.session.isReview && env.session.isLoggedIn {
+                    divider(palette)
+                    ReminderExport()
+                        .id("\(env.session.familyScopeKey):\(env.session.sessionGeneration)")
+                }
 
                 divider(palette)
 

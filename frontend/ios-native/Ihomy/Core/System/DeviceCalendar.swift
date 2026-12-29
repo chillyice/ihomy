@@ -65,8 +65,12 @@ final class DeviceCalendar {
     }
 
     func beginExport(session: SessionStore) async {
+        guard !session.isReview, session.isLoggedIn, session.accountGate.phase == .ready else { return }
+        let generation = session.sessionGeneration
         let scope = session.familyScopeKey
-        guard await requestAccess(), scope == LocalSchedules.activeScope,
+        guard scope == LocalSchedules.activeScope, await requestAccess(),
+              generation == session.sessionGeneration, session.accountGate.phase == .ready,
+              scope == LocalSchedules.activeScope,
               scope == session.familyScopeKey else { return }
         if let owner = defaults.string(forKey: Self.ownerKey), owner != scope {
             clear()

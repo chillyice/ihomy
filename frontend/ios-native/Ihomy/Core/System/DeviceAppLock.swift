@@ -58,6 +58,13 @@ final class DeviceAppLock {
         enabled = value
     }
 
+    func confirmExport(user: Int64?) async -> Bool {
+        guard let user, account == user, !locked else { return false }
+        if !enabled { return true }
+        let verified = await verify("确认将这条家庭提醒复制到系统提醒事项")
+        return verified && account == user && !locked
+    }
+
     func unlock() async {
         guard locked, await verify("解锁 ihomy") else { return }
         locked = false

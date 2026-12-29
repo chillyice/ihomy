@@ -149,6 +149,7 @@ struct ShareInboxView: View {
     @State private var savingFiles = false
     @State private var uploaded = 0
     @State private var attempted = false
+    @State private var pauseRequested = false
     @State private var photoBatch: SharePhotoBatchRecord?
     @State private var localPicked: [PhotosPickerItem] = []
     @State private var loadingLocalPick = false
@@ -164,7 +165,7 @@ struct ShareInboxView: View {
     private static let photoBatchKey = "ihomy:share:photoBatch.v1"
 
     private var currentOwner: String {
-        guard env.session.isLoggedIn, let user = env.session.user, let id = user.id else { return "" }
+        guard !env.session.isReview, env.session.isLoggedIn, let user = env.session.user, let id = user.id else { return "" }
         return "\(id):\(user.familyId ?? 0)"
     }
 
@@ -177,6 +178,14 @@ struct ShareInboxView: View {
     }
 
     var body: some View {
+        if env.session.isReview {
+            Text("演示家庭不使用本机分享收件。")
+        } else {
+            dailyInbox
+        }
+    }
+
+    private var dailyInbox: some View {
         let palette = env.theme.palette
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
@@ -199,7 +208,7 @@ struct ShareInboxView: View {
         .ihomyPageBackground(palette)
         .navigationTitle("分享到家庭")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await loadInbox() }
+        .task { if !env.session.isReview { await loadInbox() } }
         .refreshable { await refresh() }
         .onAppear { isVisible = true }
         .onDisappear { isVisible = false }
@@ -591,6 +600,12 @@ struct ShareInboxView: View {
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: env.layout.isMobileLayout))
                 .disabled(savingText || savingFiles)
                 .opacity(savingText ? 0.55 : 1)
+                if savingFiles && attempted && uploaded + 1 < images.count {
+                    Button(pauseRequested ? "暂停中…" : "暂停") { pauseRequested = true }
+                        .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                        .accessibilityHint("当前照片保存后暂停，可在收件有效期内继续。")
+                        .disabled(pauseRequested)
+                }
                 Spacer(minLength: 0)
             }
             .padding(.top, 12)
@@ -692,20 +707,26 @@ struct ShareInboxView: View {
 
     private func saveImagesLabel(_ count: Int) -> String {
         if savingFiles { return "正在上传 \(uploaded)/\(count)" }
-        if attempted { return "继续上传" }
+        if attempted { return uploaded == count ? "完成保存" : "继续上传剩余 \(max(0, count - uploaded)) 张" }
         return "保存图片"
     }
 
     private func saveImages() async {
         guard let draft = payload, !savingFiles, !savingText, !savingAllDocs, savingDocIndex == nil, savingFamilyIndex == nil else { return }
         let images = draft.images
-        guard !images.isEmpty, currentOwner == draft.owner else { return }
+        guard !images.isEmpty, sharePayloadValid(draft) else { return }
+        guard Date().timeIntervalSince1970 * 1000 - draft.receivedAt < 3_600_000 else {
+            showToast("分享已过期，请重新选择照片。", style: .warning)
+            return
+        }
+        let generation = env.session.sessionGeneration
         guard images.count <= 10 else {
             showToast("最多选择 10 张照片。", style: .warning)
             return
         }
         savingFiles = true
-        defer { savingFiles = false }
+        pauseRequested = false
+        defer { savingFiles = false; pauseRequested = false }
         do {
             var targetId = albumId
             if targetId == nil {
@@ -715,12 +736,13 @@ struct ShareInboxView: View {
                     return
                 }
                 let created: AlbumEntity = try await env.api.post("/album", body: AlbumRequest(name: name, type: "public"))
-                guard sharePayloadValid(draft) else { return }
+                guard generation == env.session.sessionGeneration, sharePayloadValid(draft) else { return }
                 targetId = created.id
                 albumId = created.id
                 pickedAlbumName = name
                 newAlbumName = name
             }
+            guard generation == env.session.sessionGeneration else { throw ShareInboxError.scope }
             guard let target = targetId else { throw ShareInboxError.failed }
             guard sharePayloadValid(draft) else { return }
             if photoBatch == nil || photoBatch?.albumId != target || photoBatch?.strip != strip {
@@ -741,6 +763,7 @@ struct ShareInboxView: View {
             photoBatch = batch
             attempted = true
             for i in batch.done..<images.count {
+                guard !Task.isCancelled, generation == env.session.sessionGeneration else { throw ShareInboxError.scope }
                 guard sharePayloadValid(draft) else { throw ShareInboxError.scope }
                 guard Date().timeIntervalSince1970 * 1000 - draft.receivedAt < 3_600_000 else { throw ShareInboxError.scope }
                 let original = try await readShareFile(images[i], position: i)
@@ -749,6 +772,7 @@ struct ShareInboxView: View {
                     prepared = try await SharePhotoStripper.strip(original)
                 }
                 guard sharePayloadValid(draft) else { throw ShareInboxError.scope }
+                guard !Task.isCancelled, generation == env.session.sessionGeneration else { throw ShareInboxError.scope }
                 let uploadFile = MultipartFile(
                     field: "files",
                     filename: prepared.name,
@@ -761,10 +785,15 @@ struct ShareInboxView: View {
                     files: [uploadFile]
                 )
                 guard sharePayloadValid(draft) else { throw ShareInboxError.scope }
+                guard generation == env.session.sessionGeneration else { throw ShareInboxError.scope }
                 batch.done = i + 1
                 photoBatch = batch
                 savePhotoBatch(batch)
                 uploaded = batch.done
+                if pauseRequested && batch.done < images.count {
+                    showToast("已暂停，请在收到分享后一小时内继续。", style: .success)
+                    return
+                }
             }
             if sharePayloadValid(draft) {
                 await finish(.albumDetail(target), draft: draft)

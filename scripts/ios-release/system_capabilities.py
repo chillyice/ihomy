@@ -21,7 +21,9 @@ def inventory():
                  "AppConfig.apiBaseURL", "AppConfig.serverOrigin", "WidgetCredentials.", "WidgetCenter.",
                  "UNUserNotificationCenter", "registerForRemoteNotifications", "HKHealthStore",
                  "AVCaptureDevice", "AVAudioSession", "Activity.request", "ChatStore.shared",
-                 "WebModuleView(", "CXProvider", "PHPhotoLibrary", "UIApplication.shared")
+                 "WebModuleView(", "CXProvider", "PHPhotoLibrary", "UIApplication.shared",
+                 "FamilyShortcut", "ReminderExport", "KitchenCountdown", "EKEventStore",
+                 "DeviceCalendar.shared", "LocalSchedules.shared", "DailyPush.shared")
     return {
         "appGroupAllTargets": all("group.top.ihomy.app" in item.get("com.apple.security.application-groups", [])
                                   for item in grants),
@@ -30,6 +32,10 @@ def inventory():
         "liveActivities": info.get("NSSupportsLiveActivities") is True and "Activity.request" in daily,
         "widgetEntries": sorted(set(re.findall(r"\b(Ihomy\w+Widget)\(\)", widget))),
         "reminderIntent": "IhomyToggleReminderIntent: AppIntent" in widget,
+        "reminderCopy": bool(info.get("NSRemindersFullAccessUsageDescription")) and
+                        "requestFullAccessToReminders" in check.read(app / "Core/System/ReminderExport.swift"),
+        "kitchenTimerWired": "LiveActivityController.reconcileTimer" in
+                             check.read(app / "Core/System/KitchenCountdown.swift"),
         "shortcutProviderSource": any("AppShortcutsProvider" in check.read(path)
                                       for root in (app, ios / "IhomyWidgets", ios / "Shared")
                                       for path in root.rglob("*.swift")),

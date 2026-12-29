@@ -74,7 +74,7 @@ final class LocalSchedules {
     @ObservationIgnored private var revision = 0
     @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
-    private struct Batch: Decodable {
+    struct Batch: Decodable {
         let items: [ScheduleItem]
         let truncated: Bool?
     }
@@ -105,6 +105,7 @@ final class LocalSchedules {
     }
 
     func activate(session: SessionStore) async {
+        guard !session.isReview else { return }
         guard session.isLoggedIn, session.user?.familyId != nil, session.user?.id != nil else {
             if session.state != .booting { reset() }
             return
@@ -124,11 +125,13 @@ final class LocalSchedules {
     }
 
     func setNotifications(_ enabled: Bool, session: SessionStore) async {
+        guard !session.isReview else { return }
+        let generation = session.sessionGeneration
         let scope = session.familyScopeKey
         guard scope == Self.activeScope else { return }
         if enabled {
             let allowed = await IhomyNotify.ensureAuthorization()
-            guard scope == Self.activeScope else { return }
+            guard generation == session.sessionGeneration, scope == Self.activeScope else { return }
             if !allowed {
                 status = "请在系统设置中允许通知后重试。"
                 return
@@ -148,6 +151,7 @@ final class LocalSchedules {
 
     /// 写入成功后合并同一批变更，避免快速连点生成多轮网络和通知请求。
     func didWrite(_ path: String, session: SessionStore) {
+        guard !session.isReview else { return }
         guard let module = path.split(separator: "/").first,
               ["plan", "task", "reminder", "anniversary", "book", "loan", "finance", "item"].contains(String(module))
         else { return }

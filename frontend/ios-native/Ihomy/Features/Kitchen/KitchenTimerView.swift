@@ -1,5 +1,4 @@
 import SwiftUI
-import UserNotifications
 import UIKit
 
 /// 厨房计时卡片:对齐 Web `KitchenTimer.vue`(仅登录且账号带家庭时显示)。
@@ -11,23 +10,17 @@ struct KitchenTimerView: View {
     /// 菜谱详情页传入"菜名 + 步骤"文本,计时菜单可分享。
     var recipe: String? = nil
 
-    @State private var untilMs: Double = 0
+    private var untilMs: Double { KitchenCountdown.shared.end(for: env.session) }
     @State private var nowMs: Double = Date().timeIntervalSince1970 * 1000
     @State private var showMenu = false
     @State private var minutes = 15
-    @State private var didRestore = false
-
-    private let storageKey = "ihomy:kitchenTimer"
-    private let notificationID = "ihomy-kitchen-timer"
-    private let maxRestoreMs: Double = 6 * 60 * 60 * 1000
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var palette: ThemePalette { env.theme.palette }
     private var isMobile: Bool { env.layout.isMobileLayout }
 
-    private var owner: String {
-        guard env.session.isLoggedIn, let id = env.session.user?.id, let familyId = env.session.user?.familyId else { return "" }
-        return "\(id):\(familyId)"
-    }
+    private var owner: String { KitchenCountdown.identity(env.session) }
 
     private var remainingText: String {
         let secs = max(0, Int(ceil((untilMs - nowMs) / 1000)))
@@ -36,7 +29,8 @@ struct KitchenTimerView: View {
 
     var body: some View {
         let palette = self.palette
-        HStack(spacing: 10) {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             HStack(spacing: 5) {
                 Image(systemName: "timer")
                     .font(.system(size: 13, weight: .semibold))
@@ -44,14 +38,12 @@ struct KitchenTimerView: View {
                     .font(.system(size: 13, weight: .semibold))
             }
             .foregroundStyle(palette.textSecondary)
-            if isMobile {
-                Spacer(minLength: 0)
-            } else {
-                Spacer(minLength: 10)
-            }
+            if !typeSize.isAccessibilitySize { Spacer(minLength: isMobile ? 0 : 10) }
             if untilMs > 0 {
                 Text(remainingText)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.title3.bold())
+                    .accessibilityLabel("厨房计时剩余")
+                    .accessibilityValue(remainingText.replacingOccurrences(of: ":", with: " 分 ") + " 秒")
                     .monospacedDigit()
                     .foregroundStyle(palette.brand)
                 Button("取消计时") {
@@ -77,7 +69,7 @@ struct KitchenTimerView: View {
                     .background(palette.backgroundSecondary.opacity(0.55), in: Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("更多操作")
+            .accessibilityLabel("设置厨房计时或分享菜谱")
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
@@ -89,8 +81,10 @@ struct KitchenTimerView: View {
         )
         .shadow(color: palette.isWarm ? WarmPaper.shadow(palette) : Color.black.opacity(0.05), radius: 10, x: 0, y: 6)
         .accessibilityElement(children: .contain)
-        .task {
-            restoreIfNeeded()
+        .transaction { if reduceMotion { $0.disablesAnimations = true } }
+        .task(id: owner) {
+            guard !owner.isEmpty else { return }
+            KitchenCountdown.shared.restore(env.session)
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 1_000_000_000)
                 if Task.isCancelled { break }
@@ -125,12 +119,14 @@ struct KitchenTimerView: View {
                             .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("减少一分钟")
                     .disabled(untilMs > 0 || minutes <= 1)
                     .opacity(untilMs > 0 || minutes <= 1 ? 0.4 : 1)
                     TextField("15", value: $minutes, format: .number)
                         .keyboardType(.numberPad)
+                        .accessibilityLabel("计时时长，单位分钟")
                         .multilineTextAlignment(.center)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.body.weight(.semibold))
                         .foregroundStyle(palette.text)
                         .frame(maxWidth: .infinity, minHeight: 38)
                         .background(palette.backgroundSecondary.opacity(0.35), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
@@ -151,6 +147,7 @@ struct KitchenTimerView: View {
                             .background(palette.backgroundSecondary.opacity(0.55), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("增加一分钟")
                     .disabled(untilMs > 0 || minutes >= 360)
                     .opacity(untilMs > 0 || minutes >= 360 ? 0.4 : 1)
                 }
@@ -182,89 +179,25 @@ struct KitchenTimerView: View {
         .presentationDetents([.height(230)])
     }
 
-    // MARK: - 计时逻辑
-
-    private func restoreIfNeeded() {
-        guard !didRestore else { return }
-        didRestore = true
-        guard !owner.isEmpty else { return }
-        guard let state = UserDefaults.standard.dictionary(forKey: storageKey),
-              let storedOwner = state["owner"] as? String,
-              storedOwner == owner,
-              let end = (state["end"] as? NSNumber)?.doubleValue else {
-            return
-        }
-        let now = Date().timeIntervalSince1970 * 1000
-        if end > now && end <= now + maxRestoreMs {
-            untilMs = end
-            nowMs = now
-        } else {
-            UserDefaults.standard.removeObject(forKey: storageKey)
-        }
-    }
-
-    private func persist() {
-        if untilMs > 0 {
-            UserDefaults.standard.set(["owner": owner, "end": untilMs], forKey: storageKey)
-        } else {
-            UserDefaults.standard.removeObject(forKey: storageKey)
-        }
-    }
-
     private func startTimer(minutes value: Int) {
-        guard !owner.isEmpty, value >= 1, value <= 360 else { return }
-        let now = Date().timeIntervalSince1970 * 1000
-        nowMs = now
-        untilMs = now + Double(value) * 60_000
-        persist()
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        scheduleNotification()
+        guard !owner.isEmpty else { return }
+        nowMs = Date().timeIntervalSince1970 * 1000
+        KitchenCountdown.shared.start(value, env: env)
+        if !reduceMotion { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     }
 
     private func stopTimer() {
-        untilMs = 0
-        nowMs = Date().timeIntervalSince1970 * 1000
-        persist()
-        cancelNotification()
+        guard untilMs > 0 else { return }
+        KitchenCountdown.shared.reset()
     }
 
     private func checkExpiry(announce: Bool) {
-        let now = Date().timeIntervalSince1970 * 1000
-        nowMs = now
-        guard untilMs > 0, untilMs <= now else { return }
-        untilMs = 0
-        persist()
-        cancelNotification()
+        nowMs = Date().timeIntervalSince1970 * 1000
+        guard untilMs > 0, untilMs <= nowMs else { return }
+        stopTimer()
         if announce {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
             env.showMobileToast("厨房计时已到", style: .success)
         }
-    }
-
-    private func scheduleNotification() {
-        let remaining = max(1, (untilMs - Date().timeIntervalSince1970 * 1000) / 1000)
-        let center = UNUserNotificationCenter.current()
-        Task {
-            let granted = (try? await center.requestAuthorization(options: [.alert, .sound])) ?? false
-            guard granted else {
-                await MainActor.run {
-                    env.showMobileToast("后台通知不可用，请保持应用在前台。", style: .warning)
-                }
-                return
-            }
-            center.removePendingNotificationRequests(withIdentifiers: [notificationID])
-            let content = UNMutableNotificationContent()
-            content.title = "ihomy"
-            content.body = "厨房计时已到"
-            content.sound = .default
-            content.userInfo = ["link": "/kitchen"]
-            let trigger = UNTimeIntervalNotificationTrigger(timeInterval: remaining, repeats: false)
-            let request = UNNotificationRequest(identifier: notificationID, content: content, trigger: trigger)
-            try? await center.add(request)
-        }
-    }
-
-    private func cancelNotification() {
-        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [notificationID])
     }
 }

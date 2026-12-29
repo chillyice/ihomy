@@ -134,7 +134,23 @@ struct IhomyTodayView: View {
             }
 
             Spacer(minLength: 0)
-
+            if family == .systemLarge && entry.loggedIn {
+                HStack(spacing: 16) {
+                    if let url = URL(string: "ihomy://book?new=1") {
+                        Link(destination: url) {
+                            Label(IhomyL10n.t("记一笔", "Record"), systemImage: "plus.circle")
+                        }
+                    }
+                    if let url = URL(string: "ihomy://wish?shopping=1") {
+                        Link(destination: url) {
+                            Label(IhomyL10n.t("购物清单", "Shopping"), systemImage: "cart")
+                        }
+                    }
+                }
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(IhomyWidgetStyle.primary(scheme))
+                .lineLimit(1)
+            }
             IhomyWidgetFooter(text: ihomyUpdatedText(entry.updatedAt))
         }
         .padding(14)
@@ -147,7 +163,7 @@ struct IhomyTodayView: View {
 struct IhomyTodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "IhomyToday", provider: IhomyTodayProvider()) { entry in
-            IhomyTodayView(entry: entry)
+            IhomyTodayView(entry: entry).privacySensitive()
         }
         .configurationDisplayName(IhomyL10n.t("今日概览", "Today"))
         .description(IhomyL10n.t("农历、天气与最近的日程。", "Lunar date, weather and upcoming plans."))
@@ -159,6 +175,7 @@ struct IhomyTodayWidget: Widget {
 
 @available(iOS 17.0, *)
 struct IhomyToggleReminderIntent: AppIntent {
+    static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
     static var title: LocalizedStringResource = "完成提醒"
     static var description = IntentDescription("在家今天的提醒")
 
@@ -169,9 +186,9 @@ struct IhomyToggleReminderIntent: AppIntent {
 
     init() {}
 
-    init(key: String) {
+    init(key: String, scope: String) {
         self.key = key
-        self.scope = IhomyPrefs.scope
+        self.scope = scope
     }
 
     func perform() async throws -> some IntentResult {
@@ -187,6 +204,7 @@ struct IhomyToggleReminderIntent: AppIntent {
                 date: String(parts[2]),
                 token: token
             )
+            guard scope == IhomyPrefs.scope else { return .result() }
             await IhomyWidgetStore.syncAll()
         }
         return .result()
@@ -195,6 +213,7 @@ struct IhomyToggleReminderIntent: AppIntent {
 
 
 struct IhomyReminderEntry: TimelineEntry {
+    let scope: String
     let date: Date
     let loggedIn: Bool
     let items: [IhomyOccurrence]
@@ -203,7 +222,7 @@ struct IhomyReminderEntry: TimelineEntry {
 
 struct IhomyReminderProvider: TimelineProvider {
     func placeholder(in context: Context) -> IhomyReminderEntry {
-        IhomyReminderEntry(date: Date(), loggedIn: true,
+        IhomyReminderEntry(scope: "", date: Date(), loggedIn: true,
                             items: IhomyTodayProvider().placeholder(in: context).items,
                             updatedAt: Date().timeIntervalSince1970 * 1000)
     }
@@ -217,10 +236,14 @@ struct IhomyReminderProvider: TimelineProvider {
     }
 
     private func load() -> IhomyReminderEntry {
-        IhomyReminderEntry(
+        let scope = IhomyPrefs.scope
+        let rows = IhomyWidgetStore.readCache("reminder")
+        let visible = !scope.isEmpty && scope == IhomyPrefs.scope && IhomyWidgetStore.storeSnapshotVisible
+        return IhomyReminderEntry(
+            scope: scope,
             date: Date(),
-            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
-            items: IhomyWidgetStore.readCache("reminder"),
+            loggedIn: visible,
+            items: visible ? rows : [],
             updatedAt: IhomyPrefs.updatedAt("reminder")
         )
     }
@@ -243,7 +266,7 @@ struct IhomyReminderView: View {
 
             Spacer(minLength: 4)
 
-            if !entry.loggedIn {
+            if !entry.loggedIn || (!entry.scope.isEmpty && entry.scope != IhomyPrefs.scope) {
                 IhomyWidgetEmpty(text: ihomySignInText())
             } else if entry.items.isEmpty {
                 IhomyWidgetEmpty(text: ihomyLoadingText())
@@ -258,7 +281,7 @@ struct IhomyReminderView: View {
                             HStack(spacing: 6) {
                                 IhomyOccurrenceRow(item: item)
                                 if #available(iOSApplicationExtension 17.0, *) {
-                                    Button(intent: IhomyToggleReminderIntent(key: item.key)) {
+                                    Button(intent: IhomyToggleReminderIntent(key: item.key, scope: entry.scope)) {
                                         Image(systemName: "circle")
                                             .font(.system(size: 12, weight: .regular))
                                             .foregroundStyle(IhomyWidgetStyle.secondary(scheme).opacity(0.7))
@@ -286,7 +309,7 @@ struct IhomyReminderView: View {
 struct IhomyReminderWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "IhomyReminder", provider: IhomyReminderProvider()) { entry in
-            IhomyReminderView(entry: entry)
+            IhomyReminderView(entry: entry).privacySensitive()
         }
         .configurationDisplayName(IhomyL10n.t("今日提醒", "Reminders"))
         .description(IhomyL10n.t("今天的提醒与待办,可直接勾选。", "Today's reminders and tasks, checkable from the home screen."))
@@ -383,7 +406,7 @@ struct IhomyCountdownView: View {
 struct IhomyCountdownWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "IhomyCountdown", provider: IhomyCountdownProvider()) { entry in
-            IhomyCountdownView(entry: entry)
+            IhomyCountdownView(entry: entry).privacySensitive()
         }
         .configurationDisplayName(IhomyL10n.t("纪念日倒计时", "Countdown"))
         .description(IhomyL10n.t("离下一个纪念日还有几天。", "Days until the next anniversary."))
@@ -506,7 +529,7 @@ struct IhomyBookView: View {
 struct IhomyBookWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "IhomyBook", provider: IhomyBookProvider()) { entry in
-            IhomyBookView(entry: entry)
+            IhomyBookView(entry: entry).privacySensitive()
         }
         .configurationDisplayName(IhomyL10n.t("记账本月", "Monthly budget"))
         .description(IhomyL10n.t("本月支出、收入与结余。", "This month's spending, income and balance."))
