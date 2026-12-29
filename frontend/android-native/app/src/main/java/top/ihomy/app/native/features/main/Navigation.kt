@@ -54,7 +54,7 @@ sealed interface NativeRoute {
     data class Chat(val peerId: Long? = null) : NativeRoute
     data object Kitchen : NativeRoute
     data object KitchenIngredients : NativeRoute
-    data class RecipeDetail(val recipeId: Long) : NativeRoute
+    data class RecipeDetail(val recipeId: Long, val fromTag: Boolean = false) : NativeRoute
     data class RecipeEdit(val recipeId: Long? = null) : NativeRoute
     data object StorageFiles : NativeRoute
     data class Health(val tab: String? = null, val metric: String? = null) : NativeRoute
@@ -126,8 +126,16 @@ object NativeRoutes {
             }
             return
         }
+        // Replace a standalone resolver rather than reopening it when the user leaves the guide.
+        if (target is NativeRoute.RecipeDetail && target.fromTag && current is NativeRoute.Web &&
+            current.path.startsWith("/n/")
+        ) {
+            stack[stack.lastIndex] = target
+            return
+        }
         if (current == target) return
         val back = when (current) {
+            is NativeRoute.RecipeDetail -> current.copy(fromTag = false)
             is NativeRoute.Book -> if (current.intent != null) NativeRoute.Book("book") else current
             is NativeRoute.Wish -> NativeRoute.Wish()
             is NativeRoute.AlbumList -> NativeRoute.AlbumList()

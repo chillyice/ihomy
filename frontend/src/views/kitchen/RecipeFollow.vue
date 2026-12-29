@@ -210,6 +210,7 @@ const props = defineProps({
   ingredients: { type: Array, required: true },
   equipment: { type: Array, required: true },
   restored: Object,
+  tapAction: { type: String, default: '' },
   start: { type: Number, default: 0 },
 })
 const emit = defineEmits(['close', 'save', 'finish'])
@@ -496,6 +497,8 @@ onMounted(() => {
   document.addEventListener('visibilitychange', onVisibility)
   window.addEventListener('pagehide', background)
   wake()
+  if (props.tapAction === 'COOK') toggleReading()
+  if (props.tapAction === 'LESSON') playClip('video')
 })
 onBeforeUnmount(() => {
   clearInterval(dishTick)

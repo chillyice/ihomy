@@ -103,6 +103,7 @@
     </template>
 
     <template #footer>
+      <TouchBind v-if="kind === 'ANNIVERSARY' && record && !readOnly" kind="ANNIVERSARY" :id="record.id" />
       <el-button v-if="record && isLoggedIn && !readOnly" type="danger" plain @click="$emit('delete', { kind, record })">{{
         $t('schedule.detail.delete')
       }}</el-button>
@@ -122,6 +123,7 @@
 </template>
 
 <script setup>
+import TouchBind from '@/components/TouchBind.vue'
 // 只读详情 + 计划子任务维护(子任务接口沿用 planApi,写侧不出现第二入口)
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'

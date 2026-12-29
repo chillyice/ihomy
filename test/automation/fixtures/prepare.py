@@ -126,7 +126,7 @@ if not args.core_only:
 (out / "verify.sql").write_text("\n".join(checks) + """
 INSERT INTO fixture_guard SELECT COUNT(*)=9 FROM sys_user WHERE email LIKE 'qa-%@automation.invalid';
 INSERT INTO fixture_guard SELECT COUNT(*)=4 FROM content_diary WHERE id BETWEEN 73001 AND 73004 AND family_id=73001;
-INSERT INTO fixture_guard SELECT COUNT(*)=137 FROM information_schema.tables WHERE table_schema='ihomy' AND table_type='BASE TABLE';
+INSERT INTO fixture_guard SELECT COUNT(*)=140 FROM information_schema.tables WHERE table_schema='ihomy' AND table_type='BASE TABLE';
 INSERT INTO fixture_guard SELECT COUNT(*)=1 FROM sys_user_role u JOIN sys_role r ON r.id=u.role_id WHERE u.user_id=73005 AND u.family_id IS NULL AND r.role_code='OPS';
 INSERT INTO fixture_guard SELECT COUNT(*)=1 FROM family_apply WHERE id=73001 AND user_id=73009 AND status='PENDING';
 SELECT COUNT(*) AS passed_sql_checks FROM fixture_guard;

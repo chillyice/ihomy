@@ -22,6 +22,10 @@ def check_bundle(info, signed, profile, team, bundle_id, version, build):
     if not profile["Entitlements"].get("beta-reports-active"):
         raise ValueError(f"{bundle_id} missing App Store distribution entitlement")
     for entitlements in (profile["Entitlements"], signed):
+        if bundle_id == "top.ihomy.app":
+            formats = entitlements.get("com.apple.developer.nfc.readersession.formats", [])
+            if not info.get("NFCReaderUsageDescription", "").strip() or not isinstance(formats, list) or "TAG" not in formats:
+                raise ValueError("Check NFC Tag Reading in the main app signature and provisioning profile")
         if (
             entitlements.get("com.apple.developer.team-identifier") != team
             or entitlements.get("application-identifier") != f"{team}.{bundle_id}"

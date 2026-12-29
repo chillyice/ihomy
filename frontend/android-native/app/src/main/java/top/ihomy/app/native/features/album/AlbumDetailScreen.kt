@@ -852,6 +852,9 @@ internal fun AlbumDetailContent(
                             horizontalArrangement = Arrangement.spacedBy(if (device.isPhone) 6.dp else 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
+                            if (!selectMode && !readOnly) {
+                                top.ihomy.app.nativeclient.features.touch.TouchBind("ALBUM", albumId.toString())
+                            }
                             if (selectMode) {
                                 Text(
                                     text = selectSummary,

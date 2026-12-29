@@ -32,7 +32,7 @@ def prepare(out, prefix=None, fingerprint=None, apns=False):
         web.mkdir()
     if prefix:
         ent["com.apple.developer.associated-domains"] = ["applinks:" + HOST]
-        detail = {"appIDs": [prefix + "." + APP], "components": [{"/": p} for p in PATHS]}
+        detail = {"appIDs": [prefix + "." + APP], "components": [{"/": p} for p in PATHS] + [{"/": "/n/" + "?" * 22}]}
         (web / "apple-app-site-association").write_text(
             json.dumps({"applinks": {"details": [detail]}}, indent=2), encoding="utf-8")
     if apns:

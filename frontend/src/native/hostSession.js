@@ -40,6 +40,11 @@ export async function hostSession(action, sentToken = '', _reserved = null, plan
   const android = androidChannel()
   const request = { id: ++sequence, action, sentToken }
   if (action === 'mealAlerts') request.plan = plan
+  if (action.startsWith('touch')) {
+    request.code = plan?.code || ''
+    request.overwrite = plan?.overwrite === true
+    if (action === 'touchCook') request.recipeId = plan?.recipeId
+  }
   let timeout
   try {
     const response = apple
@@ -52,10 +57,10 @@ export async function hostSession(action, sentToken = '', _reserved = null, plan
     const reply = await Promise.race([
       response,
       new Promise((_, reject) => {
-        timeout = setTimeout(() => reject(new Error('Host session timed out')), 20000)
+        timeout = setTimeout(() => reject(new Error('Host session timed out')), action.startsWith('touch') ? 70000 : 20000)
       }),
     ])
-    if (action === 'mealDevice' || action === 'mealAlerts') return reply
+    if (action === 'mealDevice' || action === 'mealAlerts' || action.startsWith('touch')) return reply
     if (action === 'logout') return null
     if (action === 'back') return reply?.handled === true
     if (!reply?.accessToken || !reply.user?.id) throw new Error('Host session unavailable')

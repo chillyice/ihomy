@@ -271,6 +271,7 @@ private fun DetailMeta(
                     fontSize = 15.sp,
                 )
             }
+            if (video.sharedFrom == null) top.ihomy.app.nativeclient.features.touch.TouchBind("VIDEO", video.id.toString())
             CinemaShareMenu(video.id.toString(), video.title, video.year, video.poster) { message ->
                 Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             }

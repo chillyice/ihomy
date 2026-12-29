@@ -63,6 +63,8 @@
 	<string>用于解锁应用、保险箱、已开启保护的记账本和个人健康页，确认导出提醒或填充登录密码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>选择要分享的照片，或在你开启自动备份后读取授权范围内的新照片。</string>
+	<key>NFCReaderUsageDescription</key>
+	<string>当你选择读取或写入时，使用 NFC 打开家庭内容或将一碰即达链接写到标签。</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>用于语音消息、通话、录制菜谱讲解和步骤视频、语音跟做，以及你主动录制并提交转写的语音。</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

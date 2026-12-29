@@ -19,6 +19,6 @@
 
 1. Apple 主 App ID 核对 Push Notifications 与 Associated Domains，按启用范围重新签发描述文件。确认 App ID Prefix，勿直接假定与 Team ID 相同。APNs 密钥仅挂载到日常后端，外部配置 ihomy.apns 下 team-id、key-id、key-file、storage-salt（独立随机至少 32 字节的 Base64）、enabled。仅在验证完成后开启。确认 HTTP/2 出口和独立 Redis，禁止任何审核实例复用。关闭时先停止分发。
 2. 在仓库外新目录生成候选文件。按需使用 `python -B scripts/ios-release/prepare_links.py <新目录> --apns --app-prefix <已核对前缀> --android-sha256 <发布证书大写冒号分隔指纹>`，三个选项独立。脚本只做格式检查，不核验归属。Android 使用实际分发签名证书，不能用备案 SHA-1 替代。
-3. 核对并合并网站已有声明。仅在 ihomy.top 通过 HTTPS 直接返回 /.well-known/apple-app-site-association 与 /.well-known/assetlinks.json，JSON、200、无登录或重定向，不能返回 SPA。仅接管 /album、/chat、/kitchen、/notification 精确入口。系统可能把带参数的同路径也交给 App，客户端拒绝执行。审核域名、邀请和找回密码不在声明中。
+3. 核对并合并网站已有声明。仅在 ihomy.top 通过 HTTPS 直接返回 /.well-known/apple-app-site-association 与 /.well-known/assetlinks.json，JSON、200、无登录或重定向，不能返回 SPA。接管 /album、/chat、/kitchen、/notification 精确入口，以及 /n/ 后跟 22 位标签码的入口。Android 主清单另含 /n/ 的 NDEF 与 HTTPS 过滤器，iOS 主应用需开启 NFC Tag Reading 并刷新签名配置。系统可能把带参数的同路径也交给 App，客户端拒绝执行。审核域名、邀请和找回密码不在声明中。
 4. 生成 Xcode 工程后仅主应用 Release 使用 IHOMY_RELEASE_ENTITLEMENTS 指向候选文件，启用推送另传 IHOMY_PUSH_FLAG=IHOMY_DAILY_PUSH。不要全局覆盖 CODE_SIGN_ENTITLEMENTS。核验实际归档签名、环境和扩展。Android 候选清单经确认后合入 app/src/release/AndroidManifest.xml，检查最终合并结果。
 5. 同一候选包真机验证拒绝授权、本地提醒、两类开关、静音、前后台、冷启动、跨账号与家庭、退出断网、设备标识更新、屏蔽、审核实例断网和双向无投递。验证四条链接、第三方域、审核域、未登录与未安装。记录版本和构建号。禁止使用真实家庭数据测试审核。

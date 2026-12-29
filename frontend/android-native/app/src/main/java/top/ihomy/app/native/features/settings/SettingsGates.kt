@@ -56,6 +56,7 @@ private val gatePaths by lazy {
 
 internal fun isPathEnabled(gates: FeatureGates, path: String): Boolean {
     val route = path.substringBefore('?').substringBefore('#')
+    if (route.startsWith("/n/")) return isModuleEnabled(gates, "touch")
     val hit = gatePaths.firstOrNull { (prefix, _) -> route == prefix || route.startsWith("$prefix/") }
     return hit == null || isModuleEnabled(gates, hit.value)
 }

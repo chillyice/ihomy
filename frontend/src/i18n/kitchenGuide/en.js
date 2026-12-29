@@ -87,6 +87,8 @@ export default {
     failed: 'Voice control unavailable. Check your microphone and speech service, then retry.',
     idle: 'Mic turned off after three minutes without a command.',
     noVoice: 'Unable to read aloud. Check installed voices and media volume.',
+    readUnavailable: 'This browser cannot read aloud. Step through manually or use the mobile app.',
+    tapRead: 'Your browser blocked automatic speech. Tap “Read aloud” to try again.',
     retryCommand: 'Please repeat your command, starting with Chef.',
     unclear: 'Try saying “Next step” or “Repeat”.',
     manual: 'Tap the play button to start playback.',

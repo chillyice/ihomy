@@ -20,6 +20,7 @@
         <p v-if="album.description" class="album-desc">{{ album.description }}</p>
       </div>
       <div class="album-head-actions">
+        <TouchBind v-if="!selectMode && !readOnly && !currentShareToken && currentAlbumId" kind="ALBUM" :id="currentAlbumId" />
         <template v-if="selectMode">
           <span class="select-count">{{ selectSummary }}</span>
           <el-button :disabled="batchDeleting || moveDialog.moving" @click="selectAllPhotos">{{ t('common.selectAll') }}</el-button>
@@ -371,6 +372,7 @@
 </template>
 
 <script setup>
+import TouchBind from '@/components/TouchBind.vue'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { albumApi, photoApi, audienceApi } from '@/api'

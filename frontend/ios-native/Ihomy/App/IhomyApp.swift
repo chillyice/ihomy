@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreNFC
 
 @main
 struct IhomyApp: App {
@@ -91,10 +92,13 @@ struct IhomyApp: App {
                 env.handle(url: url)
             }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-                if let url = activity.webpageURL,
+                // Background NFC activities may supply the NDEF URI instead of a webpageURL.
+                let payload = activity.ndefMessagePayload.records.first?.wellKnownTypeURIPayload()
+                if let url = activity.webpageURL ?? payload,
                    !env.session.isReview,
-                   ["/album", "/chat", "/kitchen", "/notification"].contains(url.path),
-                   url.absoluteString == "https://ihomy.top" + url.path {
+                   (["/album", "/chat", "/kitchen", "/notification"].contains(url.path) &&
+                    url.absoluteString == "https://ihomy.top" + url.path) ||
+                    TouchLink.code(url.absoluteString, origin: AppConfig.serverOrigin.absoluteString) != nil {
                     env.handle(url: url)
                 }
             }

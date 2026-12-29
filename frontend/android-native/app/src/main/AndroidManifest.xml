@@ -17,6 +17,8 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- 通话/相机为可选硬件:没有摄像头的设备仍可装,视频通话自动降级语音 -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
@@ -88,6 +90,18 @@
             android:supportsPictureInPicture="true"
             android:theme="@style/Theme.IhomyNative"
             android:windowSoftInputMode="adjustResize">
+            <!-- 旧版 Android 分发 NDEF，Android 16+ 通过已验证的 HTTPS 链接分发。 -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="https" android:host="ihomy.top" android:pathPrefix="/n/" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="ihomy.top" android:pathPrefix="/n/" />
+            </intent-filter>
             <!-- 启动入口由下面四个 launcher activity-alias 提供,MainActivity 自身不挂 LAUNCHER -->
             <!-- 与旧壳一致的自定义 scheme 深链:ihomy://reset-password?token=... / login?register=1 / privacy -->
             <intent-filter>

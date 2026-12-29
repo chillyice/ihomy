@@ -89,6 +89,7 @@ fun WebContainerScreen(
     title: String,
     onBack: () -> Unit,
     onPathChanged: (String) -> Unit = {},
+    onTouchCook: ((Long) -> Boolean)? = null,
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
@@ -100,6 +101,7 @@ fun WebContainerScreen(
     val automatic by env.themeStore.autoMode.collectAsState()
     val url = remember(path) { AppConfig.webUrl(path) }
     val origin = remember { AppConfig.webOrigin }
+    val touchReader = remember(url) { top.ihomy.app.nativeclient.features.touch.TouchReader() }
 
     var webView by remember(url) { mutableStateOf<WebView?>(null) }
     var loading by remember(url) { mutableStateOf(true) }
@@ -290,7 +292,27 @@ fun WebContainerScreen(
                                     val request = runCatching { JSONObject(message.data.orEmpty()) }.getOrNull()
                                     if (request != null) scope.launch {
                                         if (!isCurrent(view)) return@launch
-                                        if (request.optString("action") in setOf("mealDevice", "mealAlerts")) {
+                                        if (request.optString("action") == "touchCook") {
+                                            val current = view.url.orEmpty()
+                                            val code = request.optString("code")
+                                            val id = request.optString("recipeId").toLongOrNull()
+                                            val allowed = current.startsWith("$origin/") && view.isShown && errorText == null &&
+                                                code.matches(Regex("[A-Za-z0-9_-]{22}")) && Uri.parse(current).path == "/n/$code" &&
+                                                generation == env.session.sessionGeneration && env.session.isLoggedIn
+                                            val result = when {
+                                                !allowed || id == null || id <= 0 || onTouchCook == null -> "fallback"
+                                                onTouchCook(id) -> "ok"
+                                                else -> "hidden"
+                                            }
+                                            reply.postMessage(JSONObject().put("id", request.optLong("id")).put("status", result).toString())
+                                        } else if (request.optString("action").startsWith("touch")) {
+                                            touchReader.request(view, origin, request, valid = {
+                                                val current = view.url.orEmpty()
+                                                isCurrent(view) && view.isShown && !loading && errorText == null &&
+                                                    current.startsWith("$origin/") && Uri.parse(current).path == "/touch" &&
+                                                    generation == env.session.sessionGeneration && env.session.isLoggedIn
+                                            }, reply = { reply.postMessage(it) })
+                                        } else if (request.optString("action") in setOf("mealDevice", "mealAlerts")) {
                                             val current = view.url.orEmpty()
                                             val target = current.startsWith("$origin/") && Uri.parse(current).path == "/kitchen/meal" &&
                                                 generation == env.session.sessionGeneration && env.session.isLoggedIn
@@ -415,6 +437,7 @@ fun WebContainerScreen(
 
                             override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
                                 if (isCurrent(view) && url != null && url.startsWith("$origin/")) {
+                                    if (Uri.parse(url).path != "/touch") touchReader.cancel()
                                     currentPath = url.removePrefix(origin).substringBefore('#')
                                     onPathChanged(currentPath)
                                 }
@@ -474,6 +497,7 @@ fun WebContainerScreen(
                     },
                     onReset = null,
                     onRelease = { released ->
+                        touchReader.cancel()
                         if (webView === released) webView = null
                         released.destroy()
                     },
@@ -550,6 +574,7 @@ fun WebContainerScreen(
 
     DisposableEffect(url) {
         onDispose {
+            touchReader.cancel()
             prepare?.cancel()
             fileChooserCallback?.onReceiveValue(null)
             fileChooserCallback = null

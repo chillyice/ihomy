@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.TouchTagMapper">
+    <select id="mine" resultType="com.ihomy.entity.TouchTag">
+        SELECT id,code,title,theme,glyph,enabled,revision,opens,recent,JSON_LENGTH(payload) AS target_count
+        FROM family_touch_tag
+        WHERE family_id=#{family} AND created_by=#{owner} AND deleted=0
+        <if test="before != null">AND id &lt; #{before}</if>
+        <if test="query != null and query != ''">AND LOCATE(#{query},title)>0</if>
+        ORDER BY id DESC LIMIT 33
+    </select>
+    <select id="find" resultType="com.ihomy.entity.TouchTag">
+        SELECT * FROM family_touch_tag WHERE code=#{code} AND family_id=#{family} AND deleted=0
+    </select>
+    <insert id="create">
+        INSERT INTO family_touch_tag
+            (family_id,created_by,code,title,note,theme,glyph,cover_index,payload,enabled,recent)
+        VALUES (#{row.familyId},#{row.createdBy},#{row.code},#{row.title},#{row.note},#{row.theme},
+                #{row.glyph},#{row.coverIndex},#{row.payload},#{row.enabled},JSON_ARRAY())
+    </insert>
+    <update id="replace">
+        UPDATE family_touch_tag SET title=#{row.title},note=#{row.note},theme=#{row.theme},
+            glyph=#{row.glyph},cover_index=#{row.coverIndex},payload=#{row.payload},enabled=#{row.enabled},
+            deleted=#{row.deleted},revision=revision+1,updated_at=NOW()
+        WHERE family_id=#{row.familyId} AND created_by=#{row.createdBy} AND code=#{row.code}
+          AND revision=#{row.revision} AND deleted=0
+    </update>
+    <update id="visit">
+        UPDATE family_touch_tag SET opens=opens+1,
+            recent=JSON_ARRAY_INSERT(JSON_REMOVE(recent,'$[7]'),'$[0]',UNIX_TIMESTAMP())
+        WHERE family_id=#{family} AND code=#{code} AND revision=#{revision} AND enabled=1 AND deleted=0
+    </update>
+</mapper>

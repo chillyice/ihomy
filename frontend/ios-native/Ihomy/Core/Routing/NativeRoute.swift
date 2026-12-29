@@ -191,6 +191,7 @@ enum ModuleCatalog {
             HomeModule(id: "achievement", title: "成就", icon: "medal", route: .achievements),
             HomeModule(id: "vault", title: "保险箱", icon: "lock", route: .vault),
             HomeModule(id: "health", title: "健康", icon: "heart.text.square", route: .health),
+            HomeModule(id: "touch", title: "一碰即达", icon: "wave.3.right.circle", route: .web(path: "/touch", title: "一碰即达")),
             HomeModule(id: "weather", title: "天气", icon: "cloud.sun", route: .weather),
             HomeModule(id: "chat", title: "聊天室", icon: "bubble.left.and.bubble.right", route: .chat),
             HomeModule(id: "tools", title: "工具箱", icon: "wrench.and.screwdriver", route: .tools)

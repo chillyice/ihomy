@@ -61,7 +61,10 @@ class MainActivity : ComponentActivity() {
             // Only exact public entry points may arrive via verified website links.
             val website = data.scheme.equals("https", true) || data.scheme.equals("http", true)
             val allowed = !website || listOf("/album", "/chat", "/kitchen", "/notification")
-                .any { raw == "https://ihomy.top$it" }
+                .any { raw == "https://ihomy.top$it" } ||
+                top.ihomy.app.nativeclient.features.touch.TouchLink.code(
+                    raw, top.ihomy.app.nativeclient.core.config.AppConfig.webOrigin,
+                ) != null
             if (allowed && (!coldStart || deepLinkRaw != raw)) {
                 deepLinkRaw = raw
                 deepLinkTick++

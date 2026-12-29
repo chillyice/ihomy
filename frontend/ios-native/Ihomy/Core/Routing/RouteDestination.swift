@@ -166,7 +166,12 @@ struct RouteDestination: View {
         case .privacy:
             PrivacyView()
         case .web(let path, let title):
-            WebModuleView(path: path, title: title)
+            if (path == "/touch" || path.hasPrefix("/touch?") || path.hasPrefix("/n/")) &&
+                !WarmFeatureGateVisibility.isVisible(featureId: "touch", userId: env.session.user?.id) {
+                Text(MobileLocale.t("此功能已在本机隐藏", "Hidden on this device", locale: Locale.current))
+            } else {
+                WebModuleView(path: path, title: title)
+            }
         }
     }
 

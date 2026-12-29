@@ -1173,3 +1173,18 @@ export const healthApi = {
   // 导出:长表 CSV(睡眠/分期/样本),直接回文件流;失败时后端仍回 JSON,由 saveBlobResponse 识别
   exportCsv: (params) => request.get('/health/export', { params, responseType: 'blob', timeout: 0 }),
 }
+
+export const touchApi = {
+  mine: (query = '', before) => request.get('/touch/mine', { params: { query, before } }),
+  choices: (kind, query = '', before) => request.get('/touch/choices', { params: { kind, query, before } }),
+  choice: (kind, id) => request.get('/touch/choice', { params: { kind, id } }),
+  manage: (code) => request.post('/touch/manage', { code }),
+  save: (draft) => request.post('/touch/save', draft),
+  change: (command) => request.post('/touch/change', command),
+  open: (code, revision) => request.post('/touch/open', { code, revision }),
+  stations: (familyId) => request.get('/touch/stations', { params: { familyId } }),
+  start: (familyId, name) => request.post('/touch/start', { familyId, name }),
+  poll: (channel) => request.post('/touch/poll', channel),
+  stop: (channel) => request.post('/touch/stop', channel),
+  send: (data) => request.post('/touch/send', data),
+}

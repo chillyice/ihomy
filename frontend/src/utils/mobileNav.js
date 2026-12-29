@@ -77,6 +77,7 @@ const PAGE_TITLE_KEYS = {
   '/tree': 'tree.title',
   '/item': 'mobile.title.item',
   '/kitchen': 'kitchen.title',
+  '/touch': 'touch.title',
   '/library': 'library.title',
   '/settings': 'settings.title',
   '/ops': 'mobile.title.ops',
@@ -104,6 +105,7 @@ const isFormPath = (path) => /(^|\/)(edit|new)(\/|$)/.test(path)
 
 // 带子路由的路径前缀规则:按数组顺序取首个命中(与原先 if 链同序),表单态与详情态文案不同
 const PREFIX_TITLE_RULES = [
+  { prefix: '/n/', key: () => 'touch.title' },
   { prefix: '/blog/', key: (p) => (isFormPath(p) ? 'mobile.title.blogEdit' : 'mobile.title.blogDetail') },
   { prefix: '/diary', key: (p) => (isFormPath(p) ? 'mobile.title.diaryWrite' : 'diary.title') },
   { prefix: '/album/', key: () => 'mobile.title.albumDetail' },

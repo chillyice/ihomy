@@ -555,12 +555,18 @@ private fun RouteScreen(
     onHome: () -> Unit,
     openWeb: (String, String) -> Unit,
 ) = key(route) {
+    val routeGates by rememberUpdatedState(LocalNavGates.current)
     when (route) {
         is NativeRoute.Web -> WebContainerScreen(
             path = route.path,
             title = route.title,
             onBack = onBack,
             onPathChanged = LocalWebPathChanged.current,
+            onTouchCook = { id ->
+                val enabled = isPathEnabled(routeGates, "/kitchen/recipe/$id")
+                if (enabled) onPush(NativeRoute.RecipeDetail(id, fromTag = true))
+                enabled
+            },
         )
         is NativeRoute.Share -> ShareInboxScreen(
             refreshKey = route.receivedAt,
@@ -758,6 +764,7 @@ private fun RouteScreen(
         is NativeRoute.RecipeDetail -> LocalRecipeHost.current.invoke {
             RecipeDetailScreen(
                 recipeId = route.recipeId,
+                fromTag = route.fromTag,
                 onBack = onBack,
                 onOpenWeb = openWeb,
                 onEdit = { onPush(NativeRoute.RecipeEdit(route.recipeId)) },

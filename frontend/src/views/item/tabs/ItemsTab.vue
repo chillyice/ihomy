@@ -88,6 +88,7 @@
     <div v-if="it.position" class="item-description">{{ it.position }}</div>
     <div class="item-path">{{ placePath(it) || $t('windowTools.noAnchor') }}</div>
     <div class="item-ops" @click.stop>
+      <TouchBind v-if="!selectMode && !it.sharedFrom && !it.shared" kind="ITEM" :id="it.id" compact />
       <el-button v-if="!selectMode || canSeePlan(it)" text type="primary" @click="$emit('locate', it)">{{
         $t(levelOf(it) !== 'text' ? 'windowTools.reviewLocation' : 'windowTools.readNote')
       }}</el-button>
@@ -108,6 +109,7 @@
 </template>
 
 <script setup>
+import TouchBind from '@/components/TouchBind.vue'
 import { computed, ref } from 'vue'
 import { placePath, canEditItem, canSeePlan, levelOf, checkReason } from '../itemLocation'
 import { useI18n } from 'vue-i18n'

@@ -167,6 +167,12 @@ enum WebRouteResolver {
             return search || map ? .itemAction(search: search, map: map) : .item
         case "timer":
             return .kitchen
+        case "touch":
+            return parts.count == 1 ? web("/touch") : nil
+        case "n":
+            guard parts.count == 2, TouchLink.validCode(String(parts[1])),
+                  components?.query == nil, components?.fragment == nil else { return nil }
+            return web(path)
         case "kitchen":
             if parts.count == 2, parts[1] == "ingredients" { return .kitchenIngredients }
             if parts.count >= 3, parts[1] == "recipe" {

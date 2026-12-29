@@ -532,6 +532,9 @@ struct AlbumDetailView: View {
                 if !children.isEmpty {
                     AlbumViewToggle(mode: $childView, gridTitle: "方块视图", listTitle: "列表视图")
                 }
+                if !readOnly && token.isEmpty {
+                    TouchBindButton(kind: "ALBUM", id: String(album.id))
+                }
                 if isMapped && !readOnly && env.session.isOwner {
                     hButton("刷新", symbol: "arrow.clockwise", loading: refreshing, palette: palette, disabled: refreshing) {
                         guard !refreshing else { return }

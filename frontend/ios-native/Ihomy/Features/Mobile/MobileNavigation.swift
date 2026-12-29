@@ -105,6 +105,7 @@ enum MobileNavigation {
         "tree": "/tree",
         "item": "/item",
         "kitchen": "/kitchen",
+        "touch": "/touch",
         "library": "/library",
         "settings": "/settings",
         "ops": "/ops",
@@ -140,6 +141,7 @@ enum MobileNavigation {
         "item": "mappin.and.ellipse",
         "chat": "bubble.left.and.bubble.right",
         "kitchen": "fork.knife",
+        "touch": "wave.3.right.circle",
         "library": "book",
         "settings": "gearshape",
         "ops": "desktopcomputer",
@@ -508,6 +510,7 @@ enum MobileNavigation {
         case "/tree": return "家庭成员"
         case "/item": return "物品定位"
         case "/kitchen": return "厨房"
+        case "/touch": return "一碰即达"
         case "/library": return "书架"
         case "/settings": return "设置"
         case "/ops": return "运维管理"

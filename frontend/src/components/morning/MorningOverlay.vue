@@ -271,7 +271,11 @@ const context = () => ({
   isChild: isChild.value,
   inCall: callStore.inCall,
   routeMeta: route.meta,
-  targetedEntry: windowTheme.value && (route.name !== 'Home' || !!route.hash || Object.keys(route.query).length > 0),
+  targetedEntry:
+    route.name === 'Touch' ||
+    route.name === 'TouchOpen' ||
+    window.history.state?.touchEntry === route.path ||
+    (windowTheme.value && (route.name !== 'Home' || !!route.hash || Object.keys(route.query).length > 0)),
   busy: isBusyScreen(),
   hidden: typeof document !== 'undefined' && document.visibilityState !== 'visible',
 })

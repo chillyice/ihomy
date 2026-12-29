@@ -115,6 +115,8 @@ const routes = [
     meta: { requiresAuth: true, parent: '/settings?tab=storage' },
   },
   { path: '/item', name: 'Item', component: () => import('@/views/item/Item.vue'), meta: { public: true } },
+  { path: '/touch', name: 'Touch', component: () => import('@/views/touch/Touch.vue'), meta: { requiresAuth: true } },
+  { path: '/n/:code', name: 'TouchOpen', component: () => import('@/views/touch/TouchOpen.vue'), meta: { requiresAuth: true } },
   { path: '/kitchen/meal', name: 'KitchenMeal', component: () => import('@/views/kitchen/Meal.vue') },
   { path: '/kitchen', name: 'Kitchen', component: () => import('@/views/kitchen/Kitchen.vue'), meta: { public: true } },
   { path: '/kitchen/ingredients', name: 'Ingredient', component: () => import('@/views/kitchen/Ingredient.vue'), meta: { public: true } },

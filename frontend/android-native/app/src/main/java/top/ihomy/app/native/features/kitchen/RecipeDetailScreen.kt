@@ -71,6 +71,7 @@ import top.ihomy.app.nativeclient.core.net.ApiError
 @Composable
 fun RecipeDetailScreen(
     recipeId: Long,
+    fromTag: Boolean = false,
     onBack: () -> Unit,
     onOpenWeb: (String, String) -> Unit,
     onEdit: () -> Unit,
@@ -151,6 +152,18 @@ fun RecipeDetailScreen(
         history?.registerTimer()
         following = target.copy(restored = saved)
     }
+    var tagConsumed by androidx.compose.runtime.saveable.rememberSaveable(recipeId) { mutableStateOf(false) }
+    LaunchedEffect(history, fromTag) {
+        if (fromTag && !tagConsumed && history != null && steps.isNotEmpty()) {
+            val generation = env.session.sessionGeneration
+            history.sync()
+            if (generation == env.session.sessionGeneration && following == null && env.session.isLoggedIn) {
+                saved = history.read(steps.size, count)
+                tagConsumed = true
+                begin(FollowStart(saved?.step ?: 0, readOnStart = true))
+            }
+        }
+    }
     fun persist(value: CookingState) {
         history?.save(value)
         saved = value.takeIf { it.step >= 0 }
@@ -192,6 +205,7 @@ fun RecipeDetailScreen(
                     }
                 }
                 if (loggedIn) {
+                    top.ihomy.app.nativeclient.features.touch.TouchBind("RECIPE", recipeId.toString())
                     KitchenTimerCard(recipeText = timerText?.takeIf { it.isNotBlank() })
                 }
                 val hasIngredients = ingredients.isNotEmpty()

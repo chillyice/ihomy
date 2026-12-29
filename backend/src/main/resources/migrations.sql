@@ -5249,3 +5249,65 @@ INSERT IGNORE INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUE
 ('item_operation_status', 'PENDING', '提交中'),
 ('item_operation_status', 'SAVED', '已保存'),
 ('item_operation_status', 'UNDONE', '已撤销');
+
+-- 一碰即达：只保存资源引用，访问时复核权限。
+CREATE TABLE IF NOT EXISTS `family_touch_tag` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `family_id` BIGINT NOT NULL,
+  `created_by` BIGINT NOT NULL,
+  `code` CHAR(22) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '标签随机码，与芯片 UID 无关',
+  `title` VARCHAR(64) NOT NULL,
+  `note` VARCHAR(480) NOT NULL DEFAULT '' COMMENT '卡片留言，纯文本',
+  `theme` TINYINT NOT NULL DEFAULT 0,
+  `glyph` VARCHAR(16) NOT NULL DEFAULT '',
+  `cover_index` TINYINT NOT NULL DEFAULT -1 COMMENT '引用目标封面，-1 使用主题',
+  `payload` JSON NOT NULL COMMENT '有序目标引用，不存任意跳转地址',
+  `enabled` TINYINT NOT NULL DEFAULT 1,
+  `revision` BIGINT NOT NULL DEFAULT 1,
+  `opens` BIGINT NOT NULL DEFAULT 0,
+  `recent` JSON NOT NULL COMMENT '最近八次有效打开时间，不记人员或设备',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `deleted` TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_touch_code` (`code`),
+  KEY `idx_touch_mine` (`family_id`,`created_by`,`deleted`,`id` DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='一碰即达家庭标签';
+
+INSERT IGNORE INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`) VALUES
+('qrcode-generator', 'NPM', 'qrcode-generator', '2.0.4', 'MIT', 'https://github.com/kazuhikoarase/qrcode-generator', '离线生成家庭标签二维码', 'FULL'),
+('jsQR', 'NPM', 'jsqr', '1.4.0', 'Apache-2.0', 'https://github.com/cozmo/jsQR', '本机识别家庭标签二维码', 'FULL');
+
+INSERT INTO `sys_home_module` (`code`, `title`, `icon`, `path`, `category`, `position`, `sort_order`, `enabled`)
+SELECT 'touch','一碰即达','icon-touch','/touch','life','left',16,1
+WHERE NOT EXISTS (SELECT 1 FROM `sys_home_module` WHERE `code`='touch' AND `family_id` IS NULL);
+
+-- 一碰即达：按当前家庭分页选择可见内容。
+SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
+  WHERE table_schema=DATABASE() AND table_name='family_recipe' AND index_name='idx_touch_picker'),
+  'SELECT 1', 'ALTER TABLE `family_recipe` ADD KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
+  WHERE table_schema=DATABASE() AND table_name='family_item' AND index_name='idx_touch_picker'),
+  'SELECT 1', 'ALTER TABLE `family_item` ADD KEY `idx_touch_picker` (`family_id`, `id` DESC)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
+  WHERE table_schema=DATABASE() AND table_name='family_anniversary' AND index_name='idx_touch_picker'),
+  'SELECT 1', 'ALTER TABLE `family_anniversary` ADD KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
+  WHERE table_schema=DATABASE() AND table_name='content_diary' AND index_name='idx_touch_picker'),
+  'SELECT 1', 'ALTER TABLE `content_diary` ADD KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
+  WHERE table_schema=DATABASE() AND table_name='content_video' AND index_name='idx_touch_picker'),
+  'SELECT 1', 'ALTER TABLE `content_video` ADD KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
+  WHERE table_schema=DATABASE() AND table_name='content_photo_album' AND index_name='idx_touch_picker'),
+  'SELECT 1', 'ALTER TABLE `content_photo_album` ADD KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
+  WHERE table_schema=DATABASE() AND table_name='content_book' AND index_name='idx_touch_picker'),
+  'SELECT 1', 'ALTER TABLE `content_book` ADD KEY `idx_touch_picker` (`family_id`, `deleted`, `status`, `id` DESC)');
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

@@ -49,6 +49,7 @@ struct KitchenRecipeDetailView: View {
                         .padding(.top, 30)
                 } else if let recipe {
                     headerCard(recipe, palette: palette)
+                        TouchBindButton(kind: "RECIPE", id: recipeId)
                         .padding(.top, isCompact ? 14 : 20)
                     if !steps.isEmpty {
                         HStack {
@@ -98,7 +99,14 @@ struct KitchenRecipeDetailView: View {
         .task {
             guard !didLoad else { return }
             didLoad = true
+            let fromTag = env.router.pendingTaggedRecipe == recipeId
+            let generation = env.session.sessionGeneration
+            if fromTag { env.router.pendingTaggedRecipe = nil }
             await load()
+            if fromTag, !Task.isCancelled, env.session.sessionGeneration == generation,
+               guide == nil, !steps.isEmpty, env.session.isLoggedIn {
+                guide = KitchenGuideStart(index: saved?.step ?? 0, restored: saved, readOnStart: true)
+            }
         }
         .refreshable {
             await load()

@@ -474,6 +474,7 @@ private fun ColumnScope.DetailMetaContent(
             )
         }
     }
+    if (loggedIn) top.ihomy.app.nativeclient.features.touch.TouchBind("MEDIA", work.id)
     if (!work.originalTitle.isNullOrBlank()) {
         Spacer(Modifier.height(6.dp))
         Text(

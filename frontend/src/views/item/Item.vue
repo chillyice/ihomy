@@ -31,6 +31,11 @@
     </section>
     <template v-else>
       <!-- 户型图主面板(常驻:工具栏 + 画布 + 编辑侧栏 + 弹窗) -->
+      <TouchItems
+        v-if="route.query.tap === 'OPEN' && (route.query.box || route.query.itemId)"
+        :key="[user.userInfo?.id, user.userInfo?.familyId, route.fullPath].join('/')"
+        @locate="showLocation"
+      />
       <FloorPlanPanel
         :key="[user.userInfo?.id, user.userInfo?.familyId, user.userInfo?.role].join('/')"
         ref="panelRef"
@@ -114,6 +119,7 @@ import { sameId } from './itemLocation'
 import HousesTab from './tabs/HousesTab.vue'
 import RoomsTab from './tabs/RoomsTab.vue'
 import FurnituresTab from './tabs/FurnituresTab.vue'
+import TouchItems from './TouchItems.vue'
 import ItemsTab from './tabs/ItemsTab.vue'
 import FloorPlanPanel from './panels/FloorPlanPanel.vue'
 

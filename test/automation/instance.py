@@ -45,7 +45,7 @@ def local_engine():
 
 
 def prepare(garden_schema):
-    # The hosted layout job checks the 137 ihomy tables without the separate games repository.
+    # The hosted layout job checks the ihomy tables without the separate games repository.
     if garden_schema is not None and not garden_schema.is_file():
         sys.exit(f"Garden DDL missing: {garden_schema}. Supply --garden-schema PATH.")
     for subdir in ("init", "secrets", "uploads", "backups", "logs"):

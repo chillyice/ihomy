@@ -9,12 +9,13 @@
         :recipe-id="String(recipe.id)"
         :steps="steps"
         :start="following"
+        :tap-action="tapAction"
         :restored="restored"
         @save="persist"
         @finish="finish"
         :ingredients="ingredients"
         :equipment="equipment"
-        @close="following = null"
+        @close="closeGuide"
       />
       <!-- 顶部:封面 + 基础信息 -->
       <div class="recipe-header paper-surface">
@@ -52,6 +53,7 @@
             >
             <el-button v-if="saved" text size="large" @click="restart">{{ $t('kitchen.guide.restartCooking') }}</el-button>
           </div>
+          <TouchBind kind="RECIPE" :id="recipe.id" />
           <div v-if="canEdit" class="actions">
             <el-button size="small" @click="$router.push(`/kitchen/recipe/${recipe.id}/edit`)">
               <el-icon><Edit /></el-icon> {{ $t('kitchen.edit') }}
@@ -154,6 +156,7 @@
 </template>
 
 <script setup>
+import TouchBind from '@/components/TouchBind.vue'
 import { defineAsyncComponent, computed, ref, onMounted, watch, onBeforeUnmount } from 'vue'
 import { recipeRows, recipeStep, hasStep, asIngredient, clockText } from './recipeSteps'
 import { assetUrl } from '@/utils/assetUrl'
@@ -181,6 +184,12 @@ const loading = ref(false)
 
 const detail = ref(null)
 const following = ref(null)
+const tapAction = ref('')
+let firstLoad = true
+function closeGuide() {
+  following.value = null
+  tapAction.value = ''
+}
 function solo(event) {
   detail.value?.querySelectorAll('audio,video').forEach((el) => {
     if (el !== event?.target) el.pause()
@@ -279,7 +288,30 @@ watch(
       api: userPrefApi,
       current: () => account.value === uid && family.value === f,
     })
-    refreshProgress()
+    const intent = firstLoad ? route.query.tap : null
+    firstLoad = false
+    const store = historyStore
+    refreshProgress().then(() => {
+      if (
+        store !== historyStore ||
+        following.value !== null ||
+        !steps.value.length ||
+        document.hidden ||
+        route.path !== '/kitchen/recipe/' + r.id
+      )
+        return
+      if (intent === 'COOK') {
+        tapAction.value = 'COOK'
+        follow(saved.value?.step ?? 0)
+      } else if (intent === 'LESSON') {
+        const clip = steps.value.findIndex((row) => row.video_url)
+        if (clip < 0) ElMessage.info($t('touch.noLesson'))
+        else {
+          tapAction.value = 'LESSON'
+          follow(clip)
+        }
+      }
+    })
   },
   { flush: 'sync' },
 )
@@ -289,6 +321,7 @@ onMounted(() => {
   window.addEventListener('online', refreshProgress)
 })
 onBeforeUnmount(() => {
+  historyStore = undefined
   document.removeEventListener('visibilitychange', refreshProgress)
   window.removeEventListener('online', refreshProgress)
 })

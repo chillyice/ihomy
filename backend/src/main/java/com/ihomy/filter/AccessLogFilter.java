@@ -124,7 +124,7 @@ public class AccessLogFilter extends OncePerRequestFilter {
 
     /** 请求体描述:JSON/文本=捕获内容;表单=参数表;multipart=提示;其余=略 */
     private static boolean isPrivateExchange(String path) {
-        return "/chat".equals(path) || path.startsWith("/chat/")
+        return path.startsWith("/touch/") || "/chat".equals(path) || path.startsWith("/chat/")
                 || path.equals("/ai/chat") || path.equals("/ai/image") || path.equals("/ai/transcribe");
     }
 

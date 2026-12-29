@@ -7,6 +7,7 @@ struct KitchenGuideStart: Identifiable {
     let index: Int
     var media: String?
     var restored: CookingState?
+    var readOnStart = false
     var id: Int { index }
 }
 
@@ -23,6 +24,7 @@ struct KitchenRecipeFollow: View {
     private let dishScope: String
     private let switchDish: ((String) -> Bool)?
     private let resumeMic: Bool
+    @State private var readOnAppear: Bool
     private let onSave: (CookingState) -> Void
     private let restoredStep: Int?
     @State private var index: Int
@@ -51,6 +53,7 @@ struct KitchenRecipeFollow: View {
          equipment: [KitchenRecipeEquipment], start: KitchenGuideStart, onSave: @escaping (CookingState) -> Void,
          resumeMic: Bool = false, switchDish: ((String) -> Bool)? = nil) {
         self.resumeMic = resumeMic
+        _readOnAppear = State(initialValue: start.readOnStart)
         self.switchDish = switchDish
         self.onSave = onSave
         restoredStep = start.restored?.step
@@ -133,6 +136,7 @@ struct KitchenRecipeFollow: View {
             if (restoredStep ?? 0) != index { onSave(snapshot) }
             if phase == .active { speech.resume(); probe.resume() }
             updateBlock()
+            readTaggedStepIfReady()
             env.layout.holdRecipeShell(layoutOwner)
             if originalIdle == nil { originalIdle = UIApplication.shared.isIdleTimerDisabled }
             UIApplication.shared.isIdleTimerDisabled = true
@@ -168,8 +172,15 @@ struct KitchenRecipeFollow: View {
             }
         }
         .onChange(of: phase) { _, next in
-            if next == .active { speech.resume(); probe.resume(); tick() }
-            else { probe.leaveForeground(background: next == .background); speech.leaveForeground(background: next == .background) }
+            if next == .active {
+                speech.resume()
+                probe.resume()
+                tick()
+                readTaggedStepIfReady()
+            } else {
+                probe.leaveForeground(background: next == .background)
+                speech.leaveForeground(background: next == .background)
+            }
         }
         .onChange(of: index) { _, _ in answers.reset() }
         .onChange(of: speech.microphone) { _, _ in answers.reset() }
@@ -525,6 +536,14 @@ struct KitchenRecipeFollow: View {
             output = playing
             updateBlock()
         })
+    }
+
+    // A cold launch from the system banner can present the guide before the scene is active.
+    private func readTaggedStepIfReady() {
+        guard readOnAppear, phase == .active, !resumeMic else { return }
+        readOnAppear = false
+        speech.reading = true
+        readStep()
     }
 
     private func readStep() {

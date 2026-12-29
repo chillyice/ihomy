@@ -319,13 +319,14 @@ export function useRecipeSpeech(language, voice, onCommand, parse = cookCommand)
     stopSpeech()
     dropEngine()
     speaking.value = true
-    function finish(failed) {
+    if (notice.value === voice('tapRead')) message('')
+    function finish(failed, reason = 'noVoice') {
       clearTimeout(speechTimeout)
       utterance = null
       speaking.value = false
       if (failed) {
         reading.value = false
-        message('noVoice')
+        message(reason)
       }
       onEnd?.()
       schedule()
@@ -347,8 +348,8 @@ export function useRecipeSpeech(language, voice, onCommand, parse = cookCommand)
           clearTimeout(speechTimeout)
           next(rest.slice(chunk.length).trimStart())
         }
-        part.onerror = () => {
-          if (part === utterance) finish(true)
+        part.onerror = (event) => {
+          if (part === utterance) finish(true, event?.error === 'not-allowed' ? 'tapRead' : 'noVoice')
         }
         speechTimeout = setTimeout(
           () => {
@@ -359,9 +360,12 @@ export function useRecipeSpeech(language, voice, onCommand, parse = cookCommand)
           12000 + chunk.length * 700,
         )
         window.speechSynthesis.speak(part)
-      } catch {
-        finish(true)
+      } catch (error) {
+        finish(true, error?.name === 'NotAllowedError' ? 'tapRead' : 'noVoice')
       }
+    }
+    if (typeof window.SpeechSynthesisUtterance !== 'function' || typeof window.speechSynthesis?.speak !== 'function') {
+      return finish(true, 'readUnavailable')
     }
     next(text.trim())
   }

@@ -235,6 +235,7 @@ struct LibraryBookDetailPanel: View {
                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 .disabled(updating)
             }
+            if !book.readOnly { TouchBindButton(kind: "BOOK", id: String(bookId)) }
             if canEditBook {
                 Button("编辑") {
                     if let onEdit {

@@ -35,6 +35,8 @@
     "item": "/item",
     "storage-files": "/storage/files",
     "kitchen": "/kitchen",
+    "touch": "/touch",
+    "touch-receive": "/touch?receive=1",
     "kitchen-ingredients": "/kitchen/ingredients",
     "recipe-new": "/kitchen/recipe/new",
     "recipe-view": "/kitchen/recipe/73001",

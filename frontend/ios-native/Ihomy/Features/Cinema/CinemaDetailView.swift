@@ -180,6 +180,9 @@ struct CinemaDetailView: View {
                     .foregroundStyle(palette.textSecondary)
             }
             CinemaAudienceFlowLayout(spacing: 8) {
+                if familyVideo?.sharedFrom == nil {
+                    TouchBindButton(kind: familyVideo == nil ? "MEDIA" : "VIDEO", id: itemId)
+                }
                 if let video = familyVideo {
                     Text(video.mediaTypeLabel)
                     if let language = video.language, !language.isEmpty { Text(language) }

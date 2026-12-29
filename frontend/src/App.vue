@@ -51,6 +51,7 @@
     </template>
     <WindowDesk
       v-if="
+        !touchScreen &&
         routeReady &&
         !isHostedPage &&
         desk.enabled &&
@@ -66,7 +67,15 @@
       :plan="desk.plan"
     />
     <PawTrail
-      v-if="!isHostedPage && !gate.locked && routeReady && desk.enabled && route.name !== 'Wallpaper' && route.name !== 'Homestead'"
+      v-if="
+        !touchScreen &&
+        !isHostedPage &&
+        !gate.locked &&
+        routeReady &&
+        desk.enabled &&
+        route.name !== 'Wallpaper' &&
+        route.name !== 'Homestead'
+      "
     />
     <div
       v-if="!gate.locked && route.name === 'Home' && appStore.loadFailed && !userStore.mustChangePassword"
@@ -86,9 +95,11 @@
     <!-- 网页端新版本提示(仅 Web):线上 dist 已更新就提示刷新,别让 PWA 预缓存拖着跑旧 bundle -->
     <WebUpdateBanner v-if="!isHostedPage && !isNative && routeReady" />
     <!-- 全局聊天浮窗(懒加载,内部自守卫:登录且非独立页);儿童模式不显示 -->
-    <ChatFloat v-if="!recipeShell && !isHostedPage && !gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild" />
+    <ChatFloat
+      v-if="!touchScreen && !recipeShell && !isHostedPage && !gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild"
+    />
     <!-- 上次在做:窄窗口电脑的续做浮卡 -->
-    <LastDoingFloat v-if="!recipeShell && !isHostedPage && showDoingFloat" />
+    <LastDoingFloat v-if="!touchScreen && !recipeShell && !isHostedPage && showDoingFloat" />
     <!-- 1:1 通话覆盖层(懒加载,内部自守卫登录态) -->
     <CallOverlay v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps" />
     <!-- 应用内更新弹窗(仅原生壳):懒加载,Web 端永不加载 Capacitor 运行时 -->
@@ -180,6 +191,9 @@ const userStore = useUserStore()
 const gate = useAgreement(userStore, () => {
   // 签署前的首页请求可能仍在等待 40322。丢弃旧请求，切到自家首页后再由外壳初始化。
   appStore.reset()
+  // 带着 NFC / 二维码进入时保留原目标，协议解锁后由标签页重新校验。
+  const entry = router.currentRoute.value
+  if (entry.name === 'TouchOpen' || entry.name === 'Touch') return
   if (!isHostedPage) return openCachedHome()
 })
 function declineAgreement() {
@@ -191,6 +205,7 @@ const themeStore = useThemeStore()
 const floatsStore = useFloatsStore()
 const desk = useWindowDeskStore()
 const route = useRoute()
+const touchScreen = computed(() => route.name === 'Touch' || route.name === 'TouchOpen')
 const gardenAvailable = computed(
   () =>
     (devGardenReview || localGardenReview) &&

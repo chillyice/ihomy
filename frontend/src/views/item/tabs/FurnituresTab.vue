@@ -23,6 +23,7 @@
       </el-select>
     </template>
     <template #icon="{ row }">
+      <TouchBind v-if="!row.shared" kind="BOX" :id="row.id" compact />
       <svg viewBox="0 0 24 24" class="furn-ico-sm" aria-hidden="true">
         <component :is="pt.tag" v-for="(pt, i) in furnitureIcon(row.type)" :key="i" v-bind="pt.attrs" />
       </svg>
@@ -35,6 +36,7 @@
   </PlaceRows>
 </template>
 <script setup>
+import TouchBind from '@/components/TouchBind.vue'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import PlaceRows from './PlaceRows.vue'

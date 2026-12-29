@@ -917,6 +917,25 @@ async function init() {
       if (active()) catalog.value = list
     }),
   ])
+  const targetId = String(route.query.add || '')
+  if (!active() || !/^\d+$/.test(targetId) || date !== today || slot !== 'DINNER') return
+  const recipe = catalog.value.find((row) => String(row.id) === targetId)
+  const current = meal.value
+  if (current.dishes.some((row) => String(row.id) === targetId)) return ElMessage.info(globalT('touch.inMenu'))
+  if (!recipe || !editable.value || remote.value || current.dishes.length >= 12 || current.status !== 'PLAN') {
+    ElMessage.info(globalT('touch.cannotAdd'))
+    return
+  }
+  if (
+    (await approve(globalT('touch.add', { name: recipe.name }))) &&
+    active() &&
+    meal.value === current &&
+    route.path === '/kitchen/meal' &&
+    current.status === 'PLAN' &&
+    !remote.value
+  ) {
+    update((m) => m.dishes.push(makeDish(recipe)))
+  }
 }
 
 function pick(list) {

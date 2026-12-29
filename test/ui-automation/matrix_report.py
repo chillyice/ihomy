@@ -30,6 +30,7 @@ TITLES = {
     "loan": "贷款计算器", "announcement": "家庭公告", "member": "家庭成员", "tree": "家庭树",
     "shared": "分享", "chat": "聊天室", "notification": "消息通知", "recycle": "回收站",
     "health": "健康数据", "vault": "保险箱", "iot": "智能家居", "item": "物品定位", "storage-files": "文件浏览",
+    "touch": "一碰即达", "touch-receive": "一碰即达接收",
     "kitchen": "厨房", "kitchen-ingredients": "食材", "recipe-new": "添加菜谱", "recipe-edit": "编辑菜谱",
     "recipe-view": "菜谱详情", "album": "相册", "album-view": "相册详情", "cascade": "照片瀑布流",
     "blog": "博客", "blog-view": "博客详情", "blog-new": "写博客", "blog-edit": "编辑博客",

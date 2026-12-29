@@ -87,6 +87,7 @@ export const isFeatureVisible = (featureId, gates, mode) => isGateVisible(gateOf
 // 只登记真有页面入口的功能;设置/运维不参与(否则会把自己锁在外面)。
 // 子项路径比父级长,按长度倒序匹配即可让单个小游戏盖过 /games。
 const VIRTUAL_GATE_PATHS = [
+  { id: 'touch', path: '/n' },
   { id: 'weather', path: '/weather' },
   { id: 'help', path: '/help' },
 ]

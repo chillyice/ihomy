@@ -21,6 +21,7 @@
           </div>
         </div>
         <div v-if="canEdit || canDelete || shareable" class="head-actions">
+          <TouchBind v-if="page.e?.id && !page.e?.sharedFrom" compact size="small" kind="DIARY" :id="page.e.id" />
           <template v-if="canEdit">
             <el-tooltip :content="$t('common.edit')" placement="top" :show-after="300">
               <el-button size="small" text @click.stop="$emit('action', 'edit')"
@@ -87,6 +88,7 @@
 </template>
 
 <script setup>
+import TouchBind from '@/components/TouchBind.vue'
 import { computed, ref, watch, onMounted, nextTick } from 'vue'
 import './diaryPaper.css'
 import { Edit, Delete, Share } from '@element-plus/icons-vue'

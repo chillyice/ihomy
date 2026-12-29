@@ -58,6 +58,7 @@
             </div>
             <p v-if="detail.overview" class="overview">{{ detail.overview }}</p>
             <div class="actions">
+              <TouchBind v-if="!detail.sharedFrom" :kind="detail.isFamilyVideo ? 'VIDEO' : 'MEDIA'" :id="itemId" />
               <el-button type="primary" :loading="opening" @click="openPlayer(primaryTarget())">
                 <el-icon><VideoPlay /></el-icon>{{ resumeLabel }}
               </el-button>
@@ -124,9 +125,22 @@
       width="800px"
       top="5vh"
       destroy-on-close
+      @close="playback?.track(localVideo, true)"
       @closed="videoUrl = ''"
     >
-      <video v-if="videoUrl" :src="videoUrl" controls autoplay playsinline class="player-video" />
+      <video
+        v-if="videoUrl"
+        ref="localVideo"
+        :src="videoUrl"
+        controls
+        autoplay
+        playsinline
+        class="player-video"
+        @loadedmetadata="playback?.restore($event.target)"
+        @timeupdate="playback?.track($event.target)"
+        @ended="playback?.track($event.target, true)"
+        @pause="playback?.track($event.target, true)"
+      />
     </el-dialog>
     <MediaPlayer v-else v-model="player.visible" :item="player.item" :work-id="itemId" @played="reload" />
 
@@ -141,11 +155,13 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import TouchBind from '@/components/TouchBind.vue'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { VideoPlay, Star, ChatDotRound } from '@element-plus/icons-vue'
-import { mediaApi, videoApi } from '@/api'
+import { mediaApi, videoApi, userPrefApi } from '@/api'
+import { familyPlayback } from './familyPlayback'
 import { cinemaSource, familyVideoDetail } from '@/utils/cinemaDetail'
 import { useUserStore } from '@/stores/user'
 import { ElMessage } from 'element-plus'
@@ -165,6 +181,9 @@ const loading = ref(false)
 const marking = ref(false)
 const opening = ref(false)
 const videoUrl = ref('')
+const localVideo = ref(null)
+let playback = null
+onBeforeUnmount(() => playback?.track(localVideo.value, true))
 const season = ref(null)
 const player = ref({ visible: false, item: null })
 const wishOpen = ref(false)
@@ -243,7 +262,8 @@ const primaryTarget = () => {
   if (!d) return null
   if (d.type !== 'Series') return d
   const eps = d.episodes || []
-  const target = eps.find((e) => !e.played) || eps[0]
+  const target =
+    eps.find((e) => e.id === route.query.ep) || eps.find((e) => e.positionTicks > 0 && !e.played) || eps.find((e) => !e.played) || eps[0]
   return target ? { ...target, seriesName: d.name } : d
 }
 
@@ -252,8 +272,14 @@ const openPlayer = async (item) => {
   if (item.isFamilyVideo) {
     opening.value = true
     try {
-      const { url } = await videoApi.playUrl(item.id)
-      if (String(item.id) !== itemId.value) return
+      const account = userStore.userInfo?.id,
+        family = userStore.userInfo?.familyId
+      const current = () =>
+        account === userStore.userInfo?.id && family === userStore.userInfo?.familyId && String(item.id) === itemId.value
+      const resume = familyPlayback({ api: userPrefApi, current, family, id: item.id })
+      const [{ url }] = await Promise.all([videoApi.playUrl(item.id), resume.load()])
+      if (!current()) return
+      playback = resume
       if (!url) return ElMessage.error(t('cinema.playFailed'))
       videoUrl.value = url
       player.value.visible = true
@@ -288,7 +314,11 @@ watch(itemId, () => {
   load()
 })
 
-onMounted(load)
+onMounted(async () => {
+  const id = itemId.value
+  await load()
+  if (route.query.tap === 'PLAY' && id === itemId.value && detail.value) await openPlayer(primaryTarget())
+})
 </script>
 
 <style scoped>

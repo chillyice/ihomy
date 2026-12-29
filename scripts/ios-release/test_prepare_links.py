@@ -38,8 +38,11 @@ class ReleaseInputs(unittest.TestCase):
         apple = json.loads((web / "apple-app-site-association").read_bytes())
         detail, = apple["applinks"]["details"]
         self.assertEqual(detail["appIDs"], ["TEST000001.top.ihomy.app"])
-        self.assertEqual(detail["components"], [{"/": p} for p in PATHS])
-        self.assertNotIn("aps-environment", plistlib.loads((self.out / "Ihomy.entitlements").read_bytes()))
+        self.assertEqual(detail["components"], [{"/": p} for p in PATHS] + [{"/": "/n/" + "?" * 22}])
+        ent = plistlib.loads((self.out / "Ihomy.entitlements").read_bytes())
+        self.assertNotIn("aps-environment", ent)
+        self.assertEqual(ent["com.apple.developer.nfc.readersession.formats"], ["TAG"])
+        self.assertEqual(ent["com.apple.developer.associated-domains"], ["applinks:ihomy.top"])
         target = json.loads((web / "assetlinks.json").read_bytes())[0]["target"]
         self.assertEqual(target["sha256_cert_fingerprints"], [fingerprint])
         data = ET.parse(self.out / "AndroidManifest.xml").findall(".//data")

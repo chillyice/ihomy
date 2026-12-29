@@ -41,7 +41,9 @@ import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.epClickable
 
-internal data class FollowStart(val index: Int, val play: String = "", val restored: CookingState? = null)
+internal data class FollowStart(
+    val index: Int, val play: String = "", val restored: CookingState? = null, val readOnStart: Boolean = false,
+)
 
 @Composable
 internal fun RecipeFollow(
@@ -248,6 +250,7 @@ internal fun RecipeFollow(
     }
     LaunchedEffect(recipeId) {
         if (resumeMic) enableMic()
+        else if (start.readOnStart) handle(CookCommand(CookAction.READ))
         val announced = mutableSetOf<Pair<Long, Long>>()
         while (true) {
             delay(1000)

@@ -39,13 +39,15 @@ def inventory(groups):
     expected = "image file color unit world-time almanac markdown loan".split()
     compare(tools, expected + (["ai-playground"] if native_ai else []), "Native tools")
     print("ai-playground:", "native route" if native_ai else "check Web fallback")
+    if not re.search(r"case \.games:\s*GamesHomeView\(\)", destination):
+        raise ValueError("Check native games entry point")
     calls = []
     for path in APP.rglob("*.swift"):
         # Include explicit initializers. An unfamiliar first argument still requires review.
         for arg in re.findall(r'WebModuleView\s*(?:\.\s*init\s*)?\(\s*(?:path\s*:\s*([^,\n]+))?', read(path)):
             calls.append(f"{path.stem}:{arg.strip() or '<unresolved>'}")
     compare(calls, [
-        'RouteDestination:"/games"', 'RouteDestination:"/games/homestead"',
+        'RouteDestination:"/games/homestead"',
         'RouteDestination:path', r'RouteDestination:"/tools/\(id)"',
         r'BitPouchToolsView:"/bit-pouch/tools/\(tool.id)"',
         'SettingsHealthPanel:HealthImportPage.path', 'ChatComposerView:"/chat"',
@@ -72,6 +74,11 @@ def identity(data):
                               f"{target}.entitlements").read_bytes())
         if ent.get("com.apple.security.application-groups") != [data["group"]]:
             raise ValueError(f"Check {target} group")
+        if not suffix:
+            info = plistlib.loads((base / "Resources/Info.plist").read_bytes())
+            if not info.get("NFCReaderUsageDescription", "").strip() or ent.get(
+                    "com.apple.developer.nfc.readersession.formats") != ["TAG"]:
+                raise ValueError("Check main app NFC reading capability and usage description")
         if suffix:
             section = re.split(r"\n  \w+:", project.split(f"\n  {target}:\n", 1)[1], maxsplit=1)[0]
             if re.search(r"PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)", section)[1] != data["bundle"] + suffix:

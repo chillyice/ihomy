@@ -199,6 +199,7 @@
                 </button>
                 <template #dropdown>
                   <el-dropdown-menu>
+                    <el-dropdown-item v-if="canLink && !b.sharedFrom" command="touch">{{ $t('touch.bind') }}</el-dropdown-item>
                     <el-dropdown-item v-if="b.visibility !== 'PRIVATE'" command="share">{{ $t('chat.share.toChat') }}</el-dropdown-item>
                     <template v-if="canEdit(b)">
                       <el-dropdown-item command="move">{{ $t('library.moveCategory') }}</el-dropdown-item>
@@ -311,6 +312,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import LibraryDetail from './LibraryDetail.vue'
+import { isPathHiddenNow } from '@/composables/useFeatureGates'
 import LibraryReader from './LibraryReader.vue'
 
 const PAGE_SIZE = 48
@@ -562,7 +564,10 @@ const onReadFromDetail = (book) => {
   openReader(book)
 }
 
+const canLink = computed(() => ['MEMBER', 'OWNER'].includes(userStore.userInfo?.role) && !isPathHiddenNow('/touch'))
 const onBookAction = (action, book) => {
+  if (action === 'touch' && canLink.value && !book.sharedFrom)
+    return router.push({ path: '/touch', query: { kind: 'BOOK', id: String(book.id) } })
   if (action === 'share') shareBookToChat(book)
   if (action === 'move') moveCategory(book)
   if (action === 'delete') onDeleteBook(book)
@@ -650,7 +655,10 @@ onMounted(async () => {
   if (bookId > 0) {
     try {
       const b = await libraryApi.detail(bookId)
-      if (b && b.visibility !== 'PRIVATE' && canReadOnline(b)) {
+      if (b && ['READ', 'OPEN'].includes(route.query.tap)) {
+        if (route.query.tap === 'READ' && canReadOnline(b)) openReader(b)
+        else openDetail(b)
+      } else if (b && b.visibility !== 'PRIVATE' && canReadOnline(b)) {
         // 宽屏进页直接把书选进右栏;窄屏沿用旧行为(直接打开全屏阅读器)
         if (bookWide.value) detailBookId.value = bookId
         else openReader(b)

@@ -28,6 +28,7 @@ struct WebModuleView: View {
                     .accessibilityHidden(model.awaitingGameSession)
                     .onReceive(webView.publisher(for: \.url)) { url in
                         guard let url, HostSessionHandler.trusted(url), model.webView === webView else { return }
+                        if url.path != "/touch" { model.touchReader.cancel() }
                         env.registerHost(ObjectIdentifier(webView), path: url.path) { [weak webView] in
                             guard let webView, webView.canGoBack else { return false }
                             webView.goBack()
@@ -35,6 +36,7 @@ struct WebModuleView: View {
                         }
                     }
                     .onDisappear {
+                        model.touchReader.cancel()
                         env.clearHost(ObjectIdentifier(webView))
                     }
             } else {
@@ -176,6 +178,11 @@ struct WebModuleView: View {
                 .ihomyToolbarBackground(hidden: palette.isWarm)
             }
         }
+        .onReceive(model.taggedRecipe) { id in
+            guard model.webView?.window != nil else { return }
+            env.router.open(.kitchenRecipeDetail(id))
+            env.router.pendingTaggedRecipe = id
+        }
         .onReceive(model.returnToHost) { _ in
             if model.webView?.window != nil { dismiss() }
         }
@@ -251,6 +258,33 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
               let action = request["action"] as? String,
               let session, let theme, session.isLoggedIn, session.sessionGeneration == generation, session.familyScopeKey == scope else {
             replyHandler(nil, "Session unavailable")
+            return
+        }
+        if action == "touchCook" {
+            guard source.window != nil, let current = source.url, Self.trusted(current),
+                  let code = request["code"] as? String, TouchLink.validCode(code),
+                  current.path == "/n/" + code,
+                  let id = request["recipeId"] as? String, let number = Int64(id),
+                  number > 0, String(number) == id else {
+                replyHandler(["status": "fallback"], nil); return
+            }
+            guard WarmFeatureGateVisibility.isVisible(featureId: "kitchen", userId: session.user?.id) else {
+                replyHandler(["status": "hidden"], nil); return
+            }
+            replyHandler(["status": "ok"], nil)
+            owner.taggedRecipe.send(id)
+            return
+        }
+        if action.hasPrefix("touch") {
+            let language = MobileLocale.resolve(UserDefaults.standard.string(forKey: MobileLocale.storageKey) ?? "")
+            owner.touchReader.request(request, view: source, locale: language, valid: { [weak owner, weak session, weak source] in
+                guard let owner, let session, let source, owner.webView === source,
+                      source.window != nil, let current = source.url,
+                      Self.trusted(current), current.path == "/touch",
+                      session.isLoggedIn, session.sessionGeneration == self.generation,
+                      session.familyScopeKey == self.scope else { return false }
+                return true
+            }, reply: replyHandler)
             return
         }
         if action == "mealDevice" || action == "mealAlerts" {
@@ -347,6 +381,8 @@ enum WebStartupPolicy {
 
 @MainActor
 final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    let touchReader = TouchTagReader()
+    let taggedRecipe = PassthroughSubject<String, Never>()
     let returnToHost = PassthroughSubject<Void, Never>()
     @Published var isLoading = false
     @Published private(set) var awaitingGameSession = false

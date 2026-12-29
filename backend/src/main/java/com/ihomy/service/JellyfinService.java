@@ -345,12 +345,31 @@ public class JellyfinService {
 
     /** 作品列表(海报墙):电影 + 剧集,按加入时间倒序;筛选在前端做(家庭库数据量小) */
     public List<Map<String, Object>> works(Long familyId, Long userId) {
+        return fetchWorks(familyId, userId, "&sortBy=DateCreated&sortOrder=Descending&limit=" + ITEM_LIMIT);
+    }
+
+    /** 绑定选择器按页向媒体库检索，不为一次输入加载整面海报墙。 */
+    List<Map<String, Object>> worksPage(Long familyId, Long userId, String text, long offset, int limit) {
+        if (offset < 0 || offset > Integer.MAX_VALUE - limit || limit < 1 || limit > 100)
+            throw new BizException(ResultCode.BAD_REQUEST);
+        return fetchWorks(familyId, userId, "&sortBy=DateCreated&sortOrder=Descending&startIndex=" + offset
+                + "&limit=" + limit + (text.isBlank() ? "" : "&searchTerm=" + urlEncode(text)));
+    }
+
+    /** 复核已绑定的作品时向当前成员的媒体库批量查 ID，不受首页最近一千部的窗口限制。 */
+    List<Map<String, Object>> works(Long familyId, Long userId, Set<String> ids) {
+        if (ids == null || ids.isEmpty() || ids.size() > 12) throw new BizException(ResultCode.BAD_REQUEST);
+        ids.forEach(this::requireItemId);
+        return fetchWorks(familyId, userId, "&ids=" + String.join(",", ids));
+    }
+
+    private List<Map<String, Object>> fetchWorks(Long familyId, Long userId, String filter) {
         if (familyId == null) return List.of();
         MediaServer row = find(familyId);
         if (!ready(row)) return List.of();
         JsonNode node = apiJson(familyId, ctx(familyId, userId), "GET", "/Items?userId={uid}&recursive=true"
                 + "&includeItemTypes=Movie,Series&fields=" + CARD_FIELDS
-                + "&sortBy=DateCreated&sortOrder=Descending&limit=" + ITEM_LIMIT + "&imageTypeLimit=1", null);
+                + filter + "&imageTypeLimit=1", null);
         List<Map<String, Object>> list = cards(node.path("Items"));
         for (Map<String, Object> m : list) attachImage(familyId, m, 400, "Primary");
         return list;

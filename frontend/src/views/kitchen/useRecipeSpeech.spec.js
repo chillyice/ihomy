@@ -371,6 +371,35 @@ describe('recipe speech lifecycle', () => {
     expect(engines).toHaveLength(3)
     expect(onCommand).not.toHaveBeenCalled()
   })
+  it('lets a tap retry blocked narration without enabling the microphone', () => {
+    speech.reading.value = true
+    speech.say('第一步')
+    parts[0].onerror({ error: 'not-allowed' })
+    expect(speech.notice.value).toBe('tapRead')
+    expect(speech.reading.value).toBe(false)
+    speech.reading.value = true
+    speech.say('第一步')
+    expect(speech.notice.value).toBe('')
+    parts[1].onend()
+    expect(speech.reading.value).toBe(true)
+    expect(speech.microphone.value).toBe(false)
+    expect(engines).toHaveLength(0)
+  })
+  it('separates a missing speech API, a blocked call and an unavailable voice', () => {
+    window.speechSynthesis.speak = () => {
+      throw Object.assign(new Error(), { name: 'NotAllowedError' })
+    }
+    speech.say('第一步')
+    expect(speech.notice.value).toBe('tapRead')
+    window.speechSynthesis.speak = (part) => part.onerror({ error: 'voice-unavailable' })
+    speech.say('第一步')
+    expect(speech.notice.value).toBe('noVoice')
+    delete window.speechSynthesis
+    speech.say('第一步')
+    expect(speech.notice.value).toBe('readUnavailable')
+    expect(speech.speaking.value).toBe(false)
+    expect(speech.microphone.value).toBe(false)
+  })
   it('falls back to commands when narration is unsupported or has stalled', () => {
     const sr = afterIntro()
     speech.say('试读')

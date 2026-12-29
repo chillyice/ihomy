@@ -33,6 +33,7 @@ final class RoutingStore {
 
     /// 登录前收到的深链,登录成功后由主壳消费。
     var pendingURL: URL?
+    var pendingTaggedRecipe: String?
     /// 未登录时只展示服务端明确开放的只读分享页。
     var publicShare: NativeRoute?
     /// 未登录深链 `/privacy`、`/login?register=1&invite=...` 带给登录页的查询参数(登录页消费后清空)。
@@ -51,6 +52,7 @@ final class RoutingStore {
     var pendingChatTarget: String?
     /// 清空全部路径(退出登录 / 切换家庭时避免残留上一账号的页面)。
     func reset() {
+        pendingTaggedRecipe = nil
         homePath = []
         albumPath = []
         schedulePath = []
@@ -74,6 +76,7 @@ final class RoutingStore {
 
     /// 回到首页(手机壳回首页槽位;桌面壳清空主区栈)。
     func goHome() {
+        pendingTaggedRecipe = nil
         tab = .home
         homePath = []
         mobileTab = .home
@@ -139,6 +142,7 @@ final class RoutingStore {
     /// 打开模块级目的地:同步更新旧五 Tab、暖居手机壳与桌面壳三套状态,
     /// 由当前渲染的外壳消费对应字段。
     func open(_ route: NativeRoute) {
+        pendingTaggedRecipe = nil
         desktopPath = [route]
         mobilePath = [Self.mobileRoute(route)]
 

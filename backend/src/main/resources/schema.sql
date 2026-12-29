@@ -288,7 +288,8 @@ CREATE TABLE `family_anniversary` (
   `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   `deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除',
   PRIMARY KEY (`id`),
-  KEY `idx_family` (`family_id`)
+  KEY `idx_family` (`family_id`),
+  KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='家庭纪念日表（支持农历）';
 
 -- ------------------------------------------------------------
@@ -471,7 +472,8 @@ CREATE TABLE `content_diary` (
   PRIMARY KEY (`id`),
   KEY `idx_author` (`author_id`),
   KEY `idx_family` (`family_id`),
-  KEY `idx_family_created` (`family_id`, `deleted`, `created_at`)
+  KEY `idx_family_created` (`family_id`, `deleted`, `created_at`),
+  KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='日记表';
 
 -- ------------------------------------------------------------
@@ -502,7 +504,8 @@ CREATE TABLE `content_photo_album` (
   KEY `idx_family` (`family_id`),
   KEY `idx_family_parent` (`family_id`, `parent_id`, `deleted`),
   UNIQUE KEY `uk_share_token` (`share_token`),
-  UNIQUE KEY `uk_family_backup_key` (`family_id`, `backup_key`)
+  UNIQUE KEY `uk_family_backup_key` (`family_id`, `backup_key`),
+  KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='相册表';
 
 -- ------------------------------------------------------------
@@ -571,7 +574,8 @@ CREATE TABLE `content_video` (
   KEY `idx_family` (`family_id`),
   KEY `idx_family_created` (`family_id`, `deleted`, `created_at`),
   KEY `idx_family_source` (`family_id`, `deleted`, `source_device_id`),
-  KEY `idx_uploader` (`uploader_id`)
+  KEY `idx_uploader` (`uploader_id`),
+  KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='放映厅视频表';
 
 -- ------------------------------------------------------------
@@ -861,6 +865,7 @@ INSERT INTO `sys_home_module` (`code`, `title`, `icon`, `path`, `category`, `pos
 -- reminder/anniversary(V10.88):入口并入「日程提醒」(原家庭计划)页,置 enabled=0 保留行与路由映射兜底旧链接。
 INSERT INTO `sys_home_module` (`code`, `title`, `icon`, `path`, `category`, `position`, `sort_order`, `enabled`) VALUES
 ('item',      '物品定位', 'icon-item',      '/item',   'family', 'left',  4, 1),
+('touch',     '一碰即达', 'icon-touch',     '/touch','life', 'left', 16, 1),
 ('kitchen',   '厨房',     'icon-kitchen',   '/kitchen','life', 'left',  5, 1),
 ('reminder',  '今日提醒', 'icon-reminder',  '/reminder','life','left',  6, 0),
 ('plan',      '日程提醒', 'icon-plan',      '/plan',   'life', 'left',  7, 1),
@@ -1655,7 +1660,8 @@ CREATE TABLE `family_item` (
   KEY `idx_item_room` (`room_id`,`furniture_id`,`id`),
   KEY `idx_item_image` (`image_url`(191)),
   KEY `idx_family_type` (`family_id`, `type`),
-  KEY `idx_family_visibility` (`family_id`, `visibility`)
+  KEY `idx_family_visibility` (`family_id`, `visibility`),
+  KEY `idx_touch_picker` (`family_id`, `id` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='物品表(物品定位)';
 
 DROP TABLE IF EXISTS `family_item_operation`;
@@ -1887,6 +1893,30 @@ CREATE TABLE `content_music_playlist_track` (
 --     equipment:[{name,item_id?}]
 --     steps:[{order,content,image_url?,video_url?}]
 -- ------------------------------------------------------------
+DROP TABLE IF EXISTS `family_touch_tag`;
+CREATE TABLE `family_touch_tag` (
+  `id` BIGINT NOT NULL AUTO_INCREMENT,
+  `family_id` BIGINT NOT NULL,
+  `created_by` BIGINT NOT NULL,
+  `code` CHAR(22) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '标签随机码，与芯片 UID 无关',
+  `title` VARCHAR(64) NOT NULL,
+  `note` VARCHAR(480) NOT NULL DEFAULT '' COMMENT '卡片留言，纯文本',
+  `theme` TINYINT NOT NULL DEFAULT 0,
+  `glyph` VARCHAR(16) NOT NULL DEFAULT '',
+  `cover_index` TINYINT NOT NULL DEFAULT -1 COMMENT '引用目标封面，-1 使用主题',
+  `payload` JSON NOT NULL COMMENT '有序目标引用，不存任意跳转地址',
+  `enabled` TINYINT NOT NULL DEFAULT 1,
+  `revision` BIGINT NOT NULL DEFAULT 1,
+  `opens` BIGINT NOT NULL DEFAULT 0,
+  `recent` JSON NOT NULL COMMENT '最近八次有效打开时间，不记人员或设备',
+  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `deleted` TINYINT NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_touch_code` (`code`),
+  KEY `idx_touch_mine` (`family_id`,`created_by`,`deleted`,`id` DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='一碰即达家庭标签';
+
 DROP TABLE IF EXISTS `family_kitchen_meal`;
 -- 智慧厨房：每个家庭每餐一条，版本用于多设备条件更新，配方在首次保存时冻结。
 CREATE TABLE `family_kitchen_meal` (
@@ -1921,7 +1951,8 @@ CREATE TABLE `family_recipe` (
   `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除',
   PRIMARY KEY (`id`),
-  KEY `idx_family_category` (`family_id`, `category`, `deleted`)
+  KEY `idx_family_category` (`family_id`, `category`, `deleted`),
+  KEY `idx_touch_picker` (`family_id`, `deleted`, `id` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='家庭菜谱表';
 
 -- ------------------------------------------------------------
@@ -1969,7 +2000,8 @@ CREATE TABLE `content_book` (
   `deleted`     TINYINT      NOT NULL DEFAULT 0 COMMENT '逻辑删除',
   `deleted_at`  DATETIME     DEFAULT NULL COMMENT '逻辑删除时间(回收站,7天后物理清理)',
   PRIMARY KEY (`id`),
-  KEY `idx_family_created` (`family_id`, `deleted`, `created_at`)
+  KEY `idx_family_created` (`family_id`, `deleted`, `created_at`),
+  KEY `idx_touch_picker` (`family_id`, `deleted`, `status`, `id` DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='电子图书表';
 
 -- ------------------------------------------------------------
@@ -2194,6 +2226,8 @@ CREATE TABLE `sys_oss_component` (
 -- 种子:61 项 = 前端 NPM 直接依赖 33 + 后端 Maven 显式依赖 23 + 独立服务 5(Nextcloud / Jellyfin / Home Assistant + MySQL / Redis)
 -- 版本为实际锁定版本(与 package-lock.json / 解析后的 Maven 依赖一致),不是 package.json/pom.xml 里的声明区间下限
 INSERT INTO `sys_oss_component` (`name`, `component_type`, `package_ref`, `current_version`, `license`, `repo_url`, `purpose`, `integration_status`) VALUES
+('qrcode-generator', 'NPM', 'qrcode-generator', '2.0.4', 'MIT', 'https://github.com/kazuhikoarase/qrcode-generator', '离线生成家庭标签二维码', 'FULL'),
+('jsQR', 'NPM', 'jsqr', '1.4.0', 'Apache-2.0', 'https://github.com/cozmo/jsQR', '本机识别家庭标签二维码', 'FULL'),
 ('Vue', 'NPM', 'vue', '3.5.44', 'MIT', 'https://github.com/vuejs/core', '前端框架', 'FULL'),
 ('Vue Router', 'NPM', 'vue-router', '5.4.0', 'MIT', 'https://github.com/vuejs/router', '前端路由', 'FULL'),
 ('Pinia', 'NPM', 'pinia', '4.1.0', 'MIT', 'https://github.com/vuejs/pinia', '状态管理', 'FULL'),

@@ -421,6 +421,7 @@ fun LibraryDetailPanel(
                 EpButton(text = "下载", onClick = { downloadBook(data) }, loading = downloading)
             }
             if (loggedIn) {
+                if (!data.readOnly) top.ihomy.app.nativeclient.features.touch.TouchBind("BOOK", bookId.toString())
                 EpButton(text = borrowLabel, onClick = { cycleBorrowStatus() }, loading = savingStatus)
             }
             if (canEdit) {

@@ -1,6 +1,8 @@
 package top.ihomy.app.nativeclient.features
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import top.ihomy.app.nativeclient.core.config.AppConfig
 import org.junit.Test
 import top.ihomy.app.nativeclient.core.parsePublicShareLink
 import top.ihomy.app.nativeclient.features.main.NativeRoute
@@ -12,12 +14,29 @@ class NativeRoutesTest {
         for ((url, path) in listOf(
             "ihomy://album/shared/qa_token?p=sk3" to "/album/shared/qa_token?p=sk3",
             "ihomy-app:///health/shared/test_1" to "/health/shared/test_1",
-            "https://ihomy.top/album/shared/qa_token" to "/album/shared/qa_token",
+            "${AppConfig.webOrigin}/album/shared/qa_token" to "/album/shared/qa_token",
         )) {
             assertEquals(route(path), NativeRoutes.forPublicShare(requireNotNull(parsePublicShareLink(url))))
         }
+        assertNull(parsePublicShareLink("https://foreign.invalid/album/shared/qa_token"))
+        if (AppConfig.webOrigin != "https://ihomy.top") {
+            assertNull(parsePublicShareLink("https://ihomy.top/album/shared/qa_token"))
+        }
         val callback = "/storage/baidu/callback?error=access_denied"
         assertEquals(NativeRoute.Web(callback, "百度网盘授权"), route(callback))
+    }
+
+    @Test
+    fun touchLinksUseAuthenticatedSiteNotThePublicShareRoute() {
+        val path = "/n/Qwerty1234567890_ab-CD"
+        assertNull(parsePublicShareLink("${AppConfig.webOrigin}$path"))
+        assertEquals(NativeRoute.Web(path, ""), route(path))
+        val stack = mutableListOf<NativeRoute>(route(path))
+        NativeRoutes.push(stack, NativeRoute.RecipeDetail(73001, fromTag = true))
+        assertEquals(listOf(NativeRoute.RecipeDetail(73001, fromTag = true)), stack)
+        NativeRoutes.push(stack, route("/kitchen/recipe/73001/edit"))
+        assertEquals(NativeRoute.RecipeDetail(73001), stack.first())
+        assertEquals(NativeRoute.Web("/touch?kind=BOOK&id=5", ""), route("/touch?kind=BOOK&id=5"))
     }
 
     @Test

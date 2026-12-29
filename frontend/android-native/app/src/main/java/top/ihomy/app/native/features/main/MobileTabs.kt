@@ -241,6 +241,7 @@ internal fun mobileTabGlyph(code: String): EpGlyph = when (code) {
     "item" -> EpGlyph.MapLocation
     "chat" -> EpGlyph.ChatDotRound
     "kitchen" -> EpGlyph.Food
+    "touch" -> EpGlyph.Share
     "library" -> EpGlyph.Reading
     "settings" -> EpGlyph.Setting
     "ops" -> EpGlyph.Monitor
