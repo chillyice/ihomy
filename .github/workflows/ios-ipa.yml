@@ -3,6 +3,11 @@ name: iOS personal IPA
 # macOS minutes are reserved for explicit release checks.
 on:
   workflow_dispatch:
+    inputs:
+      intel_runner:
+        description: Use an Intel Mac when Apple silicon runners have no capacity
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +18,7 @@ concurrency:
 
 jobs:
   ipa:
-    runs-on: macos-26
+    runs-on: ${{ inputs.intel_runner && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

@@ -5,6 +5,10 @@ name: iOS Native compile check
 on:
   workflow_dispatch:
     inputs:
+      intel_runner:
+        description: Use an Intel Mac when Apple silicon runners have no capacity
+        type: boolean
+        default: false
       with_watch:
         description: "Include the paired Apple Watch app and complication"
         type: boolean
@@ -85,7 +89,7 @@ jobs:
   mac-webkit:
     if: inputs.hosted || inputs.macOnly
     needs: web-fixture
-    runs-on: macos-26
+    runs-on: ${{ inputs.intel_runner && 'macos-26-intel' || 'macos-26' }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -121,8 +125,8 @@ jobs:
     env:
       WATCH_OPTION: ${{ inputs.with_watch && '--with-watch' || '' }}
       HOSTED_LAYOUT: ${{ inputs.hosted }}
-    # Run the simulator and desktop WebKit on the same architecture as the device archive.
-    runs-on: macos-26
+    # Keep simulator and desktop WebKit on the same runner architecture.
+    runs-on: ${{ inputs.intel_runner && 'macos-26-intel' || 'macos-26' }}
     # 独立模拟器和结果包。平板采集失败时仍保留手机结果，反之亦然。
     strategy:
       fail-fast: false

@@ -14,7 +14,8 @@ out = args.output
 password = os.environ["IHOMY_AUTOMATION_PASSWORD_HASH"]
 if not re.fullmatch(r"\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}", password):
     raise ValueError("Expected bcrypt password hash")
-sizes = prepare_media(Path(__file__).resolve().parents[3], out / "uploads")
+root = Path(__file__).resolve().parents[3]
+sizes = prepare_media(root, out / "uploads")
 guard = """CREATE TEMPORARY TABLE fixture_guard (ok INT NOT NULL CHECK (ok=1));
 INSERT INTO fixture_guard SELECT COUNT(*) FROM sys_parameter WHERE name='automation.instance' AND value='isolated-v1';
 """
@@ -123,10 +124,25 @@ sql.append("COMMIT;")
 if not args.core_only:
     checks.append("INSERT INTO fixture_guard SELECT COUNT(*)=11 FROM information_schema.tables "
                   "WHERE table_schema='games' AND table_name LIKE 'garden_%';")
+# Use the same schema the disposable instance imports. The count alone cannot detect
+# a missing table replaced by an unrelated one.
+schema = (root / "backend/src/main/resources/schema.sql").read_text(encoding="utf-8-sig")
+definitions = re.findall(r"^[ \t]*CREATE[ \t]+TABLE\b[^\r\n]*", schema, re.I | re.M)
+names = []
+for definition in definitions:
+    match = re.match(r"CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+`([a-z][a-z0-9_]*)`\s*\(", definition.strip(), re.I)
+    if not match:
+        raise ValueError("Unrecognized table definition in schema.sql")
+    names.append(match.group(1))
+if not names or len(set(names)) != len(names):
+    raise ValueError("Expected distinct table names in schema.sql")
+expected = ",".join(f"'{name}'" for name in sorted(names))
+checks.append(f"INSERT INTO fixture_guard SELECT COUNT(*)={len(names)} AND "
+              f"SUM(table_name IN ({expected}))={len(names)} FROM information_schema.tables "
+              "WHERE table_schema='ihomy' AND table_type='BASE TABLE';")
 (out / "verify.sql").write_text("\n".join(checks) + """
 INSERT INTO fixture_guard SELECT COUNT(*)=9 FROM sys_user WHERE email LIKE 'qa-%@automation.invalid';
 INSERT INTO fixture_guard SELECT COUNT(*)=4 FROM content_diary WHERE id BETWEEN 73001 AND 73004 AND family_id=73001;
-INSERT INTO fixture_guard SELECT COUNT(*)=140 FROM information_schema.tables WHERE table_schema='ihomy' AND table_type='BASE TABLE';
 INSERT INTO fixture_guard SELECT COUNT(*)=1 FROM sys_user_role u JOIN sys_role r ON r.id=u.role_id WHERE u.user_id=73005 AND u.family_id IS NULL AND r.role_code='OPS';
 INSERT INTO fixture_guard SELECT COUNT(*)=1 FROM family_apply WHERE id=73001 AND user_id=73009 AND status='PENDING';
 SELECT COUNT(*) AS passed_sql_checks FROM fixture_guard;

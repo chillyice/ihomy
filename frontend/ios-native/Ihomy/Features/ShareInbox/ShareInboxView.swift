@@ -219,7 +219,7 @@ struct ShareInboxView: View {
 
     private var dailyInbox: some View {
         let palette = env.theme.palette
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 if !env.layout.isMobileLayout, let noticeText {
                     noticeBanner(noticeText, palette: palette)
