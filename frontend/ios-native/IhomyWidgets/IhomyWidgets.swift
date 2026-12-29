@@ -621,14 +621,19 @@ struct IhomyTimerWidget: Widget {
     }
 
     var body: some WidgetConfiguration {
+        if #available(iOSApplicationExtension 18.0, *) {
+            return timerConfiguration.supplementalActivityFamilies([.small, .medium])
+        }
+        return timerConfiguration
+    }
+
+    private var timerConfiguration: some WidgetConfiguration {
         ActivityConfiguration(for: IhomyTimerAttributes.self) { ctx in
-            HStack {
-                brand
-                badge(ctx)
-                Text(ctx.attributes.mealTitle ?? (ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))).lineLimit(2)
-                Spacer()
-                remaining(ctx)
-            }.padding().widgetURL(destination)
+            if #available(iOSApplicationExtension 18.0, *) {
+                AdaptiveTimerFace(context: ctx, standard: standard(ctx))
+            } else {
+                standard(ctx)
+            }
         } dynamicIsland: { ctx in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) { badge(ctx) }
@@ -649,6 +654,16 @@ struct IhomyTimerWidget: Widget {
             }
             .widgetURL(destination)
         }
+    }
+
+    private func standard(_ ctx: ActivityViewContext<IhomyTimerAttributes>) -> some View {
+        HStack {
+            brand
+            badge(ctx)
+            Text(ctx.attributes.mealTitle ?? (ctx.isStale ? IhomyL10n.t("已到时", "Time’s up") : IhomyL10n.t("厨房计时", "Kitchen timer"))).lineLimit(2)
+            Spacer()
+            remaining(ctx)
+        }.padding().widgetURL(destination)
     }
 }
 
@@ -714,5 +729,10 @@ struct IhomyWidgetsBundle: WidgetBundle {
             IhomyCallWidget()
         }
         if #available(iOSApplicationExtension 16.2, *) { IhomyTimerWidget() }
+        if #available(iOSApplicationExtension 18.0, *) {
+            FamilyBookControl()
+            FamilyScanControl()
+            FamilyTimerControl()
+        }
     }
 }

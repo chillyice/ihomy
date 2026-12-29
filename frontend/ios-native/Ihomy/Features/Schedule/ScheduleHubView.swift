@@ -101,6 +101,10 @@ struct ScheduleHubView: View {
             model.attach(env)
             Task { await model.reloadAll() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .familyQuickChange)) { notice in
+            guard !env.session.isReview, notice.object as? String == env.session.familyScopeKey else { return }
+            Task { await model.reloadAll() }
+        }
         .modifier(ScheduleToastOverlay(text: model.toastText, style: model.toastStyle))
         .sheet(item: editorBinding) { target in
             ScheduleDialogView(

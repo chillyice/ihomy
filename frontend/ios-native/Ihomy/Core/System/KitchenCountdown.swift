@@ -71,13 +71,33 @@ final class KitchenCountdown {
     }
 
     func start(_ minutes: Int, env: AppEnvironment) {
+        guard (1...360).contains(minutes) else { return }
+        schedule(Date().timeIntervalSince1970 * 1000 + Double(minutes) * 60_000, env: env)
+    }
+
+    #if IHOMY_WATCH
+    func adjust(_ action: WristAction, expected: Double, env: AppEnvironment) -> Bool {
+        let now = Date().timeIntervalSince1970 * 1000
+        guard end(for: env.session) == expected, Self.valid(expected, now: now) else { return false }
+        switch action {
+        case .cancel: reset()
+        case .extend:
+            guard Self.valid(expected + 60_000, now: now) else { return false }
+            schedule(expected + 60_000, env: env)
+        default: return false
+        }
+        return true
+    }
+    #endif
+
+    private func schedule(_ end: Double, env: AppEnvironment) {
         let scope = Self.identity(env.session)
-        guard !scope.isEmpty, (1...360).contains(minutes) else { return }
+        guard !scope.isEmpty else { return }
         cancelAlerts()
         revision += 1
         let version = revision
         owner = scope
-        deadline = Date().timeIntervalSince1970 * 1000 + Double(minutes) * 60_000
+        deadline = end
         UserDefaults.standard.set(["owner": owner, "end": deadline], forKey: storage)
         reconcile()
         let center = UNUserNotificationCenter.current()

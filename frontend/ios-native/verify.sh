@@ -32,7 +32,14 @@ if [[ -z "$device" ]]; then
 fi
 [[ -n "$device" ]] || fail "没有可用的 iOS 17+ iPhone 模拟器，请在 Xcode 中安装运行时并创建设备。"
 derived="${IHOMY_DERIVED_DATA:-$HOME/Library/Developer/Xcode/DerivedData/IhomyNative-Verify}"
-xcodegen generate
+case "$*" in
+  "") xcodegen generate ;;
+  --with-watch)
+    xcrun --sdk watchos --show-sdk-version
+    xcodegen generate --spec project-watch.yml
+    ;;
+  *) fail "用法 bash verify.sh [--with-watch]" ;;
+esac
 common=(-project IhomyNative.xcodeproj -scheme Ihomy -derivedDataPath "$derived" CODE_SIGNING_ALLOWED=NO)
 printf '运行模拟器单元测试 %s\n' "$device"
 # 避免测试宿主启动时连接线上 API。
@@ -45,4 +52,10 @@ app="$derived/Build/Products/Release-iphoneos/Ihomy.app"
 for extension in IhomyWidgets IhomyShare; do
   [[ -f "$app/PlugIns/$extension.appex/$extension" ]] || fail "主程序中没有嵌入扩展 $extension。"
 done
+if [[ "$*" == --with-watch ]]; then
+  watch="$app/Watch/IhomyWatch.app"
+  [[ -f "$watch/IhomyWatch" ]] || fail "手机未嵌入手表应用。"
+  [[ -f "$watch/PlugIns/IhomyWatchGlance.appex/IhomyWatchGlance" ]] || fail "手表未嵌入表盘组件。"
+  printf '已检查手表应用与表盘组件。\n'
+fi
 printf '单元测试与无签名编译通过，已检查主程序和两个扩展。产物位于 %s\n' "$app"

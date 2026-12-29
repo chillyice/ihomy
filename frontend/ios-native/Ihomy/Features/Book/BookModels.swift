@@ -373,6 +373,7 @@ struct BookEditorRequest: Identifiable {
     let id = UUID()
     let record: BookRecordView?
     var voice = false
+    var draft: BookVoiceDraft?
 }
 
 struct BookAccountEditorRequest: Identifiable {

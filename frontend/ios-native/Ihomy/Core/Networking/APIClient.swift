@@ -5,6 +5,14 @@ import Foundation
 final class APIClient {
     private let http: HTTPClient
     private let session: SessionStore
+    private var beforeSend: (@MainActor () throws -> Void)?
+
+    /// 操作窗口可能在异步续期时关闭。只给本次调用附加检查，不改变共享客户端。
+    func checkingBeforeSend(_ check: @escaping @MainActor () throws -> Void) -> APIClient {
+        let client = APIClient(http: http, session: session)
+        client.beforeSend = check
+        return client
+    }
 
     // 注入的隔离 HTTP 环境不能把演示令牌带到线上 WebSocket。
     var usesSiteOrigin: Bool { AppConfig.isSameOrigin(http.baseURL) }
@@ -140,6 +148,7 @@ final class APIClient {
         guard generation == session.sessionGeneration else { throw CancellationError() }
         let result: T
         do {
+            try beforeSend?()
             result = try await operation(sentToken)
         } catch let error as APIError where error.isUnauthorized {
             guard generation == session.sessionGeneration else { throw CancellationError() }
@@ -147,6 +156,7 @@ final class APIClient {
                 throw error
             }
             guard generation == session.sessionGeneration else { throw CancellationError() }
+            try beforeSend?()
             result = try await operation(renewed)
         }
         // 覆盖普通 200 和 401 重放。旧家庭返回的 JSON 与文件都不能写入新家庭界面。

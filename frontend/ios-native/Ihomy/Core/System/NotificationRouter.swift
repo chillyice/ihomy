@@ -14,7 +14,9 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     private var pendingScope: String?
 
     func install() {
-        UNUserNotificationCenter.current().delegate = self
+        let center = UNUserNotificationCenter.current()
+        center.delegate = self
+        center.setNotificationCategories([ReminderNotice.makeCategory()])
     }
 
     func consumePendingLink() -> String? {
@@ -29,7 +31,7 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     // 新的家庭提醒始终携带归属。保留无家庭内容的本机计时器和旧版通用入口。
     nonisolated static func acceptsLocal(_ info: [AnyHashable: Any], category: String, activeScope: String) -> Bool {
         guard let value = info["scope"] else {
-            return !["IHOMY_UNREAD", "IHOMY_STALE", "IHOMY_WEATHER"].contains(category)
+            return !["IHOMY_UNREAD", "IHOMY_STALE", "IHOMY_WEATHER", ReminderNotice.category].contains(category)
         }
         return !activeScope.isEmpty && (value as? String) == activeScope
     }
@@ -80,8 +82,13 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         let remote = response.notification.request.trigger is UNPushNotificationTrigger
         let info = response.notification.request.content.userInfo
         let category = response.notification.request.content.categoryIdentifier
+        let action = response.actionIdentifier
         Task { @MainActor in
-            if !remote {
+            if !remote, category == ReminderNotice.category, action != UNNotificationDefaultActionIdentifier {
+                if Self.acceptsLocal(info, category: category, activeScope: LocalSchedules.activeScope) {
+                    await ReminderNotice.handle(action, info: info)
+                }
+            } else if !remote {
                 if Self.acceptsLocal(info, category: category, activeScope: LocalSchedules.activeScope) {
                     self.deliver(info)
                 }

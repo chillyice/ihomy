@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import re
 import shutil
+import sys
 
 ROOT = Path(__file__).resolve().parent
 SOURCE = ROOT.parent / "public" / "demo"
@@ -40,5 +41,21 @@ def generate():
             stale.rmdir()
 
 
+def watch_assets():
+    """Only copy the existing 1024 px icon and the native accent, without any family content."""
+    source = ROOT / "Ihomy" / "Resources" / "Assets.xcassets"
+    catalog = ROOT / "IhomyWatch" / "WatchAssets.xcassets"
+    icon = catalog / "AppIcon.appiconset"
+    accent = catalog / "AccentColor.colorset"
+    filename = "AppIcon-512@2x.png"
+    contents(catalog)
+    contents(icon, images=[{"filename": filename, "idiom": "universal", "platform": "watchos", "size": "1024x1024"}])
+    shutil.copyfile(source / "AppIcon.appiconset" / filename, icon / filename)
+    accent.mkdir(exist_ok=True)
+    shutil.copyfile(source / accent.name / "Contents.json", accent / "Contents.json")
+
+
 if __name__ == "__main__":
     generate()
+    if "--watch" in sys.argv:
+        watch_assets()

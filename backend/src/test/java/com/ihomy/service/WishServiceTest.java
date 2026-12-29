@@ -32,6 +32,42 @@ class WishServiceTest {
     }
 
     @Test
+    void shoppingConfirmationIsOneWayAndKeepsFirstTimestamp() {
+        Wish wish = stored(DictConst.VIS_FAMILY);
+        wish.setTitle("牛奶");
+        wish.setCategory("超市, 购物清单");
+        when(mapper.selectOne(any())).thenReturn(wish);
+        service.purchase(7L, 1L, "牛奶");
+        var first = wish.getAchievedAt();
+        service.purchase(7L, 1L, "牛奶");
+        assertThat(wish.getStatus()).isEqualTo(DictConst.WISH_ACHIEVED);
+        assertThat(wish.getAchievedAt()).isNotNull().isEqualTo(first);
+        verify(mapper, times(1)).updateById(wish);
+        verifyNoInteractions(audience);
+    }
+
+    @Test
+    void staleOrInvisibleItemsCannotBePurchased() {
+        Wish wish = stored(DictConst.VIS_FAMILY);
+        wish.setTitle("牛奶");
+        when(mapper.selectOne(any())).thenReturn(wish);
+        assertThatThrownBy(() -> service.purchase(7L, null, "牛奶")).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> service.purchase(7L, 2L, "牛奶")).isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> service.purchase(7L, 1L, "过期标题")).isInstanceOf(BizException.class);
+        for (String visibility : new String[]{"PRIVATE", "PUBLIC", "CIRCLE"}) {
+            wish.setVisibility(visibility);
+            assertThatThrownBy(() -> service.purchase(7L, 1L, "牛奶")).isInstanceOf(BizException.class);
+        }
+        wish.setVisibility("FAMILY");
+        wish.setCategory("非购物清单");
+        assertThatThrownBy(() -> service.purchase(7L, 1L, "牛奶")).isInstanceOf(BizException.class);
+        wish.setCategory("购物清单");
+        wish.setStatus(DictConst.WISH_ABANDONED);
+        assertThatThrownBy(() -> service.purchase(7L, 1L, "牛奶")).isInstanceOf(BizException.class);
+        verify(mapper, never()).updateById(any(Wish.class));
+    }
+
+    @Test
     void makingShoppingWishPrivateRevokesAudienceWithoutSecondRequest() {
         Wish wish = stored(DictConst.VIS_CIRCLE);
         var dto = new WishDTO();

@@ -12,6 +12,9 @@ final class AppEnvironment {
     let api: APIClient
     let theme: ThemeStore
     let appLock = DeviceAppLock()
+    @ObservationIgnored var shortcutBookDraft: ShortcutBookDraft?
+    var quickTool: FamilyQuickTool?
+    var reminderConfirmation: ReminderNotice.Confirmation?
     let warmBackground = WarmBackgroundStore()
     // WebView 内的 pushState 也应驱动手机外壳收起页头与底栏。
     private(set) var hostedPath: String?

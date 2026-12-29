@@ -39,6 +39,8 @@ struct RootView: View {
                 } else if gate.phase == .ready || gate.phase == .offline {
                     NativeMemberShell()
                         .modifier(AutomaticDisplayModifier())
+                        .modifier(ReminderConfirmationModifier())
+                        .modifier(FamilyToolPresenter())
                         .id("\(env.session.familyScopeKey):\(env.session.sessionGeneration)")
                 } else {
                     AccountBoundaryView()
@@ -60,6 +62,11 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.2), value: env.session.state)
         .onChange(of: env.session.isLoggedIn ? env.session.user?.id : nil, initial: true) { _, user in
             env.appLock.bind(user: user)
+        }
+        .onChange(of: env.session.sessionGeneration) { _, _ in
+            env.quickTool = nil
+            env.shortcutBookDraft = nil
+            env.reminderConfirmation = nil
         }
         .task(id: "\(env.session.state):\(env.session.sessionGeneration):\(gate.requestID)") {
             if env.session.state == .authenticated {

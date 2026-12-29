@@ -49,13 +49,29 @@ struct LocalOccurrence {
         ["REMINDER", "ANNIVERSARY", "PLAN", "LOAN", "FINANCE"].contains(kind)
     }
 
-    func notification(scope: String) -> UNNotificationRequest {
+    var actionable: Bool {
+        guard appNotify, Calendar.current.isDate(day, inSameDayAs: fireDate),
+              let parsed = FamilyReminderKey(key, today: IhomyDate.string(day)) else { return false }
+        return parsed.kind == kind
+    }
+
+    func notification(scope: String, snoozedUntil: Date? = nil) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title + (Calendar.current.isDate(fireDate, inSameDayAs: day) ? "" : "（昨晚）")
         content.body = allDay ? "全天事项" : IhomyL10n.hourMinute(start)
         content.sound = .default
         content.userInfo = ["scope": scope, "link": link, "key": key]
-        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: fireDate)
+        if ["REMINDER", "TASK", "LOAN", "FINANCE"].contains(kind) {
+            // 夜间顺延的提醒也使用通用标题，不把事项或金额带到锁屏。
+            content.title = IhomyL10n.t("家庭提醒", "Family reminder")
+        }
+        if actionable {
+            content.categoryIdentifier = ReminderNotice.category
+            content.userInfo["start"] = start.timeIntervalSince1970
+            if snoozedUntil != nil { content.userInfo["snoozed"] = true }
+        }
+        let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second],
+                                                   from: snoozedUntil ?? fireDate)
         let trigger = UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)
         return UNNotificationRequest(identifier: "ihomy.schedule.\(scope).\(key)", content: content, trigger: trigger)
     }
@@ -89,6 +105,31 @@ final class LocalSchedules {
         if !identifiers.isEmpty { IhomyNotify.remove(identifiers) }
         defaults.removeObject(forKey: Self.idsKey)
         IhomyPrefs.reminderSyncAt = 0
+    }
+
+    func snooze(_ item: ScheduleItem, operation: FamilyActions) async throws {
+        try operation.verify()
+        let scope = operation.scope
+        let now = Date()
+        guard notificationsEnabled, Self.activeScope == scope, FamilyReminderKey.canSnooze(now: now),
+              let reminder = LocalOccurrence(item), reminder.actionable,
+              Calendar.current.isDate(reminder.day, inSameDayAs: now) else { throw FamilyActions.Failure.outdated }
+        // 复用原 ID，重复操作不能叠加，完成或切换家庭可沿用原清理路径。
+        let request = reminder.notification(scope: scope, snoozedUntil: now.addingTimeInterval(600))
+        try await UNUserNotificationCenter.current().add(request)
+        do {
+            try operation.verify()
+            guard notificationsEnabled, Self.activeScope == scope else { throw FamilyActions.Failure.unavailable }
+            let defaults = UserDefaults.standard
+            var ids = defaults.stringArray(forKey: Self.idsKey) ?? []
+            if !ids.contains(request.identifier) {
+                ids.append(request.identifier)
+                defaults.set(ids, forKey: Self.idsKey)
+            }
+        } catch {
+            IhomyNotify.remove([request.identifier])
+            throw error
+        }
     }
 
     func reset() {
@@ -270,8 +311,18 @@ final class LocalSchedules {
         let capacity = max(0, 60 - (existing.count - previous.count))
         let now = Date()
         let end = Calendar.current.date(byAdding: .day, value: 30, to: Calendar.current.startOfDay(for: now)) ?? now
-        let desired = items.filter { $0.appNotify && $0.fireDate > now && $0.start < end }
-            .sorted { $0.fireDate < $1.fireDate }.prefix(capacity).map { $0.notification(scope: scope) }
+        let retained = items.compactMap { item -> UNNotificationRequest? in
+            guard item.actionable, item.fireDate <= now,
+                  let request = lookup["ihomy.schedule.\(scope).\(item.key)"],
+                  request.content.userInfo["snoozed"] as? Bool == true,
+                  request.content.userInfo["start"] as? Double == item.start.timeIntervalSince1970,
+                  let trigger = request.trigger as? UNCalendarNotificationTrigger,
+                  let next = trigger.nextTriggerDate(), next > now else { return nil }
+            return request
+        }
+        let desired = Array(retained.prefix(capacity)) + items.filter {
+            $0.appNotify && $0.fireDate > now && $0.start < end
+        }.sorted { $0.fireDate < $1.fireDate }.prefix(max(0, capacity - retained.count)).map { $0.notification(scope: scope) }
         let ids = Set(desired.map(\.identifier))
         let obsolete = Set(previous.map(\.identifier)).subtracting(ids)
         if !obsolete.isEmpty { IhomyNotify.remove(Array(obsolete)) }
@@ -279,7 +330,8 @@ final class LocalSchedules {
         for request in desired {
             guard version == revision, authorized() else { return }
             if let old = lookup[request.identifier], old.content.title == request.content.title,
-               old.content.body == request.content.body,
+               old.content.body == request.content.body, old.content.categoryIdentifier == request.content.categoryIdentifier,
+               (old.content.userInfo["start"] as? Double) == (request.content.userInfo["start"] as? Double),
                (old.content.userInfo["link"] as? String) == (request.content.userInfo["link"] as? String),
                let oldTrigger = old.trigger as? UNCalendarNotificationTrigger,
                let newTrigger = request.trigger as? UNCalendarNotificationTrigger,

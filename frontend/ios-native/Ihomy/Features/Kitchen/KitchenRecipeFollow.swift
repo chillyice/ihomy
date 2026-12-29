@@ -126,6 +126,11 @@ struct KitchenRecipeFollow: View {
         }
         .background(palette.card.ignoresSafeArea())
         .foregroundStyle(palette.text)
+        #if IHOMY_WATCH
+        .onChange(of: snapshot, initial: true) { _, _ in publishGuide() }
+        .onChange(of: watchAvailable) { _, _ in publishGuide() }
+        .onDisappear { FamilyWatchLink.shared.leaveGuide(layoutOwner) }
+        #endif
         .onChange(of: snapshot) { old, state in
             if old.end > 0, state.end == 0, state.left == 0, old.owner == state.owner,
                old.checked == state.checked, old.step == state.step { return }
@@ -625,6 +630,45 @@ struct KitchenRecipeFollow: View {
             speech.say(reply.message)
         }
     }
+
+    #if IHOMY_WATCH
+    private var watchAvailable: Bool {
+        FamilyWatchLink.shared.enabled && phase == .active && !help && !zoom && !confirmExit &&
+        !output && KitchenDishTasks.scope(env) == dishScope &&
+        !env.appLock.requiresLock(for: env.session.user?.id)
+    }
+
+    private func publishGuide() {
+        let link = FamilyWatchLink.shared
+        guard watchAvailable else { link.leaveGuide(layoutOwner); return }
+        let original = snapshot
+        let text = step.content.trimmingCharacters(in: .whitespacesAndNewlines)
+        let guide = WristKitchen(name: String(name.prefix(48)), step: index + 1, total: steps.count,
+                                 instruction: text.isEmpty ? "请在手机查看图文步骤" : String(text.prefix(240)),
+                                 timerStep: timerIndex.map { $0 + 1 }, end: deadline,
+                                 paused: deadline == nil && left > 0 ? left : nil)
+        link.follow(FamilyWatchGuide(owner: layoutOwner, content: guide) { action in
+            guard watchAvailable, original == snapshot, guide.accepts(action, now: Date()) else { return false }
+            switch action {
+            case .previous: move(-1)
+            case .next: move(1)
+            case .cancel: changeTimer(.cancel)
+            case .extend:
+                guard timerIndex != nil else { return false }
+                if let end = deadline {
+                    guard end.timeIntervalSinceNow > 0, end.timeIntervalSinceNow <= 21_540 else { return false }
+                    deadline = end.addingTimeInterval(60)
+                    tick()
+                } else {
+                    guard (1...21_540).contains(left) else { return false }
+                    left += 60
+                }
+            default: return false
+            }
+            return true
+        }, env: env)
+    }
+    #endif
 
     private func changeTimer(_ command: KitchenCookCommand) {
         switch command {

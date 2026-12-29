@@ -19,6 +19,7 @@ struct AlbumPhotoViewer: View {
     let onDelete: (PhotoItem) async -> Bool
     let toastState: AlbumToastState
     let palette: ThemePalette
+    var onViewed: ((Int64) -> Void)? = nil
 
     @State private var index = 0
     @State private var didSetup = false
@@ -36,6 +37,7 @@ struct AlbumPhotoViewer: View {
     @State private var retryToken = 0
     @State private var livePlaying = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var kenBurns = false
     @State private var zoomScale: CGFloat = 1
     @State private var lastZoom: CGFloat = 1
@@ -155,6 +157,9 @@ struct AlbumPhotoViewer: View {
         }
         .task(id: "\(env.session.sessionGeneration)|\(current?.id ?? -1)|\(retryToken)|\(publicAccess ? "p" : "a")") {
             await loadViewerImage()
+        }
+        .onChange(of: current?.id) { _, id in
+            if didSetup, let id { onViewed?(id) }
         }
         .onChange(of: index) { _, _ in
             livePlaying = false
@@ -301,8 +306,10 @@ struct AlbumPhotoViewer: View {
             if photos.count > 1 {
                 HStack {
                     navButton(symbol: "chevron.left", mobile: mobile, label: "上一张") { prev() }
+                        .keyboardShortcut(.leftArrow, modifiers: [])
                     Spacer(minLength: 0)
                     navButton(symbol: "chevron.right", mobile: mobile, label: "下一张") { next() }
+                        .keyboardShortcut(.rightArrow, modifiers: [])
                 }
                 .padding(.horizontal, mobile ? 8 : 20)
             }
@@ -472,6 +479,7 @@ struct AlbumPhotoViewer: View {
         iconButton(symbol: "xmark", label: "关闭") {
             close()
         }
+        .keyboardShortcut(.cancelAction)
     }
 
     private func iconButton(symbol: String, label: String, danger: Bool = false, busy: Bool = false, action: @escaping () -> Void) -> some View {
@@ -697,7 +705,7 @@ struct AlbumPhotoViewer: View {
         if zoomScale > 1.01 {
             resetZoom()
         } else {
-            withAnimation(.easeInOut(duration: 0.22)) {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
                 zoomScale = 2.5
                 lastZoom = 2.5
                 panOffset = .zero
@@ -707,7 +715,7 @@ struct AlbumPhotoViewer: View {
     }
 
     private func resetZoom() {
-        withAnimation(.easeInOut(duration: 0.2)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
             zoomScale = 1
             lastZoom = 1
             panOffset = .zero
@@ -718,7 +726,7 @@ struct AlbumPhotoViewer: View {
     private func goTo(_ target: Int) {
         guard target != index, photos.indices.contains(target) else { return }
         slideDir = target > index ? "next" : "prev"
-        withAnimation(.easeInOut(duration: 0.4)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) {
             index = target
         }
     }
@@ -727,7 +735,7 @@ struct AlbumPhotoViewer: View {
         guard photos.count > 1 else { return }
         slideDir = delta > 0 ? "next" : "prev"
         let next = (index + delta + photos.count) % photos.count
-        withAnimation(.easeInOut(duration: 0.45)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.45)) {
             index = next
         }
     }
@@ -793,6 +801,7 @@ struct AlbumPhotoViewer: View {
 
     private func startKenBurns() {
         kenBurns = false
+        guard !reduceMotion else { return }
         Task { @MainActor in
             await Task.yield()
             guard playing, !livePlaying else { return }

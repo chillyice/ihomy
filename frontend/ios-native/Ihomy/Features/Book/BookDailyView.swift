@@ -135,7 +135,7 @@ struct BookDailyView: View {
             }
         }
         .sheet(item: $editorRequest) { request in
-            BookRecordEditorSheet(record: request.record, accounts: accounts, voice: request.voice) {
+            BookRecordEditorSheet(record: request.record, accounts: accounts, voice: request.voice, draft: request.draft) {
                 Task { await load() }
             }
         }
@@ -212,7 +212,12 @@ struct BookDailyView: View {
             if let intent = pendingIntent, !Task.isCancelled {
                 pendingIntent = nil
                 if access.canWrite, editorRequest == nil {
-                    editorRequest = BookEditorRequest(record: nil, voice: intent == "voice")
+                    let draft = ShortcutBookDraft.take(intent, from: env)
+                    if intent.hasPrefix("shortcut-"), draft == nil {
+                        env.showMobileToast("草稿已失效，请重新预填。", style: .warning)
+                    } else {
+                        editorRequest = BookEditorRequest(record: nil, voice: intent == "voice", draft: draft)
+                    }
                 }
             }
         } catch {
@@ -986,19 +991,19 @@ struct BookRecordEditorSheet: View {
     @State private var saving = false
     @State private var formError: String?
 
-    init(record: BookRecordView?, accounts: [BookAccountItem], voice: Bool = false, onSaved: @escaping () -> Void) {
+    init(record: BookRecordView?, accounts: [BookAccountItem], voice: Bool = false, draft: BookVoiceDraft? = nil, onSaved: @escaping () -> Void) {
         self.record = record
         self.accounts = accounts
         self.voice = voice
         self.onSaved = onSaved
-        _type = State(initialValue: record?.type ?? "EXPENSE")
-        _amountText = State(initialValue: record.map { bookNumText($0.amount) } ?? "")
+        _type = State(initialValue: record?.type ?? draft?.type ?? "EXPENSE")
+        _amountText = State(initialValue: record.map { bookNumText($0.amount) } ?? draft.map { bookNumText($0.amount) } ?? "")
         _recordDate = State(initialValue: (record?.recordDate?.isEmpty == false) ? String(record!.recordDate!.prefix(10)) : IhomyFormat.todayISO())
         _accountId = State(initialValue: record?.accountId)
         _fromAccountId = State(initialValue: record?.fromAccountId)
         _toAccountId = State(initialValue: record?.toAccountId)
-        _category = State(initialValue: record?.category ?? "其他")
-        _remark = State(initialValue: record?.remark ?? "")
+        _category = State(initialValue: record?.category ?? draft?.category ?? "其他")
+        _remark = State(initialValue: record?.remark ?? draft?.note ?? "")
     }
 
     private var accountItems: [(value: Int64?, label: String)] {
@@ -1034,6 +1039,12 @@ struct BookRecordEditorSheet: View {
                 VStack(alignment: .leading, spacing: 14) {
                     if let formError {
                         ErrorBanner(message: formError)
+                    }
+                    if record == nil, !env.session.isReview, env.session.accountGate.phase == .ready {
+                        ReceiptEntryButton { amount in
+                            amountText = amount
+                            formError = nil
+                        }
                     }
                     if voice && record == nil {
                         BookVoiceEntry { draft in

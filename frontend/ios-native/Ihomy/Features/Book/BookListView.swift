@@ -9,7 +9,7 @@ enum BookShellTab: String, CaseIterable, Identifiable {
     case finance
 
     static func start(_ tab: String?, intent: String?) -> BookShellTab {
-        if intent == "new" || intent == "voice" { return .book }
+        if intent == "new" || intent == "voice" || intent?.hasPrefix("shortcut-") == true { return .book }
         return BookShellTab(rawValue: tab ?? "") ?? .book
     }
 
@@ -98,7 +98,7 @@ struct BookListView: View {
     var body: some View {
         ProtectedPage(section: .book) {
             BookShellView(initialTab: initialTab, initialIntent: initialIntent)
-                .id(env.session.familyScopeKey)
+                .id(env.session.familyScopeKey + (initialIntent ?? ""))
         }
     }
 }
@@ -112,7 +112,7 @@ private struct BookShellView: View {
 
     init(initialTab: String?, initialIntent: String?) {
         _tab = State(initialValue: BookShellTab.start(initialTab, intent: initialIntent))
-        _pendingIntent = State(initialValue: initialIntent == "new" || initialIntent == "voice" ? initialIntent : nil)
+        _pendingIntent = State(initialValue: initialIntent == "new" || initialIntent == "voice" || initialIntent?.hasPrefix("shortcut-") == true ? initialIntent : nil)
     }
     @State private var month = IhomyFormat.monthKey()
     @State private var ready = false

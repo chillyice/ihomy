@@ -100,6 +100,9 @@ async function boot() {
     // 账号、家庭和强制改密由宿主维护，不在 WebView 再创建另一份身份。
     router.beforeEach(allowHostedRoute)
     useUserStore().$patch({ token: snapshot.accessToken, userInfo: snapshot.user })
+    if (!isDemoSite && location.pathname === '/chat' && window.webkit?.messageHandlers?.ihomyHost) {
+      import('./native/callDisplay').then(({ installHostedCallDisplay }) => installHostedCallDisplay(window)).catch(() => {})
+    }
     if (snapshot.appearance) {
       const { useThemeStore } = await import('./stores/theme')
       // 语言和晨暮都以当前原生设置为准，不能把它们写入另一个浏览器会话。

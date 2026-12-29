@@ -1,12 +1,12 @@
 import AppIntents
 import Foundation
 
-/// A shortcut can open a screen, never submit a record or fetch a second session.
+/// 所有系统入口复用已解锁的日常家庭，不单独恢复会话。
 @MainActor
 enum FamilyShortcut {
     static weak var environment: AppEnvironment?
 
-    static func open(_ path: String) async throws {
+    static func ready() async throws -> AppEnvironment {
         var pending: (session: SessionStore, generation: Int, scope: String)?
         for _ in 0..<20 {
             try Task.checkCancellation()
@@ -21,14 +21,18 @@ enum FamilyShortcut {
                     pending = (session, session.sessionGeneration, session.familyScopeKey)
                 }
                 if session.accountGate.phase == .ready {
-                    env.handle(link: path)
-                    return
+                    return env
                 }
                 guard session.accountGate.phase == .checking else { break }
             }
             try await Task.sleep(nanoseconds: 100_000_000)
         }
         throw ShortcutUnavailable()
+    }
+
+    static func open(_ path: String) async throws {
+        let env = try await ready()
+        env.handle(link: path)
     }
 
     private struct ShortcutUnavailable: LocalizedError {
@@ -75,6 +79,12 @@ struct FamilyShortcuts: AppShortcutsProvider {
                     shortTitle: "记一笔", systemImageName: "plus.circle")
         AppShortcut(intent: FamilyShoppingIntent(), phrases: ["用 \(.applicationName) 打开购物清单"],
                     shortTitle: "购物清单", systemImageName: "cart")
+        AppShortcut(intent: AddFamilyShoppingIntent(), phrases: ["用 \(.applicationName) 添加采购项"],
+                    shortTitle: "添加采购项", systemImageName: "cart.badge.plus")
+        AppShortcut(intent: TodayFamilyIntent(), phrases: ["用 \(.applicationName) 看今天的安排"],
+                    shortTitle: "今日安排", systemImageName: "calendar")
+        AppShortcut(intent: DraftBookIntent(), phrases: ["用 \(.applicationName) 预填账目"],
+                    shortTitle: "预填账目", systemImageName: "pencil.line")
         AppShortcut(intent: FamilyReminderIntent(), phrases: ["用 \(.applicationName) 查看家庭提醒"],
                     shortTitle: "家庭提醒", systemImageName: "checklist")
     }

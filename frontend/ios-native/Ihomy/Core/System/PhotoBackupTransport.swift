@@ -108,6 +108,7 @@ struct BackupError: LocalizedError {
 final class PhotoBackupTransport: NSObject, URLSessionDataDelegate, @unchecked Sendable {
     static let identifier = "top.ihomy.app.photo-backup"
     private var responses: [Int: Data] = [:]
+    private var progress: [Int: PhotoTransferProgress] = [:]
 
     struct Receipt: Decodable {
         struct Outcome: Decodable { let skipped: Bool }
@@ -135,7 +136,19 @@ final class PhotoBackupTransport: NSObject, URLSessionDataDelegate, @unchecked S
         responses[id, default: Data()].append(data)
     }
 
+    func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64,
+                    totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
+        guard let key = task.taskDescription, let requestID = UUID(uuidString: key) else { return }
+        let current = PhotoTransferProgress(sent: totalBytesSent, total: totalBytesExpectedToSend)
+        guard current.shouldPublish(after: progress[task.taskIdentifier]) else { return }
+        progress[task.taskIdentifier] = current
+        DispatchQueue.main.async {
+            PhotoBackupManager.shared.updateProgress(requestID, current)
+        }
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        progress.removeValue(forKey: task.taskIdentifier)
         let bytes = responses.removeValue(forKey: task.taskIdentifier) ?? Data()
         guard let key = task.taskDescription, let requestID = UUID(uuidString: key) else { return }
         let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0

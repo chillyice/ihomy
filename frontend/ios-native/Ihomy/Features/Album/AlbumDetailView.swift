@@ -79,6 +79,11 @@ struct AlbumDetailView: View {
     @State private var refreshTask: Task<Void, Never>?
     @State private var uploading = false
     @State private var uploadedCount = 0
+    @State private var dropBusy = false
+    @AccessibilityFocusState private var uploadFocused: Bool
+    @AccessibilityFocusState private var focusedPhoto: Int64?
+    @State private var lastViewed: Int64?
+    @State private var returnToPhoto: Int64?
     @State private var capturing = false
     @State private var coverUploading = false
     @State private var pickerMode: AlbumPickerMode = .photos
@@ -236,13 +241,20 @@ struct AlbumDetailView: View {
             if inline {
                 content(palette: palette)
             } else {
-                ScrollView {
-                    content(palette: palette)
-                        .padding(.horizontal, mobile ? 12 : 16)
-                        .padding(.top, 12)
-                        .padding(.bottom, 28)
-                        .frame(maxWidth: 1100, alignment: .leading)
-                        .frame(maxWidth: .infinity)
+                ScrollViewReader { reader in
+                    ScrollView {
+                        content(palette: palette)
+                            .padding(.horizontal, mobile ? 12 : 16)
+                            .padding(.top, 12)
+                            .padding(.bottom, 28)
+                            .frame(maxWidth: 1100, alignment: .leading)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .onChange(of: returnToPhoto) { _, id in
+                        guard let id, photos.contains(where: { $0.id == id }) else { return }
+                        reader.scrollTo(id, anchor: .center)
+                        returnToPhoto = nil
+                    }
                 }
                 .scrollDismissesKeyboard(.immediately)
                 .refreshable { await load() }
@@ -259,6 +271,11 @@ struct AlbumDetailView: View {
                     .allowsHitTesting(false)
             }
         }
+        .modifier(AlbumDropTarget(albumID: currentAlbumId, title: navTitle,
+                                  available: canUpload && !publicAccess && currentAlbumId == album?.id &&
+                                      !showPicker && !uploading && !capturing && !coverUploading && !selectMode,
+                                  toast: toast, reload: { await load() }, busy: $dropBusy))
+        .onChange(of: dropBusy) { old, new in if old && !new { uploadFocused = true } }
         .task(id: taskKey) {
             refreshTask?.cancel()
             refreshTask = nil
@@ -301,7 +318,7 @@ struct AlbumDetailView: View {
         .sheet(item: $activeSheet) { sheet in
             sheetContent(sheet, palette: palette)
         }
-        .fullScreenCover(item: $activeCover) { cover in
+        .fullScreenCover(item: $activeCover, onDismiss: restorePhotoFocus) { cover in
             coverContent(cover, palette: palette)
         }
         .alert(
@@ -544,7 +561,7 @@ struct AlbumDetailView: View {
 
                 if !mobile {
                     if canManageAlbum {
-                        hButton("设置封面", loading: coverUploading, palette: palette, disabled: coverUploading) {
+                        hButton("设置封面", loading: coverUploading, palette: palette, disabled: coverUploading || dropBusy) {
                             openCoverPicker()
                         }
                     }
@@ -563,12 +580,15 @@ struct AlbumDetailView: View {
                 }
 
                 if canUpload {
-                    hButton(uploading ? "已上传 \(uploadedCount)/\(pickedItems.count)" : "上传照片", kind: .primary, loading: uploading, palette: palette, disabled: uploading) {
+                    hButton(uploading ? "已上传 \(uploadedCount)/\(pickedItems.count)" : "上传照片", kind: .primary, loading: uploading, palette: palette, disabled: uploading || dropBusy) {
                         openPhotoPicker()
                     }
+                    .keyboardShortcut("u", modifiers: .command)
+                    .accessibilityFocused($uploadFocused)
+                    .accessibilityHint("也可将图片拖入当前相册，确认后上传")
                 }
                 if canTakePhoto {
-                    hButton("拍照上传", loading: capturing, palette: palette, disabled: capturing) {
+                    hButton("拍照上传", loading: capturing, palette: palette, disabled: capturing || dropBusy) {
                         onCapture()
                     }
                 }
@@ -588,7 +608,7 @@ struct AlbumDetailView: View {
             Menu {
                 if showCover {
                     Button("设置封面") { openCoverPicker() }
-                        .disabled(coverUploading)
+                        .disabled(coverUploading || dropBusy)
                 }
                 if showSelect {
                     Button("选择") { toggleSelect() }
@@ -968,6 +988,7 @@ struct AlbumDetailView: View {
         return LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
             ForEach(photos) { photo in
                 photoWallCard(photo, palette: palette)
+                    .accessibilityFocused($focusedPhoto, equals: photo.id)
             }
         }
     }
@@ -1146,6 +1167,7 @@ struct AlbumDetailView: View {
         LazyVStack(alignment: .leading, spacing: 6) {
             ForEach(photos) { photo in
                 photoListRow(photo, palette: palette)
+                    .accessibilityFocused($focusedPhoto, equals: photo.id)
             }
         }
     }
@@ -1322,7 +1344,18 @@ struct AlbumDetailView: View {
         selectedChildIds = []
     }
 
+    private func restorePhotoFocus() {
+        defer { lastViewed = nil }
+        guard let id = lastViewed, photos.contains(where: { $0.id == id }) else { return }
+        // 双栏由外部相册列表保管滚动位置。独立窗口翻页后回到最后看的那张。
+        if !inline, (!photos.indices.contains(viewerIndex) || photos[viewerIndex].id != id) {
+            returnToPhoto = id
+        }
+        focusedPhoto = id
+    }
+
     private func openViewer(_ photo: PhotoItem) {
+        lastViewed = photo.id
         viewerIndex = max(photos.firstIndex(where: { $0.id == photo.id }) ?? 0, 0)
         activeCover = .viewer
     }
@@ -1649,7 +1682,7 @@ struct AlbumDetailView: View {
     // MARK: - 上传(相册封面 / 照片 / 相机)
 
     private func openCoverPicker() {
-        guard canManageAlbum, !coverUploading else { return }
+        guard canManageAlbum, !coverUploading, !dropBusy else { return }
         pickerMode = .cover
         pickedItems = []
         pickerTarget = taskKey
@@ -1657,7 +1690,7 @@ struct AlbumDetailView: View {
     }
 
     private func openPhotoPicker() {
-        guard canUpload, !uploading else { return }
+        guard canUpload, !uploading, !dropBusy else { return }
         pickerMode = .photos
         pickedItems = []
         pickerTarget = taskKey
@@ -1665,7 +1698,7 @@ struct AlbumDetailView: View {
     }
 
     private func onCapture() {
-        guard canTakePhoto, !capturing else { return }
+        guard canTakePhoto, !capturing, !dropBusy else { return }
         capturing = true
         pickerTarget = taskKey
         activeCover = .camera
@@ -1796,6 +1829,9 @@ struct AlbumDetailView: View {
         selectedIds = []
         selectedChildIds = []
         activeCover = nil
+        lastViewed = nil
+        returnToPhoto = nil
+        focusedPhoto = nil
         activeSheet = nil
         showPicker = false
         pickerTarget = ""
@@ -2118,7 +2154,8 @@ struct AlbumDetailView: View {
                     canDelete: { canManagePhoto($0) },
                     onDelete: { target in await deletePhotoFromViewer(target) },
                     toastState: toast,
-                    palette: palette
+                    palette: palette,
+                    onViewed: { lastViewed = $0 }
                 )
             }
         }

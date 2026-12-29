@@ -42,6 +42,11 @@ struct SettingsClientPanel: View {
             updateCard(palette: palette)
             gameCacheCard(palette: palette)
             if !env.session.isReview { remindersCard(palette: palette) }
+            #if IHOMY_WATCH
+            if !env.session.isReview && FamilyWatchLink.supported {
+                WatchSettingsCard()
+            }
+            #endif
             backupCard(palette: palette)
             deviceCard(palette: palette)
         }
@@ -508,16 +513,14 @@ struct SettingsClientPanel: View {
                         ProgressView(value: Double(batch.completed.count), total: Double(total))
                     }
                     SettingsTipText(text: "完成 \(batch.completed.count) 张（含去重 \(batch.skipped) 张） · 等待 \(batch.pending.count) 张 · 上传中 \(batch.transfers.count) 张 · 失败 \(batch.failures.count) 张")
-                    if let reason = batch.failures.values.first {
-                        SettingsTipText(text: reason)
-                    }
+                    PhotoTransferDetails(backup: backup)
                     if backup.limited {
                         SettingsTipText(text: "已授权部分照片，可在系统设置中调整。")
                     }
                     Button(batch.failures.isEmpty ? "立即备份" : "重试失败照片") {
                         backup.scan(retry: true)
                     }
-                    .disabled(backup.scanning)
+                    .disabled(backup.scanning || batch.suspended == true)
                 }
                 if !backup.status.isEmpty && backup.scope == env.session.familyScopeKey {
                     SettingsTipText(text: backup.status)

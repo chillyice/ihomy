@@ -1,5 +1,7 @@
 # ihomy Swift 正式发行准备（第一批）
 
+[全功能测试与 Apple Watch](full-test.md) 汇总 P1–P8、W0–W4 验收步骤、独立签名准备与隔离检查。
+
 第十批[原生演示](workspaces.md#native)已接入独立内存会话，尚待部署及设备验证。
 
 第九批的[公开工作区与本机隔离](workspaces.md)说明演示入口、部署条件和双向验收。

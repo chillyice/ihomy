@@ -159,7 +159,7 @@ public class HealthDataController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
         LoginUser user = requireLogin();
         // 敏感卡片(月经类)只在本人已开同意时才能进报表
-        return Result.success(reportService.build(user.getUserId(), cards,
+        return Result.success(reportService.buildForSelf(user.getUserId(), cards,
                 privacyService.reproductiveConsent(user.getUserId()), date));
     }
 

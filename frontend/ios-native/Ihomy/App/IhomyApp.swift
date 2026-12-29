@@ -1,5 +1,6 @@
 import SwiftUI
 import CoreNFC
+import CoreSpotlight
 
 @main
 struct IhomyApp: App {
@@ -91,6 +92,20 @@ struct IhomyApp: App {
             .onOpenURL { url in
                 env.handle(url: url)
             }
+            .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                Task { await FamilySpotlight.open(activity) }
+            }
+            .task(id: "\(env.session.state):\(env.session.sessionGeneration):\(env.session.familyScopeKey):\(mayStart)") {
+                if env.session.state != .booting { FamilySpotlight.update(env) }
+            }
+            #if IHOMY_WATCH
+            .onChange(of: "\(env.session.sessionGeneration):\(mayStart):\(env.appLock.enabled):\(scenePhase)") { _, _ in
+                FamilyWatchLink.shared.checkAccess(env, foreground: scenePhase == .active)
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataWillBecomeUnavailableNotification)) { _ in
+                FamilyWatchLink.shared.invalidate()
+            }
+            #endif
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 // Background NFC activities may supply the NDEF URI instead of a webpageURL.
                 let payload = activity.ndefMessagePayload.records.first?.wellKnownTypeURIPayload()
@@ -103,7 +118,19 @@ struct IhomyApp: App {
                 }
             }
             .task {
+                LiveActivityController.clearOrphanedCalls()
                 FamilyShortcut.environment = env
+                if #available(iOS 18.0, *) {
+                    FamilyOpenIntent.route = { target in
+                        let current = try await FamilyShortcut.ready()
+                        _ = try FamilyActions(current)
+                        switch target {
+                        case .book: current.handle(link: "/book?new=1")
+                        case .timer: current.quickTool = .timer
+                        case .scan: current.quickTool = .scan
+                        }
+                    }
+                }
                 env.session.bootstrap()
                 env.theme.refreshAutoMode()
             }

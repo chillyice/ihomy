@@ -22,7 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.Objects;
 
 /**
  * 健康报表聚合:本人查看与分享快照共用同一口径(卡片目录见 common/HealthReportCard)。
@@ -56,6 +55,16 @@ public class HealthReportService {
      * @param anchorDate       锚定日;null = 自动取最近一天;晚于最近一天会回落到最近一天
      */
     public Map<String, Object> build(Long userId, List<String> cards, boolean includeSensitive, LocalDate anchorDate) {
+        return build(userId, cards, includeSensitive, anchorDate, false);
+    }
+
+    /** 仅限已登录本人查看。分享与其他调用方没有来源字段。 */
+    public Map<String, Object> buildForSelf(Long userId, List<String> cards, boolean includeSensitive, LocalDate anchorDate) {
+        return build(userId, cards, includeSensitive, anchorDate, true);
+    }
+
+    private Map<String, Object> build(Long userId, List<String> cards, boolean includeSensitive,
+                                      LocalDate anchorDate, boolean showSources) {
         List<String> picked = new ArrayList<>();
         for (String id : HealthReportCard.sanitize(cards)) {
             if (HealthReportCard.isSensitive(id) && !includeSensitive) continue;
@@ -73,7 +82,7 @@ public class HealthReportService {
 
         List<Map<String, Object>> built = new ArrayList<>();
         for (String id : picked) {
-            built.add(buildCard(userId, id, anchor));
+            built.add(buildCard(userId, id, anchor, showSources));
         }
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -109,20 +118,20 @@ public class HealthReportService {
 
     // ==================== 各卡片 ====================
 
-    private Map<String, Object> buildCard(Long userId, String id, LocalDate anchor) {
+    private Map<String, Object> buildCard(Long userId, String id, LocalDate anchor, boolean showSources) {
         return switch (id) {
             case HealthReportCard.SLEEP_LAST -> sleepLast(userId, anchor);
-            case HealthReportCard.SLEEP_7D -> sleepSeries(userId, anchor);
-            case HealthReportCard.STEPS_7D -> daySeries(userId, "STEPS", anchor);
-            case HealthReportCard.ENERGY_7D -> daySeries(userId, "ACTIVE_ENERGY", anchor);
-            case HealthReportCard.EXERCISE_7D -> daySeries(userId, "EXERCISE_MIN", anchor);
-            case HealthReportCard.DISTANCE_7D -> daySeries(userId, "DISTANCE", anchor);
-            case HealthReportCard.RESTING_HR_7D -> daySeries(userId, "RESTING_HR", anchor);
-            case HealthReportCard.HRV_7D -> daySeries(userId, "HRV", anchor);
+            case HealthReportCard.SLEEP_7D -> sleepSeries(userId, anchor, showSources);
+            case HealthReportCard.STEPS_7D -> daySeries(userId, "STEPS", anchor, showSources);
+            case HealthReportCard.ENERGY_7D -> daySeries(userId, "ACTIVE_ENERGY", anchor, showSources);
+            case HealthReportCard.EXERCISE_7D -> daySeries(userId, "EXERCISE_MIN", anchor, showSources);
+            case HealthReportCard.DISTANCE_7D -> daySeries(userId, "DISTANCE", anchor, showSources);
+            case HealthReportCard.RESTING_HR_7D -> daySeries(userId, "RESTING_HR", anchor, false);
+            case HealthReportCard.HRV_7D -> daySeries(userId, "HRV", anchor, false);
             case HealthReportCard.HR_DAY -> pointDay(userId, "HEART_RATE", anchor);
             case HealthReportCard.SPO2_DAY -> pointDay(userId, "SPO2", anchor);
             case HealthReportCard.WEIGHT_TREND -> weightTrend(userId, anchor);
-            case HealthReportCard.MENSTRUAL_7D -> daySeries(userId, "MENSTRUAL_FLOW", anchor);
+            case HealthReportCard.MENSTRUAL_7D -> daySeries(userId, "MENSTRUAL_FLOW", anchor, false);
             case HealthReportCard.ALERTS -> alerts(userId, anchor);
             default -> emptyCard(id);
         };
@@ -155,36 +164,38 @@ public class HealthReportService {
     }
 
     /** 近 7 天睡眠时长(按入睡日合计,夜睡 + 小睡都算) */
-    private Map<String, Object> sleepSeries(Long userId, LocalDate anchor) {
+    private Map<String, Object> sleepSeries(Long userId, LocalDate anchor, boolean showSources) {
         LocalDate from = anchor.minusDays(SERIES_DAYS - 1L);
-        Map<LocalDate, Double> byDate = new HashMap<>();
-        for (FamilyHealthSleep s : sleepMapper.selectList(new LambdaQueryWrapper<FamilyHealthSleep>()
+        var byDate = HealthWeek.sleep(sleepMapper.selectList(new LambdaQueryWrapper<FamilyHealthSleep>()
                 .eq(FamilyHealthSleep::getUserId, userId)
-                .between(FamilyHealthSleep::getSleepDate, from, anchor))) {
-            byDate.merge(s.getSleepDate(), Objects.requireNonNullElse(s.getTotalMin(), 0).doubleValue(), Double::sum);
-        }
+                .between(FamilyHealthSleep::getSleepDate, from, anchor)));
         Map<String, Object> card = card(HealthReportCard.SLEEP_7D);
         card.put("metric", HealthMetric.SLEEP);
         card.put("unit", HealthMetric.find(HealthMetric.SLEEP).unit());
         card.put("from", from);
         card.put("to", anchor);
-        fillSeries(card, from, anchor, byDate.isEmpty() ? null : byDate);
+        fillSeries(card, from, anchor, byDate, showSources);
         return card;
     }
 
     /** 近 7 天日聚合指标:没数据的天返回 null(前端不画,不伪造 0) */
-    private Map<String, Object> daySeries(Long userId, String metric, LocalDate anchor) {
+    private Map<String, Object> daySeries(Long userId, String metric, LocalDate anchor, boolean showSources) {
         LocalDate from = anchor.minusDays(SERIES_DAYS - 1L);
-        Map<LocalDate, Double> byDate = new HashMap<>();
         List<FamilyHealthSample> rows = sampleMapper.selectList(new LambdaQueryWrapper<FamilyHealthSample>()
                 .eq(FamilyHealthSample::getUserId, userId)
                 .eq(FamilyHealthSample::getMetric, metric)
                 .eq(FamilyHealthSample::getPeriod, HealthMetric.PERIOD_DAY)
                 .ge(FamilyHealthSample::getStartTime, from.atStartOfDay())
                 .lt(FamilyHealthSample::getStartTime, anchor.plusDays(1).atStartOfDay()));
-        for (FamilyHealthSample r : rows) {
-            if (r.getValueNum() == null) continue;
-            byDate.put(r.getStartTime().toLocalDate(), r.getValueNum().doubleValue());
+        Map<LocalDate, HealthWeek.Day> byDate;
+        if (Set.of("STEPS", "ACTIVE_ENERGY", "EXERCISE_MIN", "DISTANCE").contains(metric)) {
+            byDate = HealthWeek.activity(rows);
+        } else {
+            byDate = new HashMap<>();
+            for (FamilyHealthSample r : rows) {
+                if (r.getValueNum() != null) byDate.put(r.getStartTime().toLocalDate(),
+                        new HealthWeek.Day(r.getValueNum().doubleValue(), null, 1));
+            }
         }
         Map<String, Object> card = card(metric.equals(HealthMetric.MENSTRUAL_FLOW)
                 ? HealthReportCard.MENSTRUAL_7D : cardIdOf(metric));
@@ -193,20 +204,26 @@ public class HealthReportService {
         card.put("unit", def == null ? "" : def.unit());
         card.put("from", from);
         card.put("to", anchor);
-        fillSeries(card, from, anchor, byDate.isEmpty() ? null : byDate);
+        fillSeries(card, from, anchor, byDate, showSources);
         return card;
     }
 
     /** 补齐 7 天网格并算合计/日均 */
-    private void fillSeries(Map<String, Object> card, LocalDate from, LocalDate to, Map<LocalDate, Double> byDate) {
+    private void fillSeries(Map<String, Object> card, LocalDate from, LocalDate to,
+                            Map<LocalDate, HealthWeek.Day> byDate, boolean showSources) {
         List<Map<String, Object>> items = new ArrayList<>();
         double total = 0;
         int days = 0;
         for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-            Double value = byDate == null ? null : byDate.get(d);
+            HealthWeek.Day day = byDate.get(d);
+            Double value = day == null ? null : day.value();
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("date", d);
             item.put("value", value);
+            if (showSources && day != null) {
+                item.put("selectedSource", day.source());
+                item.put("sourceCount", day.sources());
+            }
             items.add(item);
             if (value != null) {
                 total += value;

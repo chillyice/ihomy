@@ -42,6 +42,13 @@ struct ItemListView: View {
             }
         }
         .navigationTitle("物品定位")
+        .toolbar {
+            if !env.session.isReview, env.session.isLoggedIn, env.session.accountGate.phase == .ready {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { env.quickTool = .scan } label: { Label("扫一扫", systemImage: "viewfinder") }
+                }
+            }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: scenePhase) { _,phase in
             if phase == .active { Task { await store?.recheck() } }

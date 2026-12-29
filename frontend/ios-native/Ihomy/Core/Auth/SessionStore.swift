@@ -232,6 +232,10 @@ final class SessionStore {
     private func invalidatePendingRequests() {
         if !isReview {
             DailyPush.shared.detach(self)
+            LiveActivityController.endCall()
+            #if IHOMY_WATCH
+            FamilyWatchLink.shared.detach(self)
+            #endif
             PhotoBackupManager.shared.detach()
         }
         sessionGeneration += 1

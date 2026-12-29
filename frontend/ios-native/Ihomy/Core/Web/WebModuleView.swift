@@ -29,6 +29,7 @@ struct WebModuleView: View {
                     .onReceive(webView.publisher(for: \.url)) { url in
                         guard let url, HostSessionHandler.trusted(url), model.webView === webView else { return }
                         if url.path != "/touch" { model.touchReader.cancel() }
+                        if url.path != "/chat" { model.finishCall() }
                         env.registerHost(ObjectIdentifier(webView), path: url.path) { [weak webView] in
                             guard let webView, webView.canGoBack else { return false }
                             webView.goBack()
@@ -186,12 +187,17 @@ struct WebModuleView: View {
         .onReceive(model.returnToHost) { _ in
             if model.webView?.window != nil { dismiss() }
         }
-        .onDisappear { model.cancelPreparation() }
+        .onDisappear {
+            model.callPage = false
+            model.finishCall()
+            model.cancelPreparation()
+        }
         .task(id: "\(AppConfig.webURL(path, query: query)?.absoluteString ?? path)|\(env.session.familyScopeKey)|\(env.session.sessionGeneration)|\(env.theme.theme.rawValue)|\(env.theme.mode.rawValue)|\(env.theme.autoMode)|\(storedLocale)") {
             guard let url = AppConfig.webURL(path, query: query) else {
                 model.errorMessage = "页面地址无效"
                 return
             }
+            model.callPage = onCloseCall != nil && path == "/chat" && !env.session.isReview
             await model.start(url: url, session: env.session, theme: env.theme)
         }
     }
@@ -258,6 +264,18 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
               let action = request["action"] as? String,
               let session, let theme, session.isLoggedIn, session.sessionGeneration == generation, session.familyScopeKey == scope else {
             replyHandler(nil, "Session unavailable")
+            return
+        }
+        if action == "callDisplay" {
+            guard owner.callPage, !session.isReview, session.accountGate.phase == .ready,
+                  source.window != nil, let current = source.url, Self.trusted(current),
+                  current.path == "/chat", url.path == "/chat",
+                  let signal = HostedCallSignal(request) else {
+                replyHandler(nil, "Inactive call")
+                return
+            }
+            LiveActivityController.receive(signal, from: owner.callOwner)
+            replyHandler(["handled": true], nil)
             return
         }
         if action == "touchCook" {
@@ -381,6 +399,14 @@ enum WebStartupPolicy {
 
 @MainActor
 final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
+    var callPage = false
+    private(set) var callOwner = UUID()
+
+    func finishCall() {
+        LiveActivityController.endCall(from: callOwner)
+        callOwner = UUID()
+    }
+
     let touchReader = TouchTagReader()
     let taggedRecipe = PassthroughSubject<String, Never>()
     let returnToHost = PassthroughSubject<Void, Never>()
@@ -700,6 +726,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         guard self.webView === webView else { return }
+        finishCall()
         sessionCheck?.cancel()
         sessionCheck = nil
         if opening?.navigation !== navigation { opening = nil }
@@ -718,6 +745,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
         guard self.webView === webView else { return }
+        finishCall()
         if firstNavigation === navigation { didOpenHostSession(webView) }
         if opening?.navigation === navigation { opening = nil }
         handle(error)
@@ -725,6 +753,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         guard self.webView === webView else { return }
+        finishCall()
         if firstNavigation === navigation { didOpenHostSession(webView) }
         if opening?.navigation === navigation { opening = nil }
         handle(error)
@@ -732,6 +761,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard self.webView === webView else { return }
+        finishCall()
         cancelPreparation()
         if let initialURL {
             waitForGameSession(webView)

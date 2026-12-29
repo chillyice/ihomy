@@ -10,6 +10,8 @@ import com.ihomy.service.WishService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -53,6 +55,16 @@ public class WishController {
     @PutMapping("/{id}")
     public Result<Void> update(@PathVariable Long id, @Valid @RequestBody WishDTO dto) {
         wishService.update(id, current().getFamilyId(), dto);
+        return Result.success();
+    }
+
+    public record Purchase(@NotBlank @Size(max = 100) String title) {}
+
+    @Operation(summary = "确认家庭采购项已买，清单变更后需重新确认")
+    @OperationLog(module = "WISH", operationType = "UPDATE", description = "确认家庭采购已买")
+    @PutMapping("/{id}/purchase")
+    public Result<Void> purchase(@PathVariable Long id, @Valid @RequestBody Purchase item) {
+        wishService.purchase(id, current().getFamilyId(), item.title());
         return Result.success();
     }
 

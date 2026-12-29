@@ -254,6 +254,9 @@ private struct HealthContentView: View {
             if reportLoading {
                 ProgressView().tint(palette.brand).frame(maxWidth: .infinity)
             }
+            if !env.session.isReview, env.session.accountGate.phase == .ready, !reportLoading {
+                PersonalWeekReview(report: report).id(reportRequest)
+            }
             HealthReportView(report: report, onDetail: { targetTab, metric in
                 goDetail(targetTab: targetTab, metric: metric)
             })

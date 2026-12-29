@@ -9,6 +9,7 @@ struct PhotoBackupQueue: Codable {
     var enabled = false
     var wifiOnly = true
     var chargingOnly = false
+    var suspended: Bool? // 旧版队列没有这个字段
     var deviceKey = ""
     var albumID: Int64?
     var pending: [String] = []
@@ -22,8 +23,8 @@ struct PhotoBackupQueue: Codable {
     }
 
     mutating func discover(_ ids: [String]) {
-        let known = completed.union(pending).union(transfers.values).union(failures.keys)
-        pending.append(contentsOf: ids.filter { !known.contains($0) })
+        var known = completed.union(pending).union(transfers.values).union(failures.keys)
+        pending.append(contentsOf: ids.filter { known.insert($0).inserted })
     }
 
     mutating func finish(_ id: UUID, result: Result<Bool, BackupError>) {
@@ -58,6 +59,7 @@ final class PhotoBackupManager {
     private(set) var status = ""
     private(set) var scope = ""
     private(set) var scanning = false
+    private(set) var progress: [UUID: PhotoTransferProgress] = [:]
     private(set) var limited = false
 
     @ObservationIgnored private weak var session: SessionStore?
@@ -93,10 +95,12 @@ final class PhotoBackupManager {
 
     private func isCurrent(_ revision: Int) -> Bool {
         guard let session else { return false }
-        return self.revision == revision && session.isLoggedIn && session.familyScopeKey == scope
+        return self.revision == revision && !session.isReview && session.isLoggedIn &&
+            session.accountGate.phase == .ready && session.familyScopeKey == scope
     }
 
     func activate(session: SessionStore) async {
+        guard !session.isReview else { return }
         guard session.isLoggedIn, session.user?.familyId != nil, session.user?.id != nil else {
             detach()
             return
@@ -111,10 +115,12 @@ final class PhotoBackupManager {
             }
         }
         self.session = session
-        if queue.enabled { scan() }
+        if queue.suspended == true { status = "已暂停，进度已保留" }
+        else if queue.enabled { scan() }
     }
 
     func setEnabled(_ enabled: Bool, session: SessionStore, existingKey: String = "") async {
+        guard !session.isReview, session.accountGate.phase == .ready else { return }
         if scope != session.familyScopeKey { await activate(session: session) }
         guard !scope.isEmpty, session.isLoggedIn, session.familyScopeKey == scope else { return }
         if enabled {
@@ -138,6 +144,7 @@ final class PhotoBackupManager {
             status = "已暂停自动备份"
         }
         queue.enabled = enabled
+        queue.suspended = nil
         do {
             try save()
             if enabled { scan() }
@@ -146,7 +153,35 @@ final class PhotoBackupManager {
         }
     }
 
+    func setSuspended(_ value: Bool) {
+        guard queue.enabled, isCurrent(revision) else { return }
+        queue.suspended = value
+        if value { pause() }
+        do {
+            try save()
+            if value { status = "已暂停，进度已保留" }
+            else { scan() }
+        } catch { status = "无法保存进度，请检查可用空间。" }
+    }
+
+    func retry(_ asset: String) {
+        guard queue.enabled, queue.suspended != true, isCurrent(revision),
+              queue.failures.removeValue(forKey: asset) != nil else { return }
+        queue.discover([asset])
+        do {
+            try save()
+            scan()
+        } catch { status = "无法保存进度，请检查可用空间。" }
+    }
+
+    func updateProgress(_ id: UUID, _ value: PhotoTransferProgress) {
+        guard queue.enabled, queue.suspended != true, queue.transfers[id] != nil,
+              isCurrent(revision) else { return }
+        progress[id] = value
+    }
+
     func updatePolicy(wifiOnly: Bool, chargingOnly: Bool) {
+        guard isCurrent(revision) else { return }
         pause()
         queue.wifiOnly = wifiOnly
         queue.chargingOnly = chargingOnly
@@ -173,6 +208,7 @@ final class PhotoBackupManager {
         worker?.cancel()
         worker = nil
         scanning = false
+        progress.removeAll()
         monitor?.cancel()
         monitor = nil
         if let batteryObserver {
@@ -240,15 +276,18 @@ final class PhotoBackupManager {
     }
 
     func scan(retry: Bool = false) {
-        guard queue.enabled, isCurrent(revision), worker == nil else { return }
+        guard queue.enabled, queue.suspended != true, isCurrent(revision), worker == nil else { return }
         observeConditions()
-        if retry { queue.retryFailed() }
+        if retry {
+            queue.retryFailed()
+            do { try save() } catch { status = "无法保存进度，请检查可用空间。"; return }
+        }
         guard ready() else { return }
         start(discover: true)
     }
 
     private func start(discover: Bool) {
-        guard worker == nil, queue.enabled, let session, isCurrent(revision), ready() else { return }
+        guard worker == nil, queue.enabled, queue.suspended != true, let session, isCurrent(revision), ready() else { return }
         let generation = revision
         worker = Task {
             defer {
@@ -266,6 +305,7 @@ final class PhotoBackupManager {
                     let active = Set(tasks.compactMap { $0.taskDescription.flatMap(UUID.init(uuidString:)) })
                     for id in queue.transfers.keys where !active.contains(id) { removeBody(id) }
                     queue.recover(active: active)
+                    progress = progress.filter { active.contains($0.key) }
                     let photos = try await PhotoBackupFiles.fetchRecent()
                     guard isCurrent(generation) else { return }
                     queue.discover(photos)
@@ -350,6 +390,7 @@ final class PhotoBackupManager {
 
     func completed(_ requestID: UUID, result: Result<Bool, BackupError>) {
         removeBody(requestID)
+        progress.removeValue(forKey: requestID)
         guard queue.transfers[requestID] != nil else { return }
         queue.finish(requestID, result: result)
         do {
@@ -363,9 +404,9 @@ final class PhotoBackupManager {
             status = error.message
         } else if queue.pending.isEmpty && queue.transfers.isEmpty {
             status = queue.failures.isEmpty ? "已完成同步" : "有照片需要重试"
-        } else if !queue.pending.isEmpty {
-            start(discover: false)
         }
+        // 单张失败也要继续处理后面的照片。失败项仅在用户选择重试后重新入队。
+        if !queue.pending.isEmpty { start(discover: false) }
     }
 
     /// 系统因后台上传事件重新拉起应用时，在重新连接委托前恢复同一家庭的任务清单。

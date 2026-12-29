@@ -261,6 +261,10 @@ struct WishListView: View {
         }
         .ihomyPageBackground(palette)
         .navigationTitle("愿望单")
+        .onReceive(NotificationCenter.default.publisher(for: .familyQuickChange)) { notice in
+            guard !env.session.isReview, notice.object as? String == env.session.familyScopeKey else { return }
+            Task { await load() }
+        }
         .navigationBarTitleDisplayMode(.inline)
         .task(id: env.session.familyScopeKey) {
             if initialShopping, env.session.isLoggedIn, !shoppingHandled {

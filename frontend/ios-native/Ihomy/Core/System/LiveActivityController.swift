@@ -12,28 +12,57 @@ enum LiveActivityController {
 
     // MARK: - 通话
 
-    @discardableResult
-    static func startCall(video: Bool) -> Activity<IhomyCallAttributes>? {
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return nil }
-        for existing in Activity<IhomyCallAttributes>.activities {
-            Task { await existing.end(nil, dismissalPolicy: .immediate) }
-        }
-        let attributes = IhomyCallAttributes(startedAt: Date(), video: video)
-        let content = ActivityContent(state: IhomyCallAttributes.ContentState(muted: false), staleDate: nil)
-        return try? Activity.request(attributes: attributes, content: content, pushType: nil)
-    }
+    private static var owner: UUID?
+    private static var call: Activity<IhomyCallAttributes>?
+    private static var callUpdate: Task<Void, Never>?
 
-    static func updateCall(muted: Bool, video: Bool) async {
-        for activity in Activity<IhomyCallAttributes>.activities {
+    static func receive(_ signal: HostedCallSignal, from sender: UUID) {
+        switch signal {
+        case .ended:
+            endCall(from: sender)
+        case let .connected(start, video, muted):
+            guard ActivityAuthorizationInfo().areActivitiesEnabled else {
+                endCall(from: sender)
+                return
+            }
             let state = IhomyCallAttributes.ContentState(muted: muted)
-            await activity.update(ActivityContent(state: state, staleDate: nil))
+            let content = ActivityContent(state: state, staleDate: start.addingTimeInterval(8 * 3600))
+            if owner == sender, let current = call, current.attributes.video == video,
+               current.attributes.startedAt == start {
+                let previous = callUpdate
+                callUpdate = Task {
+                    await previous?.value
+                    guard !Task.isCancelled, owner == sender, call?.id == current.id else { return }
+                    await current.update(content)
+                }
+                return
+            }
+            endCall()
+            let attributes = IhomyCallAttributes(startedAt: start, video: video)
+            call = try? Activity.request(attributes: attributes, content: content, pushType: nil)
+            if call != nil { owner = sender }
         }
-        _ = video
     }
 
-    static func endCall() async {
-        for activity in Activity<IhomyCallAttributes>.activities {
-            await activity.end(nil, dismissalPolicy: .immediate)
+    /// 仅结束已捕获的实例。旧网页的关闭回调不能结束之后的另一通电话。
+    static func endCall(from sender: UUID? = nil) {
+        guard sender == nil || owner == sender else { return }
+        callUpdate?.cancel()
+        let previous = callUpdate
+        let current = call
+        callUpdate = nil
+        call = nil
+        owner = nil
+        guard let current else { return }
+        Task {
+            await previous?.value
+            await current.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    static func clearOrphanedCalls() {
+        for orphan in Activity<IhomyCallAttributes>.activities where orphan.id != call?.id {
+            Task { await orphan.end(nil, dismissalPolicy: .immediate) }
         }
     }
 

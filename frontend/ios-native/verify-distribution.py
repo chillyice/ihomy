@@ -1,13 +1,45 @@
 #!/usr/bin/env python3
 """Check all App Store signatures and the shared container before saving a CI artifact."""
+import argparse
 import datetime
 import hashlib
 import plistlib
 import re
 import subprocess
-import sys
 import tempfile
 from pathlib import Path
+
+
+PHONE = "top.ihomy.app"
+WATCH = PHONE + ".watchkitapp"
+GLANCE = WATCH + ".glance"
+
+
+def embedded_bundles(app, with_watch=False):
+    """Match both the exact identifiers and the containing bundle, before checking signatures."""
+    phones = list((app / "PlugIns").glob("*.appex"))
+    watches = list((app / "Watch").glob("*.app"))
+    if len(phones) != 2 or len(watches) != int(with_watch) or any((app / "PlugIns").glob("*.app")):
+        raise ValueError("Unexpected embedded applications or extensions")
+    expected = {app: {PHONE}}
+    phone_ids = {PHONE + ".share", PHONE + ".widgets"}
+    for extension in phones:
+        expected[extension] = phone_ids
+    if with_watch:
+        watch = watches[0]
+        complications = list((watch / "PlugIns").glob("*.appex"))
+        if len(complications) != 1:
+            raise ValueError("Expected one embedded watch complication")
+        expected[watch] = {WATCH}
+        expected[complications[0]] = {GLANCE}
+    seen = set()
+    for path, accepted in expected.items():
+        info = plistlib.loads((path / "Info.plist").read_bytes())
+        identifier = info["CFBundleIdentifier"]
+        if identifier in seen or identifier not in accepted:
+            raise ValueError("Unexpected application or extension identifier")
+        seen.add(identifier)
+        yield path, info
 
 
 def check_bundle(info, signed, profile, team, bundle_id, version, build):
@@ -21,7 +53,23 @@ def check_bundle(info, signed, profile, team, bundle_id, version, build):
         raise ValueError(f"{bundle_id} does not have an App Store profile")
     if not profile["Entitlements"].get("beta-reports-active"):
         raise ValueError(f"{bundle_id} missing App Store distribution entitlement")
+    if bundle_id == WATCH and (
+        info.get("WKApplication") is not True or info.get("WKCompanionAppBundleIdentifier") != PHONE
+        or info.get("WKRunsIndependentlyOfCompanionApp") is not False
+    ):
+        raise ValueError("Unexpected watch companion metadata")
+    if bundle_id == GLANCE and (
+        info.get("NSExtension", {}).get("NSExtensionPointIdentifier") != "com.apple.widgetkit-extension"
+    ):
+        raise ValueError("Unexpected complication metadata")
+    watch = bundle_id in (WATCH, GLANCE)
+    expected_group = "group.top.ihomy.app.watch" if watch else "group.top.ihomy.app"
     for entitlements in (profile["Entitlements"], signed):
+        groups = entitlements.get("com.apple.security.application-groups", [])
+        if not isinstance(groups, list) or expected_group not in groups:
+            raise ValueError(f"{bundle_id} missing application group")
+        if (watch and set(groups) != {expected_group}) or (not watch and "group.top.ihomy.app.watch" in groups):
+            raise ValueError("The watch and the phone cannot share an application group")
         if bundle_id == "top.ihomy.app":
             formats = entitlements.get("com.apple.developer.nfc.readersession.formats", [])
             if not info.get("NFCReaderUsageDescription", "").strip() or not isinstance(formats, list) or "TAG" not in formats:
@@ -30,7 +78,6 @@ def check_bundle(info, signed, profile, team, bundle_id, version, build):
             entitlements.get("com.apple.developer.team-identifier") != team
             or entitlements.get("application-identifier") != f"{team}.{bundle_id}"
             or entitlements.get("get-task-allow")
-            or "group.top.ihomy.app" not in entitlements.get("com.apple.security.application-groups", [])
         ):
             raise ValueError(f"{bundle_id} unexpected signing entitlements")
 
@@ -46,20 +93,14 @@ def check_signer(leaf, profile, expected_sha1):
         raise ValueError("Signing certificate differs from filing")
 
 
-def verify(export, team, version, build, expected_sha1=None):
+def verify(export, team, version, build, expected_sha1=None, *, with_watch=False):
     ipa, = export.glob("*.ipa")
     with tempfile.TemporaryDirectory() as handle:
         subprocess.run(["ditto", "-x", "-k", ipa, handle], check=True)
         app, = (Path(handle) / "Payload").glob("*.app")
         subprocess.run(["codesign", "--verify", "--deep", "--strict", app], check=True)
-        bundles = [app, *(app / "PlugIns").glob("*.appex")]
-        expected = {"top.ihomy.app", "top.ihomy.app.share", "top.ihomy.app.widgets"}
-        for bundle in bundles:
-            info = plistlib.loads((bundle / "Info.plist").read_bytes())
+        for bundle, info in embedded_bundles(app, with_watch):
             bundle_id = info["CFBundleIdentifier"]
-            if bundle_id not in expected or (bundle == app) != (bundle_id == "top.ihomy.app"):
-                raise ValueError("Unexpected application or extension identifier")
-            expected.remove(bundle_id)
             profile = plistlib.loads(subprocess.check_output(
                 ["security", "cms", "-D", "-i", bundle / "embedded.mobileprovision"]
             ))
@@ -71,9 +112,14 @@ def verify(export, team, version, build, expected_sha1=None):
                                    cwd=output, check=True)
                     check_signer((Path(output) / "codesign0").read_bytes(), profile, expected_sha1)
             print(f"{bundle_id} {version} ({build}) distribution signature and app group verified")
-        if expected:
-            raise ValueError("Missing embedded extension")
 
 
 if __name__ == "__main__":
-    verify(Path(sys.argv[1]), *sys.argv[2:])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("export", type=Path)
+    parser.add_argument("team")
+    parser.add_argument("version")
+    parser.add_argument("build")
+    parser.add_argument("expected_sha1", nargs="?")
+    parser.add_argument("--with-watch", action="store_true")
+    verify(**vars(parser.parse_args()))

@@ -97,6 +97,28 @@ public class WishService {
         return wish;
     }
 
+    /** 快捷操作只确认原来的家庭采购项。锁内重查，不能用早先展示的副本覆盖新标题或恢复已放弃事项。 */
+    @Transactional
+    public void purchase(Long id, Long familyId, String title) {
+        if (familyId == null || familyId <= 0) throw new BizException(ResultCode.NOT_FOUND);
+        Wish wish = wishMapper.selectOne(new LambdaQueryWrapper<Wish>()
+                .eq(Wish::getId, id).eq(Wish::getFamilyId, familyId).last("FOR UPDATE"));
+        if (wish == null || !familyId.equals(wish.getFamilyId())
+                || !DictConst.VIS_FAMILY.equals(wish.getVisibility())
+                || wish.getCategory() == null
+                || java.util.Arrays.stream(wish.getCategory().split(",")).map(String::strip).noneMatch("购物清单"::equals)) {
+            throw new BizException(ResultCode.NOT_FOUND);
+        }
+        if (title == null || !title.equals(wish.getTitle()) || DictConst.WISH_ABANDONED.equals(wish.getStatus())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "清单已变化，请刷新后再确认");
+        }
+        if (DictConst.WISH_ACHIEVED.equals(wish.getStatus())) return;
+        if (!DictConst.WISH_PENDING.equals(wish.getStatus())) throw new BizException(ResultCode.BAD_REQUEST);
+        wish.setStatus(DictConst.WISH_ACHIEVED);
+        apply(wish);
+        wishMapper.updateById(wish);
+    }
+
     /** 编辑愿望;状态切到已实现记达成时间,改回未实现清空 */
     @Transactional
     public void update(Long id, Long familyId, WishDTO dto) {

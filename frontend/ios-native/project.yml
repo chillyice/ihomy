@@ -50,6 +50,7 @@ targets:
         type: folder
         buildPhase: resources
       - path: Shared
+      - path: IhomyWidgets/FamilyOpenIntent.swift
       - path: ../ios/App/App/IhomyHealthReader.swift
       - path: ../ios/App/App/IhomyHealthBatch.swift
       - path: ../ios/App/App/IhomyHealthPlugin.swift

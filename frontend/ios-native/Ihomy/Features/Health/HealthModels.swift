@@ -208,6 +208,8 @@ struct HealthOverviewMetric: Decodable, Identifiable {
 /// 序列项带 date/value;提醒项带 metric/level/value/unit/refLow/refHigh/baseline/reason。
 struct HealthReportItem: Decodable, Identifiable {
     let date: String?
+    let selectedSource: String?
+    let sourceCount: Int?
     let value: Double?
     let metric: String?
     let level: String?
