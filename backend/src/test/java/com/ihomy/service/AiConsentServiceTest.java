@@ -89,6 +89,100 @@ class AiConsentServiceTest {
         return new AiConsentService.AllowAll(7,2,entries);
     }
 
+    private AiConsentService.RevokeAll withdrawal() {
+        var entries = service.list().options().stream().filter(Option::canRevoke)
+                .map(o -> new AiConsentService.BatchEntry(o.feature(),o.fallback(),o.revision())).toList();
+        return new AiConsentService.RevokeAll(7,2,entries);
+    }
+
+    @Test
+    void withdrawsBothSlotsForAllUsesIncludingSensitiveContextAndCannotReplay() {
+        for (String feature : AiConst.FEATURES) {
+            targets.put(new Slot(feature,false),target(12L,model));
+            targets.put(new Slot(feature,true),target(13L,alternative));
+        }
+        service.allowAll(pendingBatch());
+        for (boolean fallback : List.of(false,true)) {
+            service.change(decision(new Slot(AiConsentCatalog.CONTEXT,fallback),"ALLOW"));
+        }
+        assertThat(service.authorizeAssistant(2L,model)).isTrue();
+        assertThat(service.authorizeAssistant(2L,alternative)).isTrue();
+        var command = withdrawal();
+        assertThat(command.entries()).hasSize(20);
+        var untouched = List.of(
+                new Entry(71,primary.kind(),3,7,0,"ACTIVE","other family"),
+                new Entry(72,backup.kind(),2,8,0,"ACTIVE","other member"),
+                new Entry(73,"GUARDIAN",2,7,8,"ACTIVE","unchanged"));
+        records.addAll(untouched);
+        service.revokeAll(command);
+        assertThat(records).containsAll(untouched);
+        assertThat(records.stream().filter(e -> e.actorId()==7 && e.familyId()==2 && e.kind().startsWith("AI_")))
+                .hasSize(20).allMatch(e -> e.state().equals("REVOKED"));
+        assertThat(withdrawal().entries()).isEmpty();
+        denied(model);
+        denied(alternative);
+        assertThatThrownBy(() -> service.authorizeAssistant(2L,model)).isInstanceOf(Required.class);
+        assertThatThrownBy(() -> service.revokeAll(command)).isInstanceOf(BizException.class);
+        service.allowAll(pendingBatch());
+        assertThat(service.authorizeAssistant(2L,model)).isFalse();
+        assertThat(service.authorizeAssistant(2L,alternative)).isFalse();
+    }
+
+    @Test
+    void withdrawnEvenWhenModelChangedOrRemovedAndNoActiveAgreement() {
+        service.allowAll(pendingBatch());
+        targets.put(primary,target(14L,model));
+        targets.remove(backup);
+        assertThat(row(primary).status()).isEqualTo("CHANGED");
+        assertThat(row(backup).status()).isEqualTo("UNAVAILABLE");
+        var before = withdrawal();
+        assertThat(before.entries()).hasSize(2);
+        service.revokeAll(before);
+        assertThat(withdrawal().entries()).isEmpty();
+        targets.put(backup,target(13L,alternative));
+        assertThat(row(backup).status()).isEqualTo("REVOKED");
+        service.change(decision(primary,"ALLOW"));
+        when(agreement.accessState(7,2L)).thenReturn("GUARDIAN");
+        assertThat(pendingBatch().entries()).isEmpty();
+        service.revokeAll(withdrawal());
+        when(agreement.accessState(7,2L)).thenReturn("ACTIVE");
+        assertThat(row(primary).status()).isEqualTo("REVOKED");
+    }
+
+    @Test
+    void rejectsEmptyPartialDuplicateStaleAndForeignWithdrawalListsBeforeWriting() {
+        service.allowAll(pendingBatch());
+        var command = withdrawal();
+        var first = command.entries().getFirst();
+        var fake = new AiConsentService.BatchEntry("IMAGE",false,first.revision());
+        clearInvocations(cases);
+        for (var entries : List.of(List.<AiConsentService.BatchEntry>of(), List.of(first),
+                List.of(first,first), List.of(first,fake))) {
+            var invalid = new AiConsentService.RevokeAll(7,2,entries);
+            assertThatThrownBy(() -> service.revokeAll(invalid)).isInstanceOf(BizException.class);
+        }
+        assertThatThrownBy(() -> service.revokeAll(new AiConsentService.RevokeAll(8,2,command.entries())))
+                .isInstanceOf(BizException.class);
+        assertThatThrownBy(() -> service.revokeAll(new AiConsentService.RevokeAll(7,3,command.entries())))
+                .isInstanceOf(BizException.class);
+        targets.put(backup,target(99L,alternative));
+        assertThatThrownBy(() -> service.revokeAll(command)).isInstanceOf(BizException.class);
+        when(environment.matchesProfiles("apple-review")).thenReturn(true);
+        assertThatThrownBy(() -> service.revokeAll(command)).isInstanceOf(BizException.class);
+        verify(cases,never()).save(any());
+    }
+
+    @Test
+    void anotherDeviceChangingItsMindInvalidatesTheEntireWithdrawal() {
+        service.allowAll(pendingBatch());
+        var shown = withdrawal();
+        service.change(decision(backup,"REVOKE"));
+        service.change(decision(backup,"ALLOW"));
+        assertThatThrownBy(() -> service.revokeAll(shown)).isInstanceOf(BizException.class);
+        assertThat(row(primary).status()).isEqualTo("ALLOWED");
+        assertThat(row(backup).status()).isEqualTo("ALLOWED");
+    }
+
     @Test
     void allowAllConfirmsBothDisplayedDestinationsWithoutGrantingSensitiveContext() {
         var ordinary = new Slot("ASSISTANT",false);

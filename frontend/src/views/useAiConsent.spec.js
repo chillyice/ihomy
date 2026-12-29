@@ -23,7 +23,7 @@ function setup() {
       },
     ],
   }
-  const api = { aiConsent: vi.fn(async () => page), changeAiConsent: vi.fn(), allowAllAiConsent: vi.fn() }
+  const api = { aiConsent: vi.fn(async () => page), changeAiConsent: vi.fn(), allowAllAiConsent: vi.fn(), revokeAllAiConsent: vi.fn() }
   const current = vi.fn(() => true)
   const state = useAiConsent({ userId: 7, familyId: 2, current, api })
   return { page, api, current, state }
@@ -163,6 +163,71 @@ describe('personal AI data permissions', () => {
     expect(api.changeAiConsent).not.toHaveBeenCalled()
   })
 
+  it('only withdraws after confirmation and includes all active slots without recipient details', async () => {
+    const { state, api, page } = setup()
+    const active = { ...page.options[0], status: 'ALLOWED', canAllow: false, canRevoke: true }
+    const removed = { ...active, fallback: true, name: '', origin: '', status: 'UNAVAILABLE', revision: 'b'.repeat(64) }
+    const context = { ...active, feature: 'ASSISTANT_CONTEXT', batchable: false, revision: 'c'.repeat(64) }
+    const changed = { ...active, feature: 'IMAGE', status: 'CHANGED', canAllow: true, batchable: true, revision: 'd'.repeat(64) }
+    const ask = { ...page.options[0], feature: 'ITEM_FIND', batchable: true }
+    const withdrawn = { ...ask, feature: 'ASR', status: 'REVOKED' }
+    page.options = [active, removed, context, changed, ask, withdrawn]
+    await state.refresh()
+    expect(state.batch.value).toEqual([changed, ask, withdrawn])
+    expect(state.revocable.value).toEqual([active, removed, context, changed])
+    state.chooseRevokeAll()
+    state.chooseAll()
+    expect(state.pending.value).toEqual({ allow: false, rows: [active, removed, context, changed] })
+    state.cancel()
+    await state.confirm()
+    expect(api.revokeAllAiConsent).not.toHaveBeenCalled()
+    state.chooseRevokeAll()
+    api.aiConsent.mockResolvedValueOnce({ ...page, options: [withdrawn] })
+    await Promise.all([state.confirm(), state.confirm()])
+    expect(api.revokeAllAiConsent).toHaveBeenCalledExactlyOnceWith({
+      userId: 7,
+      familyId: 2,
+      entries: [
+        { feature: 'CHAT', fallback: false, revision: active.revision },
+        { feature: 'CHAT', fallback: true, revision: removed.revision },
+        { feature: 'ASSISTANT_CONTEXT', fallback: false, revision: context.revision },
+        { feature: 'IMAGE', fallback: false, revision: changed.revision },
+      ],
+    })
+    expect(api.changeAiConsent).not.toHaveBeenCalled()
+    expect(api.allowAllAiConsent).not.toHaveBeenCalled()
+    expect(state.revocable.value).toEqual([])
+    state.chooseRevokeAll()
+    expect(state.pending.value).toBeNull()
+  })
+
+  it('does not withdraw a stale list, write after a switch, or retry a failed batch as single actions', async () => {
+    const { state, api, current, page } = setup()
+    const granted = { ...page.options[0], status: 'ALLOWED', canAllow: false, canRevoke: true }
+    page.options = [granted, { ...granted, fallback: true }]
+    await state.refresh()
+    state.chooseRevokeAll()
+    state.pending.value.rows.pop()
+    await state.confirm()
+    state.chooseRevokeAll()
+    current.mockReturnValue(false)
+    await state.confirm()
+    expect(api.revokeAllAiConsent).not.toHaveBeenCalled()
+    current.mockReturnValue(true)
+    state.chooseRevokeAll()
+    api.revokeAllAiConsent.mockRejectedValueOnce(new Error('offline'))
+    await state.confirm()
+    expect(state.failed.value).toBe(true)
+    expect(state.revocable.value).toEqual([])
+    await state.refresh()
+    state.chooseRevokeAll()
+    state.dispose()
+    await state.confirm()
+    expect(api.revokeAllAiConsent).toHaveBeenCalledTimes(1)
+    expect(api.changeAiConsent).not.toHaveBeenCalled()
+    expect(api.allowAllAiConsent).not.toHaveBeenCalled()
+  })
+
   it('labels each compact model row and its disclosure in both languages', () => {
     for (const locale of ['zh-CN', 'en']) {
       const messages = privacyMessages(locale)
@@ -177,7 +242,17 @@ describe('personal AI data permissions', () => {
   it('provides both languages for all server statuses', () => {
     for (const locale of ['zh-CN', 'en']) {
       const messages = privacyMessages(locale)
-      for (const key of ['aiAll', 'aiAllCount', 'aiAllTitle', 'aiAllHint', 'aiAllRegrant']) expect(messages[key]).toBeTruthy()
+      for (const key of [
+        'aiAll',
+        'aiAllCount',
+        'aiAllTitle',
+        'aiAllHint',
+        'aiAllRegrant',
+        'aiRevokeAllCount',
+        'aiRevokeAllTitle',
+        'aiConfirmRevokeAll',
+      ])
+        expect(messages[key]).toBeTruthy()
       for (const status of ['ASK', 'ALLOWED', 'REVOKED', 'CHANGED', 'UNAVAILABLE']) {
         expect(messages['aiStatus' + status]).toBeTruthy()
       }

@@ -48,17 +48,27 @@ internal data class AiConsentEntry(val feature: String, val fallback: Boolean, v
 @Serializable
 internal data class AiConsentAll(val userId: Long, val familyId: Long, val entries: List<AiConsentEntry>)
 
+internal enum class AiConsentBatch(val path: String) {
+    ALLOW(consentPath + "/all"),
+    REVOKE(consentPath + "/revoke-all"),
+}
+
+private data class BatchReview(val action: AiConsentBatch, val rows: List<AiConsentOption>)
+
 @Serializable
 internal data class AiConsentPage(val userId: Long, val familyId: Long, val options: List<AiConsentOption>) {
     fun matches(user: Long, family: Long): Boolean =
         userId == user && familyId == family && user > 0 && family > 0 &&
             options.all { it.valid() } && options.distinctBy { it.feature to it.fallback }.size == options.size
 
-    fun batchRows() = options.filter { it.batchable && it.canAllow && it.feature != "ASSISTANT_CONTEXT" }
+    fun batchRows(action: AiConsentBatch) = when (action) {
+        AiConsentBatch.ALLOW -> options.filter { it.batchable && it.canAllow && it.feature != "ASSISTANT_CONTEXT" }
+        AiConsentBatch.REVOKE -> options.filter { it.canRevoke }
+    }
 
-    fun allowAll(user: Long, family: Long): AiConsentAll? {
+    fun batch(action: AiConsentBatch, user: Long, family: Long): AiConsentAll? {
         if (!matches(user, family)) return null
-        val entries = batchRows().map { AiConsentEntry(it.feature, it.fallback, it.revision) }
+        val entries = batchRows(action).map { AiConsentEntry(it.feature, it.fallback, it.revision) }
         return if (entries.isEmpty()) null else AiConsentAll(user, family, entries)
     }
 }
@@ -135,17 +145,23 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
         val palette = LocalPalette.current
         var rows by remember { mutableStateOf<List<AiConsentOption>?>(null) }
         var pending by remember { mutableStateOf<Pair<AiConsentOption, Boolean>?>(null) }
-        var reviewing by remember { mutableStateOf<List<AiConsentOption>?>(null) }
+        var reviewing by remember { mutableStateOf<BatchReview?>(null) }
         val page = rows?.let { AiConsentPage(userId, familyId, it) }
-        val batch = page?.batchRows().orEmpty()
+        val allows = page?.batchRows(AiConsentBatch.ALLOW).orEmpty()
+        val revokes = page?.batchRows(AiConsentBatch.REVOKE).orEmpty()
         var busy by remember { mutableStateOf(false) }
         var failed by remember { mutableStateOf(false) }
         fun current(): Boolean {
             val user = env.session.currentUserSnapshot()
             return user?.id == userId && user.familyId == familyId && env.session.sessionGeneration == generation
         }
-        fun load(change: AiConsentChange? = null, all: AiConsentAll? = null) {
+        fun load(change: AiConsentChange? = null, review: BatchReview? = null) {
             if (disabled || busy || !current()) return
+            val body = if (review != null) {
+                val currentPage = page ?: return
+                if (review.rows != currentPage.batchRows(review.action)) return
+                currentPage.batch(review.action, userId, familyId) ?: return
+            } else null
             reviewing = null
             pending = null
             busy = true
@@ -154,7 +170,7 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
             scope.launch {
                 try {
                     if (!current()) return@launch
-                    if (all != null) env.api.post<Unit, AiConsentAll>(consentPath + "/all", all)
+                    if (review != null && body != null) env.api.post<Unit, AiConsentAll>(review.action.path, body)
                     else if (change != null) env.api.post<Unit, AiConsentChange>(consentPath, change)
                     if (!current()) return@launch
                     val page = env.api.get<AiConsentPage>(consentPath)
@@ -188,12 +204,26 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
                 HintText(explanation)
                 HintText(withdrawal)
             }
-            if (batch.isNotEmpty()) {
-                EpButton(
-                    text = t("同意全部（${batch.size} 项）", "Allow all (${batch.size})"),
-                    onClick = { reviewing = batch },
-                    kind = EpButtonKind.Primary, plain = true, small = true, enabled = !disabled && !busy,
-                )
+            if (allows.isNotEmpty() || revokes.isNotEmpty()) {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EpButton(
+                        text = t("同意全部 (${allows.size})", "Allow all (${allows.size})"),
+                        onClick = { reviewing = BatchReview(AiConsentBatch.ALLOW, allows) },
+                        kind = EpButtonKind.Primary, plain = true, small = true,
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        enabled = !disabled && !busy && allows.isNotEmpty(),
+                    )
+                    EpButton(
+                        text = t("全部撤回 (${revokes.size})", "Withdraw all (${revokes.size})"),
+                        onClick = { reviewing = BatchReview(AiConsentBatch.REVOKE, revokes) },
+                        kind = EpButtonKind.Danger, plain = true, small = true,
+                        modifier = Modifier.weight(1f).heightIn(min = 44.dp),
+                        enabled = !disabled && !busy && revokes.isNotEmpty(),
+                    )
+                }
             }
             if (failed) HintText(t("暂时无法确认授权状态，请刷新后核对。", "Permission status is unavailable. Refresh to check again."))
             if (rows?.isEmpty() == true) HintText(t("当前家庭没有绑定外部模型。", "No external model is linked to this household."))
@@ -210,35 +240,41 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
                 }
             }
         }
-        reviewing?.let { shown ->
+        reviewing?.let { review ->
+            val shown = review.rows
+            val withdraw = review.action == AiConsentBatch.REVOKE
             EpDialog(
-                title = t("同意以下全部用途？", "Allow all listed uses?"),
+                title = if (withdraw) t("撤回以下全部授权？", "Withdraw all listed permissions?")
+                    else t("同意以下全部用途？", "Allow all listed uses?"),
                 width = 420.dp,
                 onDismiss = { reviewing = null },
                 footer = {
                     EpButton(text = t("取消", "Cancel"), onClick = { reviewing = null }, dialog = true)
                     EpButton(
-                        text = t("同意全部", "Allow all"),
-                        kind = EpButtonKind.Primary, enabled = !disabled && !busy, dialog = true,
+                        text = if (withdraw) t("确认撤回", "Withdraw") else t("同意全部", "Allow all"),
+                        kind = if (withdraw) EpButtonKind.Danger else EpButtonKind.Primary,
+                        enabled = !disabled && !busy, dialog = true,
                         onClick = {
                             reviewing = null
-                            if (current() && shown == batch) {
-                                page?.allowAll(userId, familyId)?.let { load(all = it) }
-                            }
+                            load(review = review)
                         },
                     )
                 },
             ) {
-                var showGuide by remember { mutableStateOf(false) }
-                DisclosureHeading(t, showGuide, { showGuide = !showGuide }) {
-                    Text(batchHint, color = palette.text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                }
-                if (showGuide) {
-                    HintText(explanation)
+                if (withdraw) {
                     HintText(withdrawal)
-                }
-                if (shown.any { it.status == "REVOKED" }) {
-                    HintText(t("已撤回项将重新授权。", "Withdrawn items will be enabled again."))
+                } else {
+                    var showGuide by remember { mutableStateOf(false) }
+                    DisclosureHeading(t, showGuide, { showGuide = !showGuide }) {
+                        Text(batchHint, color = palette.text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    }
+                    if (showGuide) {
+                        HintText(explanation)
+                        HintText(withdrawal)
+                    }
+                    if (shown.any { it.status == "REVOKED" }) {
+                        HintText(t("已撤回项将重新授权。", "Withdrawn items will be enabled again."))
+                    }
                 }
                 Column {
                     shown.forEach { row -> AiConsentLine(row, t) }

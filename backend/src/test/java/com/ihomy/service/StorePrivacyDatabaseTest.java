@@ -84,6 +84,21 @@ class StorePrivacyDatabaseTest {
         decide.accept(sensitive,"REVOKE");
         assertEquals("REVOKED",option.apply(sensitive).status());
         assertEquals("ALLOWED",option.apply("ASSISTANT").status());
+        decide.accept(sensitive,"ALLOW");
+        var revoke = permissions.list().options().stream().filter(AiConsentService.Option::canRevoke)
+                .map(o -> new AiConsentService.BatchEntry(o.feature(),o.fallback(),o.revision())).toList();
+        assertEquals(3,revoke.size());
+        var partial = new AiConsentService.RevokeAll(88101,88101,revoke.subList(0,2));
+        assertThrows(BizException.class, () -> permissions.revokeAll(partial));
+        assertEquals("ALLOWED",option.apply(sensitive).status());
+        var withdraw = new AiConsentService.RevokeAll(88101,88101,revoke);
+        permissions.revokeAll(withdraw);
+        assertEquals("REVOKED",option.apply("CHAT").status());
+        assertEquals("REVOKED",option.apply("ASSISTANT").status());
+        assertTrue(permissions.list().options().stream().noneMatch(AiConsentService.Option::canRevoke));
+        assertEquals(3,cases.mine(88101,88101).stream()
+                .filter(row -> row.kind().startsWith("AI_") && "REVOKED".equals(row.state())).count());
+        assertThrows(BizException.class, () -> permissions.revokeAll(withdraw));
         assertTrue(cases.mine(88101,88102).stream().noneMatch(row -> row.kind().startsWith("AI_")));
         assertTrue(cases.mine(88102,88101).stream().noneMatch(row -> row.kind().startsWith("AI_")));
     }

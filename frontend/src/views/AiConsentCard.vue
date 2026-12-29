@@ -1,5 +1,5 @@
 <script setup>
-import { onBeforeUnmount, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
 import { storeApi } from '@/api'
@@ -10,14 +10,25 @@ import AiConsentRow from './AiConsentRow.vue'
 const props = defineProps({ userId: { type: Number, required: true }, familyId: { type: Number, required: true } })
 const user = useUserStore()
 const { t } = useI18n({ useScope: 'global' })
-const { options, busy, failed, refresh, pending, choose, batch, chooseAll, confirm, cancel, dispose } = useAiConsent({
-  userId: props.userId,
-  familyId: props.familyId,
-  current: (id, family) => !isDemoSite && user.isLoggedIn && user.userInfo?.id === id && user.userInfo.familyId === family,
-  api: storeApi,
-})
+const { options, busy, failed, refresh, pending, choose, batch, revocable, chooseAll, chooseRevokeAll, confirm, cancel, dispose } =
+  useAiConsent({
+    userId: props.userId,
+    familyId: props.familyId,
+    current: (id, family) => !isDemoSite && user.isLoggedIn && user.userInfo?.id === id && user.userInfo.familyId === family,
+    api: storeApi,
+  })
 onBeforeUnmount(dispose)
 const showGuide = ref(false)
+const dialogTitle = computed(() => {
+  const decision = pending.value
+  if (decision?.rows) return t(decision.allow ? 'store.aiAllTitle' : 'store.aiRevokeAllTitle')
+  return t(decision?.allow ? 'store.aiConfirm' : 'store.aiWithdraw')
+})
+const confirmText = computed(() => {
+  const decision = pending.value
+  if (decision?.rows) return t(decision.allow ? 'store.aiAll' : 'store.aiConfirmRevokeAll')
+  return t(decision?.allow ? 'store.aiAllow' : 'store.aiRevoke')
+})
 </script>
 
 <template>
@@ -35,8 +46,13 @@ const showGuide = ref(false)
     </div>
     <p v-if="failed" class="privacy-note" role="alert">{{ t('store.aiRetry') }}</p>
     <p v-else-if="options?.length === 0" class="privacy-note" role="status">{{ t('store.aiEmpty') }}</p>
-    <div v-if="batch.length" class="ai-batch">
-      <el-button type="primary" plain :disabled="busy" @click="chooseAll">{{ t('store.aiAllCount', { count: batch.length }) }}</el-button>
+    <div v-if="batch.length || revocable.length" class="ai-batch">
+      <el-button type="primary" plain :disabled="busy || !batch.length" @click="chooseAll">{{
+        t('store.aiAllCount', { count: batch.length })
+      }}</el-button>
+      <el-button type="danger" plain :disabled="busy || !revocable.length" @click="chooseRevokeAll">{{
+        t('store.aiRevokeAllCount', { count: revocable.length })
+      }}</el-button>
     </div>
     <AiConsentRow v-for="row in options" :key="row.feature + row.fallback" :row="row">
       <div v-if="row.canAllow || row.canRevoke" class="privacy-actions">
@@ -48,7 +64,7 @@ const showGuide = ref(false)
     </AiConsentRow>
     <el-dialog
       :model-value="!!pending"
-      :title="t(pending?.rows ? 'store.aiAllTitle' : pending?.allow ? 'store.aiConfirm' : 'store.aiWithdraw')"
+      :title="dialogTitle"
       class="dialog-sm"
       append-to-body
       destroy-on-close
@@ -57,12 +73,15 @@ const showGuide = ref(false)
     >
       <div v-if="pending" class="ai-disclosure" tabindex="0">
         <template v-if="pending.rows">
-          <details class="ai-guide">
+          <details v-if="pending.allow" class="ai-guide">
             <summary>{{ t('store.aiAllHint') }}</summary>
             <p>{{ t('store.aiIntro') }}</p>
             <p>{{ t('store.aiEffects') }}</p>
           </details>
-          <strong v-if="pending.rows.some((row) => row.status === 'REVOKED')" class="ai-warning">{{ t('store.aiAllRegrant') }}</strong>
+          <p v-else class="ai-guide">{{ t('store.aiEffects') }}</p>
+          <strong v-if="pending.allow && pending.rows.some((row) => row.status === 'REVOKED')" class="ai-warning">{{
+            t('store.aiAllRegrant')
+          }}</strong>
           <AiConsentRow v-for="row in pending.rows" :key="row.feature + row.fallback" :row="row" />
         </template>
         <template v-else>
@@ -72,9 +91,7 @@ const showGuide = ref(false)
       </div>
       <template #footer>
         <el-button @click="cancel">{{ t('store.cancel') }}</el-button>
-        <el-button v-if="pending" :type="pending.allow ? 'primary' : 'danger'" @click="confirm">{{
-          t(pending.rows ? 'store.aiAll' : pending.allow ? 'store.aiAllow' : 'store.aiRevoke')
-        }}</el-button>
+        <el-button v-if="pending" :type="pending.allow ? 'primary' : 'danger'" @click="confirm">{{ confirmText }}</el-button>
       </template>
     </el-dialog>
   </section>
@@ -118,7 +135,18 @@ const showGuide = ref(false)
   background: var(--color-bg);
 }
 .ai-batch {
+  display: flex;
+  gap: 8px;
   margin-block: 10px;
+}
+.ai-batch .el-button {
+  flex: 1;
+  max-width: 154px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 6px;
+  font-size: 13px;
 }
 .ai-model .privacy-actions {
   margin-top: 4px;

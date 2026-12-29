@@ -1,5 +1,10 @@
 import SwiftUI
 
+enum AiConsentBatch: String {
+    case allow = "/store/ai-consent/all"
+    case revoke = "/store/ai-consent/revoke-all"
+}
+
 struct AiConsentPage: Decodable {
     let userId: Int64
     let familyId: Int64
@@ -10,13 +15,18 @@ struct AiConsentPage: Decodable {
             && options.allSatisfy(\.valid) && Set(options.map(\.id)).count == options.count
     }
 
-    var batchRows: [AiConsentOption] {
-        options.filter { $0.batchable == true && $0.canAllow && $0.feature != "ASSISTANT_CONTEXT" }
+    func batchRows(_ action: AiConsentBatch) -> [AiConsentOption] {
+        switch action {
+        case .allow:
+            return options.filter { $0.batchable == true && $0.canAllow && $0.feature != "ASSISTANT_CONTEXT" }
+        case .revoke:
+            return options.filter(\.canRevoke)
+        }
     }
 
-    func allowAll(user: Int64, family: Int64) -> AiConsentAll? {
+    func batch(_ action: AiConsentBatch, user: Int64, family: Int64) -> AiConsentAll? {
         guard matches(user: user, family: family) else { return nil }
-        let entries = batchRows.map { AiConsentAll.Entry(feature: $0.feature, fallback: $0.fallback, revision: $0.revision) }
+        let entries = batchRows(action).map { AiConsentAll.Entry(feature: $0.feature, fallback: $0.fallback, revision: $0.revision) }
         return entries.isEmpty ? nil : AiConsentAll(userId: user, familyId: family, entries: entries)
     }
 }
@@ -95,6 +105,7 @@ struct AiConsentCard: View {
     private struct BatchReview: Identifiable {
         let id = UUID()
         let page: AiConsentPage
+        let action: AiConsentBatch
     }
 
     @State private var reviewing: BatchReview?
@@ -160,12 +171,33 @@ struct AiConsentCard: View {
                 Text(IhomyL10n.t("暂时无法确认授权状态，请刷新后核对。", "Permission status is unavailable. Refresh to check again."))
                     .font(.footnote).foregroundStyle(palette.warning)
             }
-            if current, let page = batchPage, !page.batchRows.isEmpty {
-                Button(IhomyL10n.t("同意全部（\(page.batchRows.count) 项）", "Allow all (\(page.batchRows.count))")) {
-                    if current && !loading { reviewing = BatchReview(page: page) }
+            if current, let page = batchPage {
+                let allows = page.batchRows(.allow).count
+                let revokes = page.batchRows(.revoke).count
+                if allows > 0 || revokes > 0 {
+                    HStack(spacing: 8) {
+                        Button {
+                            if current && !loading && allows > 0 { reviewing = BatchReview(page: page, action: .allow) }
+                        } label: {
+                            Text(IhomyL10n.t("同意全部 (\(allows))", "Allow all (\(allows))"))
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                        }
+                        .tint(palette.brand)
+                        .disabled(loading || allows == 0)
+                        Button(role: .destructive) {
+                            if current && !loading && revokes > 0 { reviewing = BatchReview(page: page, action: .revoke) }
+                        } label: {
+                            Text(IhomyL10n.t("全部撤回 (\(revokes))", "Withdraw all (\(revokes))"))
+                                .frame(maxWidth: .infinity, minHeight: 32)
+                        }
+                        .tint(palette.danger)
+                        .disabled(loading || revokes == 0)
+                    }
+                    .buttonStyle(.bordered)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
                 }
-                .buttonStyle(.bordered)
-                .tint(palette.brand)
             }
             if let rows, current {
                 if rows.isEmpty {
@@ -203,23 +235,35 @@ struct AiConsentCard: View {
     }
 
     private func reviewAll(_ review: BatchReview, palette: ThemePalette) -> some View {
-        let items = review.page.batchRows
+        let items = review.page.batchRows(review.action)
+        let withdraw = review.action == .revoke
+        let title = withdraw ? IhomyL10n.t("撤回以下全部授权？", "Withdraw all listed permissions?")
+            : IhomyL10n.t("同意以下全部用途？", "Allow all listed uses?")
+        let confirm = withdraw ? IhomyL10n.t("确认撤回", "Withdraw") : IhomyL10n.t("同意全部", "Allow all")
         return NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    DisclosureGroup {
-                        guide(palette).padding(.bottom, 12)
-                    } label: {
-                        Text(IhomyL10n.t("助手敏感上下文需单独授权", "Sensitive context requires separate permission"))
+                    if withdraw {
+                        Text(effects)
                             .font(.footnote)
                             .foregroundStyle(palette.textSecondary)
-                            .frame(minHeight: 44)
-                    }
-                    if items.contains(where: { $0.status == "REVOKED" }) {
-                        Text(IhomyL10n.t("已撤回项将重新授权。", "Withdrawn items will be enabled again."))
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(palette.warning)
-                            .padding(.bottom, 10)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.bottom, 12)
+                    } else {
+                        DisclosureGroup {
+                            guide(palette).padding(.bottom, 12)
+                        } label: {
+                            Text(IhomyL10n.t("助手敏感上下文需单独授权", "Sensitive context requires separate permission"))
+                                .font(.footnote)
+                                .foregroundStyle(palette.textSecondary)
+                                .frame(minHeight: 44)
+                        }
+                        if items.contains(where: { $0.status == "REVOKED" }) {
+                            Text(IhomyL10n.t("已撤回项将重新授权。", "Withdrawn items will be enabled again."))
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(palette.warning)
+                                .padding(.bottom, 10)
+                        }
                     }
                     ForEach(items) { row in
                         Divider()
@@ -229,21 +273,22 @@ struct AiConsentCard: View {
                 .foregroundStyle(palette.text)
                 .padding()
             }
-            .navigationTitle(IhomyL10n.t("同意以下全部用途？", "Allow all listed uses?"))
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(IhomyL10n.t("取消", "Cancel")) { reviewing = nil }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(IhomyL10n.t("同意全部", "Allow all")) {
+                    Button(confirm, role: withdraw ? .destructive : nil) {
                         guard reviewing?.id == review.id else { return }
                         reviewing = nil
                         guard current, !loading,
-                              let body = review.page.allowAll(user: userID, family: familyID),
-                              body == batchPage?.allowAll(user: userID, family: familyID) else { return }
-                        Task { await load(all: body) }
+                              let body = review.page.batch(review.action, user: userID, family: familyID),
+                              body == batchPage?.batch(review.action, user: userID, family: familyID) else { return }
+                        Task { await load(all: (review.action, body)) }
                     }
+                    .tint(withdraw ? palette.danger : palette.brand)
                     .disabled(!current || loading)
                 }
             }
@@ -332,7 +377,8 @@ struct AiConsentCard: View {
         .tint(palette.brand)
     }
 
-    private func load(_ change: AiConsentChange? = nil, all: AiConsentAll? = nil) async {
+    private func load(_ change: AiConsentChange? = nil,
+                      all: (action: AiConsentBatch, body: AiConsentAll)? = nil) async {
         guard current, !loading else { return }
         reviewing = nil
         pending = nil
@@ -342,7 +388,7 @@ struct AiConsentCard: View {
         defer { loading = false }
         do {
             if let all {
-                try await env.api.postVoid("/store/ai-consent/all", body: all)
+                try await env.api.postVoid(all.action.rawValue, body: all.body)
             } else if let change {
                 try await env.api.postVoid("/store/ai-consent", body: change)
             }

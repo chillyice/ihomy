@@ -36,17 +36,17 @@ export function useAiConsent({ userId, familyId, current, api }) {
   const batch = computed(() =>
     (options.value ?? []).filter((row) => row.batchable === true && row.canAllow && row.feature !== 'ASSISTANT_CONTEXT'),
   )
+  const revocable = computed(() => (options.value ?? []).filter((row) => row.canRevoke))
   let disposed = false
   const active = () => !disposed && userId > 0 && familyId > 0 && current(userId, familyId)
-  async function load(change) {
+  async function load(write) {
     if (!active() || busy.value) return
     pending.value = null
     busy.value = true
     failed.value = false
     options.value = null
     try {
-      if (change?.entries) await api.allowAllAiConsent(change)
-      else if (change) await api.changeAiConsent(change)
+      if (write) await write()
       if (!active()) return
       const page = await api.aiConsent()
       if (!active()) return
@@ -71,9 +71,10 @@ export function useAiConsent({ userId, familyId, current, api }) {
     pending.value = { row, allow }
   }
 
-  function chooseAll() {
-    if (!active() || busy.value || pending.value || !batch.value.length) return
-    pending.value = { rows: [...batch.value], allow: true }
+  function chooseBatch(allow) {
+    const rows = allow ? batch.value : revocable.value
+    if (!active() || busy.value || pending.value || !rows.length) return
+    pending.value = { rows: [...rows], allow }
   }
 
   function cancel() {
@@ -86,23 +87,27 @@ export function useAiConsent({ userId, familyId, current, api }) {
     cancel()
     if (!active()) return
     if (rows) {
-      if (!rows.length || batch.value.length !== rows.length || rows.some((item, index) => item !== batch.value[index])) return
-      await load({
+      const available = allow ? batch.value : revocable.value
+      if (!rows.length || available.length !== rows.length || rows.some((item, index) => item !== available[index])) return
+      const request = {
         userId,
         familyId,
         entries: rows.map(({ feature, fallback, revision }) => ({ feature, fallback, revision })),
-      })
+      }
+      await load(() => (allow ? api.allowAllAiConsent(request) : api.revokeAllAiConsent(request)))
       return
     }
     if (!options.value?.includes(row)) return
-    await load({
-      userId,
-      familyId,
-      feature: row.feature,
-      fallback: row.fallback,
-      revision: row.revision,
-      action: allow ? 'ALLOW' : 'REVOKE',
-    })
+    await load(() =>
+      api.changeAiConsent({
+        userId,
+        familyId,
+        feature: row.feature,
+        fallback: row.fallback,
+        revision: row.revision,
+        action: allow ? 'ALLOW' : 'REVOKE',
+      }),
+    )
   }
 
   return {
@@ -113,7 +118,9 @@ export function useAiConsent({ userId, familyId, current, api }) {
     pending,
     choose,
     batch,
-    chooseAll,
+    revocable,
+    chooseAll: () => chooseBatch(true),
+    chooseRevokeAll: () => chooseBatch(false),
     cancel,
     confirm,
     dispose: () => {

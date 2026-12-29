@@ -43,6 +43,13 @@ public class StoreController {
         return Result.success();
     }
 
+    @OperationLog(module="STORE", operationType="UPDATE", description="撤回本人在当前家庭的全部 AI 数据授权", saveArgs=false)
+    @PostMapping("/ai-consent/revoke-all")
+    public Result<Void> revokeAllAiConsent(@RequestBody @Valid AiConsentService.RevokeAll command) {
+        aiConsent.revokeAll(command);
+        return Result.success();
+    }
+
     public record Agreement(@AssertTrue boolean accepted, @NotBlank @Size(max=64) String version) {}
 
     @GetMapping("/agreement")

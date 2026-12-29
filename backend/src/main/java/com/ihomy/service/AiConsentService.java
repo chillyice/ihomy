@@ -41,6 +41,10 @@ public class AiConsentService {
     public record AllowAll(@Positive long userId, @Positive long familyId,
                            @NotEmpty @Size(max=18) List<@NotNull @Valid BatchEntry> entries) {}
 
+    // 9 个普通用途和助手敏感上下文都可能有主、备两份授权。
+    public record RevokeAll(@Positive long userId, @Positive long familyId,
+                            @NotEmpty @Size(max=20) List<@NotNull @Valid BatchEntry> entries) {}
+
     public record Option(String feature, boolean fallback, String purpose, String data, String purposeEn, String dataEn,
                          String name, String origin, String status, boolean canAllow, boolean canRevoke, String revision,
                          boolean batchable) {}
@@ -123,22 +127,30 @@ public class AiConsentService {
         return actor;
     }
 
-    /** 核对使用者看到的完整清单，所有版本通过校验之后才开始写入。 */
     @Transactional
     public void allowAll(AllowAll command) {
-        var actor = lockedActor(command.userId, command.familyId);
-        var available = choices(state(actor)).stream().filter(c -> c.option.batchable).toList();
+        applyBatch(lockedActor(command.userId, command.familyId), command.entries, true);
+    }
+
+    @Transactional
+    public void revokeAll(RevokeAll command) {
+        applyBatch(lockedActor(command.userId, command.familyId), command.entries, false);
+    }
+
+    /** 敏感上下文只能单独同意，撤回还要覆盖变更或停用的模型。先核对完整清单，再写入任何一项。 */
+    private void applyBatch(Actor actor, List<BatchEntry> entries, boolean allow) {
+        var available = choices(state(actor)).stream()
+                .filter(c -> allow ? c.option.batchable : c.option.canRevoke).toList();
         var expected = new HashSet<BatchEntry>();
         for (var c : available) {
             var row = c.option;
             expected.add(new BatchEntry(row.feature, row.fallback, row.revision));
         }
-        var entries = command.entries;
         if (expected.isEmpty() || entries == null || entries.size() != expected.size()
                 || !expected.equals(new HashSet<>(entries))) {
             throw new BizException(ResultCode.CONFLICT, "授权清单已变化，请刷新后重新确认");
         }
-        for (var c : available) save(actor, c, true);
+        for (var c : available) save(actor, c, allow);
     }
 
     @Transactional
@@ -195,7 +207,7 @@ public class AiConsentService {
         String status = !usable ? "UNAVAILABLE" : granted ? "ALLOWED" : active ? "CHANGED"
                 : previous != null ? "REVOKED" : "ASK";
         boolean canAllow = usable && !granted;
-        // 批量入口仅覆盖本次展示的普通功能。助手敏感上下文始终逐项确认。
+        // 批量同意只覆盖普通功能。撤回使用独立的 canRevoke 标志。
         boolean batchable = canAllow && !AiConsentCatalog.CONTEXT.equals(slot.feature());
         Option option = new Option(slot.feature(), slot.fallback(), use.purpose(), use.data(),
                 use.purposeEn(), use.dataEn(), name, origin, status, canAllow, active, revision, batchable);
