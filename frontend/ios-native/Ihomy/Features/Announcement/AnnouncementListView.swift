@@ -837,53 +837,28 @@ private struct AnnouncementDateField: View {
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(palette.textSecondary)
 
-            if date != nil {
-                HStack(spacing: 8) {
-                    DatePicker(
-                        "",
-                        selection: Binding(
-                            get: { date ?? Date() },
-                            set: { date = $0 }
-                        ),
-                        displayedComponents: .date
-                    )
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .environment(\.locale, Locale(identifier: "zh_CN"))
-                    .tint(palette.brand)
-
+            HStack(spacing: 8) {
+                IhomyDateField(
+                    title,
+                    selection: Binding(get: { date ?? Date() }, set: { date = $0 }),
+                    style: date == nil ? .placeholder(placeholder) : .value
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if date != nil {
                     Button {
                         date = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 15))
                             .foregroundStyle(palette.textTertiary)
+                            .frame(width: 36, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("清除\(title)")
-
-                    Spacer(minLength: 0)
                 }
-                .announcementInputBox(palette)
-            } else {
-                Button {
-                    date = Date()
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(placeholder)
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textTertiary)
-                        Spacer(minLength: 0)
-                        Image(systemName: "calendar")
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textTertiary)
-                    }
-                    .announcementInputBox(palette)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(title)：\(placeholder)")
             }
+            .announcementInputBox(palette)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

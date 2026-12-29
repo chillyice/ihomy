@@ -569,23 +569,10 @@ struct OpsDateField: View {
                     .keyboardType(.numbersAndPunctuation)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
-                DatePicker("", selection: Binding(
-                    get: {
-                        let formatter = DateFormatter()
-                        formatter.locale = Locale(identifier: "en_US_POSIX")
-                        formatter.dateFormat = "yyyy-MM-dd"
-                        return formatter.date(from: value) ?? Date()
-                    },
-                    set: { date in
-                        let formatter = DateFormatter()
-                        formatter.locale = Locale(identifier: "en_US_POSIX")
-                        formatter.dateFormat = "yyyy-MM-dd"
-                        value = formatter.string(from: date)
-                    }
-                ), displayedComponents: .date)
-                .labelsHidden()
-                .datePickerStyle(.compact)
-                .scaleEffect(0.82)
+                IhomyDateField(label, selection: Binding(
+                    get: { IhomyDate.date(value) ?? Date() },
+                    set: { value = $0.isoDay }
+                ), style: .icon)
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)

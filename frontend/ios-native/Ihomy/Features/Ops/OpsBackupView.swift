@@ -508,9 +508,7 @@ struct OpsBackupView: View {
 
             HStack(alignment: .bottom, spacing: 8) {
                 OpsFilterField(label: "执行时间", text: $policyForm.scheduleTime, placeholder: "HH:mm")
-                DatePicker("", selection: scheduleTimeDateBinding, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
+                IhomyDateField("执行时间", selection: scheduleTimeDateBinding, mode: .time, style: .icon)
                 if policyForm.scheduleType != "DAILY" {
                     OpsChoiceField(
                         label: policyForm.scheduleType == "WEEKLY" ? "星期" : "每月日期",

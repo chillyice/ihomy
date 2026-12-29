@@ -1070,9 +1070,7 @@ struct BookRecordEditorSheet: View {
                         )
                         BookFormField(label: "日期") {
                             HStack {
-                                DatePicker("", selection: dateBinding, displayedComponents: .date)
-                                    .labelsHidden()
-                                    .datePickerStyle(.compact)
+                                IhomyDateField("记账日期", selection: dateBinding)
                                 Spacer(minLength: 0)
                             }
                             .bookEditorInput(palette)

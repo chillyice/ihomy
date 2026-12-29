@@ -874,52 +874,42 @@ private struct KitchenIngredientEditSheet: View {
     private func storedAtField(_ palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             fieldLabel("存入时间", palette: palette)
-            if hasStoredAt {
-                HStack(spacing: 8) {
-                    DatePicker("", selection: $storedAt, displayedComponents: [.date, .hourAndMinute])
-                        .labelsHidden()
-                        .datePickerStyle(.compact)
-                    Spacer(minLength: 0)
+            HStack(spacing: 8) {
+                IhomyDateField(
+                    "存入时间",
+                    selection: Binding(
+                        get: { hasStoredAt ? storedAt : Date() },
+                        set: { value in
+                            storedAt = value
+                            hasStoredAt = true
+                        }
+                    ),
+                    mode: .dateTime,
+                    style: hasStoredAt ? .value : .placeholder("选择存入时间")
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if hasStoredAt {
                     Button {
                         hasStoredAt = false
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 15))
                             .foregroundStyle(palette.textTertiary)
+                            .frame(width: 36, height: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("清空存入时间")
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(palette.backgroundSecondary.opacity(0.35), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(palette.border, lineWidth: 1)
-                )
-            } else {
-                Button {
-                    storedAt = Date()
-                    hasStoredAt = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "calendar")
-                        Text("选择存入时间")
-                        Spacer(minLength: 0)
-                    }
-                    .font(.system(size: 14))
-                    .foregroundStyle(palette.textSecondary)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(palette.backgroundSecondary.opacity(0.35), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .strokeBorder(palette.border, lineWidth: 1)
-                    )
-                }
-                .buttonStyle(.plain)
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(palette.backgroundSecondary.opacity(0.35), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(palette.border, lineWidth: 1)
+                    .allowsHitTesting(false)
+            )
         }
     }
 

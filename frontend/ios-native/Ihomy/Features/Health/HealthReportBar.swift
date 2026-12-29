@@ -1,62 +1,17 @@
 import SwiftUI
 
-/// 选日时只记录本次选择。日历完全收起后再更新报表，避免弹层还在处理触摸时重排原页面。
+/// 健康只看历史日期，同一天不重复加载报表。
 struct HealthDateButton: View {
     let title: String
     let date: Date
     var latest: Date = Date()
     let onPick: (Date) -> Void
 
-    @State private var showing = false
-    @State private var pending: Date?
-
     var body: some View {
-        Button {
-            showing = true
-        } label: {
-            Text(date.isoDay)
-                .font(.subheadline.monospacedDigit())
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityValue(date.isoDay)
-        .sheet(isPresented: $showing, onDismiss: commitSelection) {
-            NavigationStack {
-                ScrollView {
-                    DatePicker(title, selection: Binding(
-                        get: { min(pending ?? date, latest) },
-                        set: { value in
-                            pending = value
-                            showing = false
-                        }
-                    ), in: ...latest, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .environment(\.locale, Locale(identifier: "zh_CN"))
-                    .padding(.horizontal)
-                }
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("取消") { showing = false }
-                    }
-                }
-            }
-            .presentationDetents([.height(460), .large])
-        }
-    }
-
-    private func commitSelection() {
-        guard let value = pending else { return }
-        pending = nil
-        if value.isoDay != date.isoDay { onPick(value) }
+        IhomyDateField(title, selection: Binding(
+            get: { date },
+            set: { if $0.isoDay != date.isoDay { onPick($0) } }
+        ), latest: latest)
     }
 }
 

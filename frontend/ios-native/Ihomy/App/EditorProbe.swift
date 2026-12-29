@@ -43,6 +43,8 @@ struct EditorProbe: View {
                                                 tabBarVisible: false, onSwitch: { _ in }, onEdgeBack: {})
                         }
                     }
+                } else if ProcessInfo.processInfo.arguments.contains("--reminder-editor") {
+                    ReminderEditorView(onSaved: {})
                 } else if testingTools {
                     NavigationStack {
                         ToolsHomeView().ihomyRouteDestinations()

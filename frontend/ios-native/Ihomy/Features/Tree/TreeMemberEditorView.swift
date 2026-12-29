@@ -106,7 +106,7 @@ struct TreeMemberEditorView: View {
                         .foregroundStyle(palette.textSecondary)
                         .tint(palette.brand)
                     if birthDateOn {
-                        DatePicker("出生日期", selection: $birthDate, displayedComponents: .date)
+                        IhomyDateField("出生日期", selection: $birthDate)
                             .font(.system(size: 13))
                             .foregroundStyle(palette.text)
                     }

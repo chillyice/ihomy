@@ -41,7 +41,7 @@ final class HealthDateTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["health.customize.count"].label, "customize: 2")
 
         date.tap()
-        let cancel = app.buttons["取消"].firstMatch
+        let cancel = app.buttons["calendar.cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.tap()
         expectDay("2026-03-10")

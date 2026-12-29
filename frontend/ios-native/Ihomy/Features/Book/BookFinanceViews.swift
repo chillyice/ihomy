@@ -926,12 +926,14 @@ private struct FinanceEditorSheet: View {
                         }
                     }
                     BookFormField(label: "起息日", required: true) {
-                        if startDate != nil {
-                            HStack(spacing: 6) {
-                                DatePicker("起息日", selection: startBinding, displayedComponents: .date)
-                                    .labelsHidden()
-                                    .datePickerStyle(.compact)
-                                Spacer(minLength: 4)
+                        HStack(spacing: 6) {
+                            IhomyDateField(
+                                "起息日",
+                                selection: startBinding,
+                                style: startDate == nil ? .placeholder("选择起息日") : .value
+                            )
+                            Spacer(minLength: 4)
+                            if startDate != nil {
                                 Button {
                                     startDate = nil
                                 } label: {
@@ -941,24 +943,19 @@ private struct FinanceEditorSheet: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("清除起息日")
                             }
-                            .bookEditorInput(palette)
-                        } else {
-                            Button("选择起息日") {
-                                startDate = Date()
-                            }
-                            .font(.system(size: 14))
-                            .foregroundStyle(palette.textTertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .bookEditorInput(palette)
                         }
+                        .bookEditorInput(palette)
                     }
                     BookFormField(label: "到期日", hint: derivedEnd.map { "留空按期限推算：\($0)" }) {
-                        if endDate != nil {
-                            HStack(spacing: 6) {
-                                DatePicker("到期日", selection: endBinding, in: minEndDate..., displayedComponents: .date)
-                                    .labelsHidden()
-                                    .datePickerStyle(.compact)
-                                Spacer(minLength: 4)
+                        HStack(spacing: 6) {
+                            IhomyDateField(
+                                "到期日",
+                                selection: endBinding,
+                                earliest: minEndDate,
+                                style: endDate == nil ? .placeholder("选择到期日") : .value
+                            )
+                            Spacer(minLength: 4)
+                            if endDate != nil {
                                 Button {
                                     endDate = nil
                                 } label: {
@@ -968,16 +965,8 @@ private struct FinanceEditorSheet: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("清除到期日")
                             }
-                            .bookEditorInput(palette)
-                        } else {
-                            Button("选择到期日") {
-                                endDate = startDate ?? Date()
-                            }
-                            .font(.system(size: 14))
-                            .foregroundStyle(palette.textTertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .bookEditorInput(palette)
                         }
+                        .bookEditorInput(palette)
                     }
                     BookFormField(label: "风险等级") {
                         BookChoiceMenu(selection: $riskLevel, items: riskItems, placeholder: "可选")
@@ -1225,12 +1214,14 @@ private struct FinanceRedeemSheet: View {
                     )
 
                     BookFormField(label: "赎回日", required: true) {
-                        if redeemDate != nil {
-                            HStack(spacing: 6) {
-                                DatePicker("赎回日", selection: redeemDateBinding, displayedComponents: .date)
-                                    .labelsHidden()
-                                    .datePickerStyle(.compact)
-                                Spacer(minLength: 4)
+                        HStack(spacing: 6) {
+                            IhomyDateField(
+                                "赎回日",
+                                selection: redeemDateBinding,
+                                style: redeemDate == nil ? .placeholder("选择赎回日") : .value
+                            )
+                            Spacer(minLength: 4)
+                            if redeemDate != nil {
                                 Button {
                                     redeemDate = nil
                                 } label: {
@@ -1240,16 +1231,8 @@ private struct FinanceRedeemSheet: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("清除赎回日")
                             }
-                            .bookEditorInput(palette)
-                        } else {
-                            Button("选择赎回日") {
-                                redeemDate = Date()
-                            }
-                            .font(.system(size: 14))
-                            .foregroundStyle(palette.textTertiary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .bookEditorInput(palette)
                         }
+                        .bookEditorInput(palette)
                     }
                     BookFormField(label: "到账金额", required: true) {
                         TextField("0.00", text: $redeemAmountText)

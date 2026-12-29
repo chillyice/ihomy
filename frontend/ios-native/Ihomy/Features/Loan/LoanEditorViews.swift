@@ -249,9 +249,7 @@ struct LoanEditorView: View {
                                             .font(.system(size: 12))
                                             .tint(palette.brand)
                                         if hasLoanDate {
-                                            DatePicker("放款日", selection: $loanDate, displayedComponents: .date)
-                                                .datePickerStyle(.compact)
-                                                .labelsHidden()
+                                            IhomyDateField("放款日", selection: $loanDate)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -263,9 +261,7 @@ struct LoanEditorView: View {
                                             .font(.system(size: 12))
                                             .tint(palette.brand)
                                         if hasFirstPayDate {
-                                            DatePicker("首期还款日", selection: $firstPayDate, displayedComponents: .date)
-                                                .datePickerStyle(.compact)
-                                                .labelsHidden()
+                                            IhomyDateField("首期还款日", selection: $firstPayDate)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -572,30 +568,18 @@ struct LoanEventEditorView: View {
                                     ? "提前还款另按 \(prepayExtra!.days) 天计息 \(IhomyFormat.money(prepayExtra!.amount)) 元（上次还款日到还款日，基数=本次还款金额）\n填写后自动推算生效期次；也可以不填，直接在下方自己填生效期次"
                                     : "留空可手填期次"
                             ) {
-                                VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 10) {
+                                    IhomyDateField(
+                                        "触发时间",
+                                        selection: triggerDateBinding,
+                                        style: hasTriggerDate ? .value : .placeholder("选择触发时间")
+                                    )
                                     if hasTriggerDate {
-                                        HStack(spacing: 10) {
-                                            DatePicker("触发时间", selection: $triggerDate, displayedComponents: .date)
-                                                .datePickerStyle(.compact)
-                                            Button("清除") {
-                                                hasTriggerDate = false
-                                            }
-                                            .font(.system(size: 12, weight: .medium))
-                                            .foregroundStyle(palette.textSecondary)
+                                        Button("清除") {
+                                            hasTriggerDate = false
                                         }
-                                    } else {
-                                        Button {
-                                            let date = defaultTriggerDate()
-                                            triggerDate = date
-                                            hasTriggerDate = true
-                                            onTriggerChanged(date)
-                                        } label: {
-                                            HStack(spacing: 5) {
-                                                Image(systemName: "calendar")
-                                                Text("选择触发时间")
-                                            }
-                                        }
-                                        .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(palette.textSecondary)
                                     }
                                 }
                             }
@@ -694,11 +678,6 @@ struct LoanEventEditorView: View {
                     .fontWeight(.semibold)
                 }
             }
-            .onChange(of: triggerDate) { _, newValue in
-                if hasTriggerDate {
-                    onTriggerChanged(newValue)
-                }
-            }
         }
     }
 
@@ -721,6 +700,14 @@ struct LoanEventEditorView: View {
         .buttonStyle(.plain)
     }
 
+    // 清除后重选同一天也要按日期推算期次，不能只监听日期值变化。
+    private var triggerDateBinding: Binding<Date> {
+        Binding(
+            get: { hasTriggerDate ? triggerDate : defaultTriggerDate() },
+            set: { onTriggerChanged($0) }
+        )
+    }
+
     private func defaultTriggerDate() -> Date {
         let firstPay = loan.firstPayDate ?? ""
         let derived = LoanEngine.periodDate(firstPayDate: firstPay, period: effectivePeriod)
@@ -734,6 +721,8 @@ struct LoanEventEditorView: View {
             hasTriggerDate = false
             return
         }
+        triggerDate = date
+        hasTriggerDate = true
         let derived = LoanEngine.periodsPaid(firstPayDate: firstPay, today: date.isoDay)
         effectivePeriod = min(max(derived, 1), maxPeriod)
     }

@@ -324,6 +324,16 @@ private struct BookRecurringEditorSheet: View {
         BookLedgerUtil.recurringPeriods.map { (value: $0, label: BookLedgerUtil.periodLabel($0)) }
     }
 
+    private func dateSelection(_ date: Binding<Date>, isSet: Binding<Bool>) -> Binding<Date> {
+        Binding(
+            get: { date.wrappedValue },
+            set: {
+                date.wrappedValue = $0
+                isSet.wrappedValue = true
+            }
+        )
+    }
+
     private var accountItems: [(value: Int64?, label: String)] {
         var items: [(value: Int64?, label: String)] = [(value: nil, label: "不挂账户")]
         for account in accounts {
@@ -363,12 +373,14 @@ private struct BookRecurringEditorSheet: View {
                     }
                     fields {
                         BookFormField(label: "起始日期", required: true) {
-                            if hasStart {
-                                HStack(spacing: 6) {
-                                    DatePicker("起始日期", selection: $startDate, displayedComponents: .date)
-                                        .labelsHidden()
-                                        .datePickerStyle(.compact)
-                                    Spacer(minLength: 4)
+                            HStack(spacing: 6) {
+                                IhomyDateField(
+                                    "起始日期",
+                                    selection: dateSelection($startDate, isSet: $hasStart),
+                                    style: hasStart ? .value : .placeholder("选择起始日期")
+                                )
+                                Spacer(minLength: 4)
+                                if hasStart {
                                     Button {
                                         hasStart = false
                                     } label: {
@@ -378,22 +390,19 @@ private struct BookRecurringEditorSheet: View {
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("清除起始日期")
                                 }
-                                .bookEditorInput(palette)
-                            } else {
-                                Button("选择起始日期") { hasStart = true }
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(palette.textTertiary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .bookEditorInput(palette)
                             }
+                            .bookEditorInput(palette)
                         }
                         BookFormField(label: "结束日期", hint: "留空表示一直生效") {
-                            if hasEnd {
-                                HStack(spacing: 6) {
-                                    DatePicker("结束日期", selection: $endDate, displayedComponents: .date)
-                                        .labelsHidden()
-                                        .datePickerStyle(.compact)
-                                    Spacer(minLength: 4)
+                            HStack(spacing: 6) {
+                                IhomyDateField(
+                                    "结束日期",
+                                    selection: dateSelection($endDate, isSet: $hasEnd),
+                                    earliest: hasStart ? startDate : nil,
+                                    style: hasEnd ? .value : .placeholder("选择结束日期")
+                                )
+                                Spacer(minLength: 4)
+                                if hasEnd {
                                     Button {
                                         hasEnd = false
                                     } label: {
@@ -403,14 +412,8 @@ private struct BookRecurringEditorSheet: View {
                                     .buttonStyle(.plain)
                                     .accessibilityLabel("清除结束日期")
                                 }
-                                .bookEditorInput(palette)
-                            } else {
-                                Button("选择结束日期") { hasEnd = true }
-                                    .font(.system(size: 14))
-                                    .foregroundStyle(palette.textTertiary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .bookEditorInput(palette)
                             }
+                            .bookEditorInput(palette)
                         }
                     }
                     BookFormField(label: "账户") {

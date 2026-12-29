@@ -738,10 +738,7 @@ struct QuickRecordView: View {
     private func editTimeRow(_ record: ScheduleRecordItem) -> some View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 8) {
-            DatePicker("", selection: $editingTime, in: ...Date(), displayedComponents: [.date, .hourAndMinute])
-                .labelsHidden()
-                .datePickerStyle(.compact)
-                .environment(\.locale, Locale(identifier: "zh_CN"))
+            IhomyDateField("记录时间", selection: $editingTime, mode: .dateTime, latest: Date())
             HStack(spacing: 8) {
                 Text(record.itemName)
                     .font(.system(size: 13))

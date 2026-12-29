@@ -328,10 +328,7 @@ struct ScheduleDialogView: View {
                     .disabled(saving)
             }
             if form.withDate {
-                DatePicker("日期", selection: dateBinding, displayedComponents: .date)
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .environment(\.locale, Locale(identifier: "zh_CN"))
+                IhomyDateField("日期", selection: dateBinding)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .editorInput(palette)
                     .disabled(saving)
@@ -523,10 +520,7 @@ struct ScheduleDialogView: View {
             }
             VStack(alignment: .leading, spacing: 5) {
                 fieldLabel("提醒时刻")
-                DatePicker("提醒时刻", selection: timeBinding, displayedComponents: .hourAndMinute)
-                    .labelsHidden()
-                    .datePickerStyle(.compact)
-                    .environment(\.locale, Locale(identifier: "zh_CN"))
+                IhomyDateField("提醒时刻", selection: timeBinding, mode: .time)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .editorInput(palette)
             }
