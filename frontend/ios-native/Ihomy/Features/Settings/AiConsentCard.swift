@@ -101,6 +101,7 @@ struct AiConsentCard: View {
     @State private var rows: [AiConsentOption]?
     @State private var loading = false
     @State private var failed = false
+    @State private var showGuide = false
     @State private var pending: Pending?
 
     private var current: Bool {
@@ -114,9 +115,15 @@ struct AiConsentCard: View {
                     "Withdrawal stops future sharing. Your history stays available. It cannot recall data already sent.")
     }
 
-    private var batchHint: String {
-        IhomyL10n.t("仅同意清单中列出的用途和模型。助手敏感上下文仍需单独授权。",
-                    "Only the listed uses and models are included. Sensitive assistant context requires separate permission.")
+    private func guide(_ palette: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(IhomyL10n.t("家庭自行配置模型。只有你同意后，ihomy 才会把相应用途的数据发往所示地址。备用模型也需授权。",
+                            "Your household configures its models. ihomy shares data with the address shown only with your permission for that purpose. Backup models also require permission."))
+            Text(effects)
+        }
+        .font(.footnote)
+        .foregroundStyle(palette.textSecondary)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var batchPage: AiConsentPage? {
@@ -127,20 +134,28 @@ struct AiConsentCard: View {
     var body: some View {
         let palette = env.theme.palette
         SettingsSectionCard(title: IhomyL10n.t("AI 数据授权", "AI data permissions")) {
-            Text(IhomyL10n.t("家庭自行配置模型。只有你同意后，ihomy 才会把相应用途的数据发往所示地址。备用模型也需授权。",
-                            "Your household configures its models. ihomy shares data with the address shown only with your permission for that purpose. Backup models also require permission."))
-                .font(.footnote).foregroundStyle(palette.textSecondary)
-            Text(effects).font(.footnote).foregroundStyle(palette.textSecondary)
-            if loading {
-                ProgressView()
-            } else {
-                Button(rows == nil && !failed ? IhomyL10n.t("查看授权", "View permissions") : IhomyL10n.t("刷新授权", "Refresh")) {
-                    Task { await load() }
+            HStack {
+                Button {
+                    showGuide.toggle()
+                } label: {
+                    Label(showGuide ? IhomyL10n.t("收起说明", "Hide info") : IhomyL10n.t("授权说明", "About"),
+                          systemImage: showGuide ? "chevron.down" : "info.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.textSecondary)
                 }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(palette.brand)
-                .disabled(!current)
+                Spacer()
+                if loading {
+                    ProgressView()
+                } else {
+                    Button(rows == nil && !failed ? IhomyL10n.t("查看授权", "View permissions") : IhomyL10n.t("刷新", "Refresh")) {
+                        Task { await load() }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.brand)
+                    .disabled(!current)
+                }
             }
+            if showGuide { guide(palette) }
             if failed {
                 Text(IhomyL10n.t("暂时无法确认授权状态，请刷新后核对。", "Permission status is unavailable. Refresh to check again."))
                     .font(.footnote).foregroundStyle(palette.warning)
@@ -151,16 +166,17 @@ struct AiConsentCard: View {
                 }
                 .buttonStyle(.bordered)
                 .tint(palette.brand)
-                Text(batchHint).font(.footnote).foregroundStyle(palette.textSecondary)
             }
             if let rows, current {
                 if rows.isEmpty {
                     Text(IhomyL10n.t("当前家庭没有绑定外部模型。", "No external model is linked to this household."))
                         .font(.footnote).foregroundStyle(palette.textSecondary)
                 }
-                ForEach(rows) { row in
-                    Divider()
-                    option(row, palette: palette)
+                VStack(spacing: 0) {
+                    ForEach(rows) { row in
+                        Divider()
+                        option(row, palette: palette)
+                    }
                 }
             }
         }
@@ -190,27 +206,25 @@ struct AiConsentCard: View {
         let items = review.page.batchRows
         return NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    Text(batchHint).font(.subheadline)
+                VStack(alignment: .leading, spacing: 0) {
+                    DisclosureGroup {
+                        guide(palette).padding(.bottom, 12)
+                    } label: {
+                        Text(IhomyL10n.t("助手敏感上下文需单独授权", "Sensitive context requires separate permission"))
+                            .font(.footnote)
+                            .foregroundStyle(palette.textSecondary)
+                            .frame(minHeight: 44)
+                    }
                     if items.contains(where: { $0.status == "REVOKED" }) {
-                        Text(IhomyL10n.t("这会重新授权清单中已撤回的项目。",
-                                        "Previously withdrawn items on this list will be enabled again."))
-                            .font(.subheadline.weight(.semibold))
+                        Text(IhomyL10n.t("已撤回项将重新授权。", "Withdrawn items will be enabled again."))
+                            .font(.footnote.weight(.medium))
                             .foregroundStyle(palette.warning)
+                            .padding(.bottom, 10)
                     }
                     ForEach(items) { row in
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(verbatim: label(row)).font(.subheadline.weight(.semibold))
-                            Text(status(row)).font(.footnote.weight(.medium))
-                            Text(verbatim: recipient(row)).font(.footnote)
-                            Text(verbatim: IhomyL10n.t(row.data, row.dataEn)).font(.footnote)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(12)
-                        .background(palette.backgroundSecondary.opacity(0.7),
-                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        Divider()
+                        option(row, palette: palette, inReview: true)
                     }
-                    Text(effects).font(.footnote).foregroundStyle(palette.textSecondary)
                 }
                 .foregroundStyle(palette.text)
                 .padding()
@@ -256,28 +270,66 @@ struct AiConsentCard: View {
         }
     }
 
-    private func option(_ row: AiConsentOption, palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(verbatim: label(row)).font(.subheadline.weight(.semibold)).foregroundStyle(palette.text)
-            if !recipient(row).isEmpty {
-                Text(verbatim: recipient(row)).font(.footnote).foregroundStyle(palette.textSecondary)
-            }
-            Text(verbatim: IhomyL10n.t(row.data, row.dataEn)).font(.footnote).foregroundStyle(palette.textSecondary)
-            Text(status(row)).font(.footnote.weight(.medium))
-                .foregroundStyle(row.status == "ALLOWED" ? palette.green : palette.textSecondary)
-            if row.canAllow {
-                Button(IhomyL10n.t("同意发送", "Allow sharing")) { pending = Pending(row: row, allow: true) }
-                    .foregroundStyle(palette.brand).accessibilityHint(Text(label(row)))
-            }
-            if row.canRevoke {
-                Button(IhomyL10n.t("撤回授权", "Withdraw permission"), role: .destructive) {
-                    pending = Pending(row: row, allow: false)
-                }
-                .accessibilityHint(Text(label(row)))
-            }
+    private func shortStatus(_ row: AiConsentOption) -> String {
+        switch row.status {
+        case "ASK": return IhomyL10n.t("未授权", "Pending")
+        case "CHANGED": return IhomyL10n.t("已变更", "Changed")
+        case "UNAVAILABLE": return IhomyL10n.t("不可用", "Unavailable")
+        default: return status(row)
         }
-        .font(.subheadline)
-        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func option(_ row: AiConsentOption, palette: ThemePalette, inReview: Bool = false) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: label(row)).fontWeight(.medium)
+                if !recipient(row).isEmpty {
+                    Text(verbatim: recipient(row))
+                }
+                Text(verbatim: IhomyL10n.t(row.data, row.dataEn))
+                if row.status == "CHANGED" { Text(status(row)) }
+                if !inReview {
+                    if row.canAllow {
+                        Button(IhomyL10n.t("同意发送", "Allow sharing")) { pending = Pending(row: row, allow: true) }
+                            .foregroundStyle(palette.brand).font(.subheadline).frame(minHeight: 44).accessibilityHint(Text(label(row)))
+                    }
+                    if row.canRevoke {
+                        Button(IhomyL10n.t("撤回授权", "Withdraw permission"), role: .destructive) {
+                            pending = Pending(row: row, allow: false)
+                        }
+                        .font(.subheadline).frame(minHeight: 44).accessibilityHint(Text(label(row)))
+                    }
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(palette.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, 12)
+        } label: {
+            HStack(spacing: 6) {
+                Text(verbatim: IhomyL10n.t(row.purpose, row.purposeEn))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.text)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(row.fallback ? IhomyL10n.t("备用", "Backup") : IhomyL10n.t("主用", "Main"))
+                    .font(.caption)
+                    .foregroundStyle(palette.textSecondary)
+                    .padding(.horizontal, 5).padding(.vertical, 2)
+                    .background(palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 4))
+                    .layoutPriority(1)
+                Text(shortStatus(row))
+                    .font(.caption)
+                    .foregroundStyle(row.status == "ALLOWED" ? palette.green : palette.textSecondary)
+                    .layoutPriority(1)
+            }
+            .lineLimit(1)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: label(row) + " · " + status(row)))
+        }
+        .tint(palette.brand)
     }
 
     private func load(_ change: AiConsentChange? = nil, all: AiConsentAll? = nil) async {

@@ -1,9 +1,17 @@
 package top.ihomy.app.nativeclient.features.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -12,8 +20,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -24,6 +37,8 @@ import top.ihomy.app.nativeclient.core.design.EpButton
 import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.LocalPalette
+import top.ihomy.app.nativeclient.core.design.WebGlyph
+import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 
 private const val consentPath = "/store/ai-consent"
 
@@ -113,10 +128,7 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
         "撤回会停止后续发送，保留历史记录，已发出的内容无法收回。",
         "Withdrawal stops future sharing. Your history stays available. It cannot recall data already sent.",
     )
-    val batchHint = t(
-        "仅同意清单中列出的用途和模型。助手敏感上下文仍需单独授权。",
-        "Only the listed uses and models are included. Sensitive assistant context requires separate permission.",
-    )
+    val batchHint = t("助手敏感上下文需单独授权", "Sensitive context requires separate permission")
     val generation = env.session.sessionGeneration
     key(userId, familyId, generation) {
         val scope = rememberCoroutineScope()
@@ -160,38 +172,41 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
             }
         }
         SettingsCard(title = t("AI 数据授权", "AI data permissions")) {
-            HintText(explanation)
-            HintText(withdrawal)
-            EpButton(
-                text = if (rows == null && !failed) t("查看授权", "View permissions") else t("刷新授权", "Refresh"),
-                onClick = { load() }, kind = EpButtonKind.Text, small = true, loading = busy, enabled = !disabled && !busy,
-            )
+            var showGuide by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                EpButton(
+                    text = if (showGuide) t("收起说明", "Hide info") else t("授权说明", "About"),
+                    onClick = { showGuide = !showGuide }, kind = EpButtonKind.Text, small = true,
+                )
+                Spacer(Modifier.weight(1f))
+                EpButton(
+                    text = if (rows == null && !failed) t("查看授权", "View permissions") else t("刷新", "Refresh"),
+                    onClick = { load() }, kind = EpButtonKind.Text, small = true, loading = busy, enabled = !disabled && !busy,
+                )
+            }
+            if (showGuide) {
+                HintText(explanation)
+                HintText(withdrawal)
+            }
             if (batch.isNotEmpty()) {
                 EpButton(
                     text = t("同意全部（${batch.size} 项）", "Allow all (${batch.size})"),
                     onClick = { reviewing = batch },
                     kind = EpButtonKind.Primary, plain = true, small = true, enabled = !disabled && !busy,
                 )
-                HintText(batchHint)
             }
             if (failed) HintText(t("暂时无法确认授权状态，请刷新后核对。", "Permission status is unavailable. Refresh to check again."))
             if (rows?.isEmpty() == true) HintText(t("当前家庭没有绑定外部模型。", "No external model is linked to this household."))
             rows?.forEach { row ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(row.label(t), fontSize = 14.sp, color = palette.text, fontWeight = FontWeight.SemiBold)
-                    if (row.recipient().isNotBlank()) HintText(row.recipient())
-                    HintText(t(row.data, row.dataEn))
-                    HintText(row.statusText(t))
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (row.canAllow) EpButton(
-                            text = t("同意发送", "Allow sharing"), onClick = { pending = row to true }, kind = EpButtonKind.Primary,
-                            small = true, enabled = !disabled && !busy,
-                        )
-                        if (row.canRevoke) EpButton(
-                            text = t("撤回授权", "Withdraw permission"), onClick = { pending = row to false },
-                            small = true, enabled = !disabled && !busy,
-                        )
-                    }
+                AiConsentLine(row, t) {
+                    if (row.canAllow) EpButton(
+                        text = t("同意发送", "Allow sharing"), onClick = { pending = row to true },
+                        kind = EpButtonKind.Primary, small = true, enabled = !disabled && !busy,
+                    )
+                    if (row.canRevoke) EpButton(
+                        text = t("撤回授权", "Withdraw permission"), onClick = { pending = row to false },
+                        small = true, enabled = !disabled && !busy,
+                    )
                 }
             }
         }
@@ -214,20 +229,20 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
                     )
                 },
             ) {
-                HintText(batchHint)
+                var showGuide by remember { mutableStateOf(false) }
+                DisclosureHeading(t, showGuide, { showGuide = !showGuide }) {
+                    Text(batchHint, color = palette.text2, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                }
+                if (showGuide) {
+                    HintText(explanation)
+                    HintText(withdrawal)
+                }
                 if (shown.any { it.status == "REVOKED" }) {
-                    HintText(t("这会重新授权清单中已撤回的项目。", "Previously withdrawn items on this list will be enabled again."))
+                    HintText(t("已撤回项将重新授权。", "Withdrawn items will be enabled again."))
                 }
-                shown.forEach { row ->
-                    Text(
-                        text = row.label(t) + " · " + row.statusText(t),
-                        modifier = Modifier.padding(top = 12.dp), color = palette.text,
-                        fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    )
-                    HintText(row.recipient())
-                    HintText(t(row.data, row.dataEn))
+                Column {
+                    shown.forEach { row -> AiConsentLine(row, t) }
                 }
-                HintText(withdrawal)
             }
         }
         pending?.let { (row, allow) ->
@@ -254,6 +269,68 @@ internal fun AiConsentCard(userId: Long, familyId: Long, disabled: Boolean) {
                     color = palette.text, fontSize = 14.sp, lineHeight = 22.sp,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DisclosureHeading(
+    t: SettingsLanguage,
+    expanded: Boolean,
+    toggle: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val state = if (expanded) t("已展开", "Expanded") else t("已收起", "Collapsed")
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(role = Role.Button, onClick = toggle)
+            .semantics { stateDescription = state },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        content()
+        WebGlyphIcon(
+            if (expanded) WebGlyph.ChevronDown else WebGlyph.ChevronRight,
+            tint = LocalPalette.current.text2, size = 16.dp,
+        )
+    }
+}
+
+@Composable
+private fun AiConsentLine(
+    row: AiConsentOption,
+    t: SettingsLanguage,
+    actions: (@Composable () -> Unit)? = null,
+) {
+    val palette = LocalPalette.current
+    var expanded by remember(row.feature, row.fallback, row.revision) { mutableStateOf(false) }
+    val status = when (row.status) {
+        "ASK" -> t("未授权", "Pending")
+        "CHANGED" -> t("已变更", "Changed")
+        "UNAVAILABLE" -> t("不可用", "Unavailable")
+        else -> row.statusText(t)
+    }
+    HorizontalDivider(color = palette.border)
+    DisclosureHeading(t, expanded, { expanded = !expanded }) {
+        Text(
+            t(row.purpose, row.purposeEn), modifier = Modifier.weight(1f),
+            color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            if (row.fallback) t("备用", "Backup") else t("主用", "Main"),
+            color = palette.text2, fontSize = 12.sp, maxLines = 1,
+            modifier = Modifier.background(palette.border, RoundedCornerShape(4.dp)).padding(horizontal = 5.dp, vertical = 2.dp),
+        )
+        Text(status, color = if (row.status == "ALLOWED") palette.primary else palette.text2, fontSize = 12.sp, maxLines = 1)
+    }
+    if (expanded) {
+        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            HintText(row.label(t))
+            if (row.recipient().isNotBlank()) HintText(row.recipient())
+            HintText(t(row.data, row.dataEn))
+            if (row.status == "CHANGED") HintText(row.statusText(t))
+            actions?.invoke()
         }
     }
 }

@@ -163,6 +163,17 @@ describe('personal AI data permissions', () => {
     expect(api.changeAiConsent).not.toHaveBeenCalled()
   })
 
+  it('labels each compact model row and its disclosure in both languages', () => {
+    for (const locale of ['zh-CN', 'en']) {
+      const messages = privacyMessages(locale)
+      for (const key of ['aiAbout', 'aiShortMain', 'aiShortBackup', 'aiPending', 'aiChanged', 'aiUnavailable']) {
+        expect(messages[key]).toBeTruthy()
+      }
+      expect(messages.aiShortMain).not.toBe(messages.aiShortBackup)
+      expect(messages.aiChanged).not.toBe(messages.aiStatusCHANGED)
+    }
+  })
+
   it('provides both languages for all server statuses', () => {
     for (const locale of ['zh-CN', 'en']) {
       const messages = privacyMessages(locale)
