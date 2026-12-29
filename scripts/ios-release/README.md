@@ -1,5 +1,7 @@
 # ihomy Swift 正式发行准备（第一批）
 
+[Apple 后台操作清单](apple-setup.md)按目标列出精确标识、容器、证书及构建前核对步骤。
+
 [全功能测试与 Apple Watch](full-test.md) 汇总 P1–P8、W0–W4 验收步骤、独立签名准备与隔离检查。
 
 第十批[原生演示](workspaces.md#native)已接入独立内存会话，尚待部署及设备验证。

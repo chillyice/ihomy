@@ -23,14 +23,20 @@ class ReleaseTests(unittest.TestCase):
         def validate(signed, profile, suffix="", usage="Open household tags"):
             bundle = "top.ihomy.app" + suffix
             info = dict(CFBundleIdentifier=bundle, CFBundleShortVersionString="1.0", CFBundleVersion="9",
-                        NFCReaderUsageDescription=usage)
-            common = {"com.apple.developer.team-identifier": "QA", "application-identifier": "QA." + bundle,
+                        NFCReaderUsageDescription=usage, NSHealthShareUsageDescription="Read my steps")
+            if suffix:
+                point = "com.apple.share-services" if suffix == ".share" else "com.apple.widgetkit-extension"
+                info["NSExtension"] = {"NSExtensionPointIdentifier": point}
+            common = {"com.apple.developer.team-identifier": "TEAM000001", "application-identifier": "TEAM000001." + bundle,
                       "com.apple.security.application-groups": ["group.top.ihomy.app"]}
+            if not suffix:
+                common["com.apple.developer.healthkit"] = True
+
             def entitlements(nfc):
                 return {**common, **({"com.apple.developer.nfc.readersession.formats": ["TAG"]} if nfc else {})}
             metadata = {"Entitlements": {**entitlements(profile), "beta-reports-active": True},
                         "ExpirationDate": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)}
-            distribution["check_bundle"](info, entitlements(signed), metadata, "QA", bundle, "1.0", "9")
+            distribution["check_bundle"](info, entitlements(signed), metadata, "TEAM000001", bundle, "1.0", "9")
 
         validate(True, True)
         for args in [(False, True), (True, False), (True, True, "", " ")]:

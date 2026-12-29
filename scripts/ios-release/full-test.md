@@ -9,7 +9,7 @@
 | 手机和平板 | [project.yml](../../frontend/ios-native/project.yml) 保留主应用、组件、分享和两组测试。含 P1–P8 与 W0。手机最低 iOS 17。 | 在没有手表或手表签名未就绪时可先测。iOS 18 起增加系统控制和腕上紧凑布局。 |
 | 配对手表 | [project-watch.yml](../../frontend/ios-native/project-watch.yml) 叠加 watchOS 10 起的伴侣 App 与表盘。主应用定义 `IHOMY_WATCH`，同时保留手机版全部入口。 | 同一台 iPhone 与配对手表安装。登录日常测试家庭，在「设置 → 手机客户端 → Apple Watch」打开「连接当前家庭」。需要时分别打开两种表盘显示项。 |
 
-推荐以**含手表的工程**做一次完整配对验证。两份工程共用主应用 ID，不能同机并存。原有自动构建未改，直接使用原流程不会带上手表。不要在现有家庭成员的手机上覆盖安装未经验证的版本。
+推荐以**含手表的工程**做一次完整配对验证。两份工程共用主应用 ID，不能同机并存。V19.54 原标签的工作流只生成手机工程。后续构建准备提交增加了默认关闭的 `with_watch`，选择手表时请核对实际提交与[Apple 后台清单](apple-setup.md)。不要在现有家庭成员的手机上覆盖安装未经验证的版本。
 
 ### 13 项逐项验收
 
@@ -74,6 +74,6 @@ python3 -B scripts/ios-release/verify-swift-logic.py
 
 1. 在具备 iOS 与 watchOS 平台、运行时、Xcode 26 及 XcodeGen 的 Mac 上固定同一提交。优先从仓库根运行 `bash frontend/ios-native/verify.sh --with-watch`，无签名检查模拟器单测、设备 Release 编译和各层嵌入。模拟器单测使用回环测试地址。单测不覆盖手表界面。若只具备手机环境，运行不带参数的脚本。
 2. 手工生成时在 `frontend/ios-native` 内执行 `xcodegen generate --spec project-watch.yml`。直接执行 `xcodegen generate` 会切回默认工程。核对 `Ihomy.app/Watch/IhomyWatch.app/PlugIns/IhomyWatchGlance.appex` 与手机的两个扩展。先用配对模拟器，再在指定隔离测试服务和设备上走上表。验证用安装包须先核对实际 API 配置，不能把默认域名当作测试服务。
-3. 只有另行批准导出后才在 Mac 使用 `verify-distribution.py`。参数依次为已有导出目录、团队标识、市场版本、构建号及可选证书 SHA-1。含手表加 `--with-watch` 验五个包，普通模式验三个包。统一收集设备问题再集中修复，不为每项单独发起构建。
+3. 只有另行批准导出后才在 Mac 使用 `verify-distribution.py`。参数依次为已有导出目录、团队标识、市场版本、构建号及可选证书 SHA-1。含手表加 `--with-watch` 验五个包，普通模式验三个包。需要验收日常推送或关联域时分别加 `--apns`、`--app-prefix <实际前缀>`。统一收集设备问题再集中修复，不为每项单独发起构建。
 
 依据可查 [Apple 系统控制](https://developer.apple.com/documentation/widgetkit/creating-controls-to-perform-actions-across-the-system)、[腕上实时活动](https://developer.apple.com/videos/play/wwdc2024/10098/)、[配对标识](https://developer.apple.com/documentation/bundleresources/information-property-list/wkcompanionappbundleidentifier)、[连接可达性](https://developer.apple.com/documentation/watchconnectivity/wcsession/isreachable)、[表盘组件](https://developer.apple.com/documentation/widgetkit/creating-accessory-widgets-and-watch-complications) 和 [XcodeGen 工程合并规则](https://github.com/yonaskolb/XcodeGen/blob/2.49.1/Docs/ProjectSpec.md)。

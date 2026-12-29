@@ -6,6 +6,10 @@ name: iOS Native TestFlight
 on:
   workflow_dispatch:
     inputs:
+      with_watch:
+        description: "Include the paired Apple Watch app and complication"
+        type: boolean
+        default: false
       upload:
         description: "Upload to App Store Connect / TestFlight (false exports an IPA artifact only)"
         required: false
@@ -26,6 +30,8 @@ concurrency:
 
 jobs:
   testflight:
+    env:
+      WATCH_OPTION: ${{ inputs.with_watch && '--with-watch' || '' }}
     runs-on: macos-26-intel
     timeout-minutes: 240
     steps:
@@ -73,7 +79,7 @@ jobs:
         run: bash frontend/ios-native/ci-xcodegen.sh
       - name: Generate Xcode project
         working-directory: frontend/ios-native
-        run: xcodegen generate
+        run: bash generate-project.sh ${WATCH_OPTION:+"$WATCH_OPTION"}
       - name: Import distribution certificate and App Store Connect key
         env:
           IOS_DIST_CERT_P12: ${{ secrets.IOS_DIST_CERT_P12 }}
@@ -138,6 +144,9 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
             archive
 
+          python3 verify-distribution.py --check-app "$archive/Products/Applications/Ihomy.app" \
+            --build "$BUILD_NUMBER" ${WATCH_OPTION:+"$WATCH_OPTION"}
+
           destination="export"
           if [ "$UPLOAD_TO_TESTFLIGHT" = "true" ]; then destination="upload"; fi
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
@@ -177,7 +186,8 @@ jobs:
         run: |
           set -euo pipefail
           version="$(tr -d '[:space:]' < ../../VERSION)"
-          python3 verify-distribution.py "$RUNNER_TEMP/export" "$APPLE_TEAM_ID" "${version#V}" "$BUILD_NUMBER"
+          python3 verify-distribution.py "$RUNNER_TEMP/export" "$APPLE_TEAM_ID" "${version#V}" "$BUILD_NUMBER" \
+            ${WATCH_OPTION:+"$WATCH_OPTION"}
       - name: Upload exported IPA
         if: ${{ inputs.upload == false }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

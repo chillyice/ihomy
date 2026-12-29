@@ -8,7 +8,7 @@
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen)：`brew install xcodegen`
 - 最低系统 iOS 17.0，Swift 5 语言模式（`SWIFT_VERSION = 5.0`）
 
-`.xcodeproj` 由 `project.yml` 生成且不入库，改工程配置请改 `project.yml`。
+`.xcodeproj` 由 XcodeGen 生成且不入库。手机工程用 `project.yml`，配对手表和表盘用 `project-watch.yml` 合并生成。先核对[Apple 后台操作清单](../../scripts/ios-release/apple-setup.md)。
 
 ## 构建与测试（macOS）
 
@@ -18,7 +18,7 @@
 bash frontend/ios-native/verify.sh
 ```
 
-脚本检查 iOS SDK 与仓库版本，用 XcodeGen 生成工程，在已启动或首个可用的 iPhone 模拟器上运行 `IhomyTests`，再做无签名真机 Release 编译并检查主程序内的 `IhomyWidgets` 和 `IhomyShare` 扩展。测试宿主使用本机回环地址，避免启动时请求线上 API。不会签名或上传。可通过 `IHOMY_SIMULATOR_UDID` 指定设备，用 `IHOMY_DERIVED_DATA` 指定构建目录。
+如需手表伴侣和表盘，改用 `bash frontend/ios-native/verify.sh --with-watch`。脚本检查所选平台的 SDK 26 及仓库版本，用 XcodeGen 生成工程，在已启动或首个可用的 iPhone 模拟器上运行方案中的测试，再做无签名真机 Release 编译。核对三包或五包的标识、版本、扩展类型、隐私清单及可执行文件。测试宿主使用本机回环地址，避免启动时请求线上 API。不会签名或上传。可通过 `IHOMY_SIMULATOR_UDID` 指定设备，用 `IHOMY_DERIVED_DATA` 指定构建目录。
 
 单独执行模拟器测试时使用以下命令。
 
@@ -38,7 +38,7 @@ xcodebuild -project IhomyNative.xcodeproj -scheme Ihomy \
   CODE_SIGNING_ALLOWED=NO build
 ```
 
-Windows 开发机不能编译 Swift，推分支后在 GitHub Actions 手动触发 **iOS Native compile check**（`.github/workflows/ios-native-check.yml`）。
+Windows 可以跑纯 Swift 用例和工程预检。Apple SDK 编译需要 Mac。获准使用 **iOS Native compile check** 时，手机保持默认，含手表选择 `with_watch=true`。要验设备 Release 保持 `macOnly=false` 和 `hosted=false`。
 
 ## 真机验收
 
@@ -48,13 +48,13 @@ Windows 开发机不能编译 Swift，推分支后在 GitHub Actions 手动触�
 - 主程序打开站内 Web 页面，验证短期凭证过期后自动续期、站外跳转和切家。切家时延迟返回的请求不能覆盖新家庭。开启应用锁后检查冷启动、返回前台、取消验证及退出登录。检查跟随太阳的明暗切换和手动模式。
 - 在设置中验证 Wi-Fi 自动检查开关、24 小时内抑制重复成功查询以及断网启动。仅查询本仓库主分支成功的原生构建，构建成功不能证明已上架。导出诊断文本并检查其中仅有版本、后台刷新状态与分类计数，清空后再导出核对。没有采集完整崩溃堆栈或网页报错。
 - 从桌面添加小组件，在应用内切换家庭，再点旧提醒。小组件只能操作当前家庭当日未完成的提醒。退出或凭证失效后旧内容应消失。用系统分享扩展传入一项测试内容，回到应用核对接收结果。
-- 在设置中打开日程通知，检查未来 30 天内的事项、重复提醒、23 点至次日 6 点的顺延、已完成和他人分享的过滤。撤回权限、关闭通知、切家后核对待投递列表。当前使用本地通知，未接入服务端 APNs 绑定。
+- 在设置中打开日程通知，检查未来 30 天内的事项、重复提醒、23 点至次日 6 点的顺延、已完成和他人分享的过滤。撤回权限、关闭通知、切家后核对待投递列表。本地提醒默认可用。日常远程推送需单独准备签名和服务端配置，见[推送及关联链接](../../scripts/ios-release/push-links.md)。
 - 分别测试手机日历只读展示与未来 90 天导出。打开同步前确认目标账户，系统没有本地日历源时会使用默认日历账户。重复同步不应增加副本。切家或清空导出时保留用户手动新建的同名事项。撤回完整访问后无法清理已有条目，恢复权限后再清空。
 - 用完整和有限照片权限各测一轮。检查近 90 天原图的发现、Wi-Fi 与充电限制、重复内容跳过、断网重试、锁屏续传、切家取消及手动上传进度。前台扫描并提交队列，后台 URLSession 只负责已提交的传输，系统决定调度时间。强制退出后重新打开应用核对恢复情况。
 
 ## TestFlight 签名与上传
 
-[`iOS Native TestFlight`](../../.github/workflows/ios-native-testflight.yml) 仅手动触发。临时执行器归档时保留 App Group 等权限，避免为每台新机器生成开发证书。Xcode 在导出阶段使用已导入的 Apple Distribution 证书及 App Store Connect API Key 自动管理描述文件。默认 `upload=false`，校验主程序、分享扩展和小组件签名及权限后保留分发 IPA。只有手动勾选 `upload` 才会发往 TestFlight。
+[`iOS Native TestFlight`](../../.github/workflows/ios-native-testflight.yml) 仅手动触发。`with_watch` 默认关闭。开启时检查五包结构，导出模式同时验证手表及表盘签名。临时执行器归档时保留 App Group 等权限，避免为每台新机器生成开发证书。Xcode 在导出阶段使用已导入的 Apple Distribution 证书及 App Store Connect API Key 自动管理描述文件。默认 `upload=false`，校验主程序、分享扩展和小组件签名及权限后保留分发 IPA。只有手动勾选 `upload` 才会发往 TestFlight。
 
 运行前检查以下配置。
 
@@ -76,7 +76,7 @@ openssl pkcs12 -export -legacy -inkey ihomy_dist_key.pem -in distribution.cer \
 base64 -w0 ihomy_dist.p12
 ```
 
-`distribution.cer` 是备案登记的那张证书，必须一直用它签名；不要让 Xcode 自动另建证书。工作流默认用 `github.run_number` 作为 `CFBundleVersion`，可填 `build_number` 覆盖；把 `upload` 设为 `false` 时只导出 IPA 产物（7 天），不上传。上传完成后在 App Store Connect → TestFlight 等待处理，把账号加入内部测试，iPhone 用 TestFlight App 安装。
+如已用 `distribution.cer` 办理备案，签名前核对备案记录及实际签名证书。证书到期或轮换时重新核对备案要求。工作流默认用 `github.run_number` 作为 `CFBundleVersion`，可填 `build_number` 覆盖；把 `upload` 设为 `false` 时只导出 IPA 产物（7 天），不上传。上传完成后在 App Store Connect → TestFlight 等待处理，把账号加入内部测试，iPhone 用 TestFlight App 安装。
 
 ## 目录
 

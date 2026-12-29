@@ -5,6 +5,10 @@ name: iOS Native compile check
 on:
   workflow_dispatch:
     inputs:
+      with_watch:
+        description: "Include the paired Apple Watch app and complication"
+        type: boolean
+        default: false
       macOnly:
         description: Run desktop WebKit checks without iOS simulators
         type: boolean
@@ -115,6 +119,7 @@ jobs:
     needs: web-fixture
     if: ${{ !cancelled() && !inputs.macOnly && (!inputs.hosted || needs.web-fixture.result == 'success') }}
     env:
+      WATCH_OPTION: ${{ inputs.with_watch && '--with-watch' || '' }}
       HOSTED_LAYOUT: ${{ inputs.hosted }}
     # Run the simulator and desktop WebKit on the same architecture as the device archive.
     runs-on: macos-26
@@ -157,7 +162,7 @@ jobs:
         run: bash frontend/ios-native/ci-xcodegen.sh
       - name: Generate Xcode project
         working-directory: frontend/ios-native
-        run: xcodegen generate
+        run: bash generate-project.sh ${WATCH_OPTION:+"$WATCH_OPTION"}
       - name: Choose available iPhone and iPad simulators
         run: |
           set -euo pipefail
@@ -281,4 +286,6 @@ jobs:
           xcrun simctl shutdown "$PHONE_ID" || true
           xcodebuild -quiet -project IhomyNative.xcodeproj -scheme Ihomy \
             -configuration Release -destination 'generic/platform=iOS' \
-            CODE_SIGNING_ALLOWED=NO build
+            -derivedDataPath "$RUNNER_TEMP/ihomy-device" CODE_SIGNING_ALLOWED=NO build
+          app="$RUNNER_TEMP/ihomy-device/Build/Products/Release-iphoneos/Ihomy.app"
+          python3 verify-distribution.py --check-app "$app" ${WATCH_OPTION:+"$WATCH_OPTION"}

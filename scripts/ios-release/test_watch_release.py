@@ -70,10 +70,10 @@ class WatchDistributionTests(unittest.TestCase):
         info = plist(directory + "/Info.plist")
         info.update(CFBundleIdentifier=identifier, CFBundleShortVersionString="1.0", CFBundleVersion="7")
         info.update(metadata or {})
-        app = {"application-identifier": "QA." + identifier, "com.apple.developer.team-identifier": "QA"}
+        app = {"application-identifier": "TEAM000001." + identifier, "com.apple.developer.team-identifier": "TEAM000001"}
         profile = {"Entitlements": {**app, "beta-reports-active": True, KEY: [profile_group]},
                    "ExpirationDate": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=2)}
-        verify(info, {**app, KEY: [signed_group]}, profile, "QA", identifier, "1.0", "7")
+        verify(info, {**app, KEY: [signed_group]}, profile, "TEAM000001", identifier, "1.0", "7")
 
     def test_both_watch_targets_have_separate_profiles(self):
         self.assertEqual(plist("WatchShared/Watch.entitlements"), {KEY: [GROUP]})
@@ -109,8 +109,9 @@ class WatchDistributionTests(unittest.TestCase):
             self.assertFalse(any(key.startswith("IHOMY_") for key in info))
         self.assertEqual(optional.count("WatchShared/PrivacyInfo.xcprivacy"), 2)
         self.assertFalse(plist("WatchShared/PrivacyInfo.xcprivacy")["NSPrivacyTracking"])
-        self.assertIn("--spec project-watch.yml", source("verify.sh"))
-        self.assertIn("/PlugIns/IhomyWatchGlance.appex/", source("verify.sh"))
+        self.assertIn("--spec project-watch.yml", source("generate-project.sh"))
+        self.assertIn('bash generate-project.sh "$@"', source("verify.sh"))
+        self.assertIn('verify-distribution.py --check-app "$app"', source("verify.sh"))
 
     def test_watch_has_no_network_or_persistent_command_path(self):
         watch = "\n".join(path.read_text(encoding="utf-8") for directory in
