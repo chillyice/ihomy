@@ -66,6 +66,7 @@ sealed interface NativeRoute {
     data class LibraryReader(val bookId: Long) : NativeRoute
     data class Book(val tab: String? = null, val intent: String? = null, val activation: Int = 0) : NativeRoute
     data object Weather : NativeRoute
+    data class Games(val category: String? = null) : NativeRoute
     data object Tools : NativeRoute
     data class Tool(val code: String, val id: Long? = null) : NativeRoute
     data class AiPlayground(val anchor: String? = null) : NativeRoute
@@ -309,6 +310,11 @@ object NativeRoutes {
             "/task" -> NativeRoute.Tasks
             "/notification" -> NativeRoute.Notifications
             "/weather" -> NativeRoute.Weather
+            "/games" -> when {
+                pureOps -> NativeRoute.Web("/ops", "运维管理")
+                queryParam("manage") == "1" -> NativeRoute.Web(path, title)
+                else -> NativeRoute.Games(queryParam("category"))
+            }
             "/tools" -> NativeRoute.Tools
             "/tools/ai-playground" -> NativeRoute.AiPlayground(hash)
             "/music" -> NativeRoute.Music

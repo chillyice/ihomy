@@ -3,6 +3,8 @@ import { createBackAwareRouter } from './browserBack'
 import { navigateBack } from '@/utils/appBack'
 
 vi.mock('@/utils/appBack', () => ({ navigateBack: vi.fn() }))
+const host = vi.hoisted(() => ({ isHostedPage: false }))
+vi.mock('@/native/hostSession', () => host)
 
 // Vue Router 历史适配器的公开契约：pop 时 location/state 已更新；go(n, false) 仅通知浏览器。
 function browser(landing, ua = 'iPhone', entries = [{ current: landing, position: 0 }]) {
@@ -57,9 +59,19 @@ function browser(landing, ua = 'iPhone', entries = [{ current: landing, position
 // 让浏览器本次返回及内部位置还原的 popstate 全部落定。
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-beforeEach(() => navigateBack.mockReset())
+beforeEach(() => {
+  host.isHostedPage = false
+  navigateBack.mockReset()
+})
 
 describe('浏览器的层级返回', () => {
+  it('宿主直达游戏时不插入网页首页，系统返回仍由原生栈处理', () => {
+    host.isHostedPage = true
+    const { entries, history } = browser('/games/2048?room=7')
+    expect(entries).toEqual([{ current: '/games/2048?room=7', position: 0 }])
+    expect(history.leaveRoot).toBeUndefined()
+  })
+
   it('外链直达时逐级回到首页，根页退出交给浏览器', async () => {
     const { history, win } = browser('/games/sudoku')
     for (const parent of ['/games?category=PUZZLE', '/games', '/home']) {

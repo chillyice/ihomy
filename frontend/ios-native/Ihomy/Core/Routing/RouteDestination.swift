@@ -135,7 +135,7 @@ struct RouteDestination: View {
         case .kitchenRecipeEdit(let id):
             KitchenRecipeEditView(recipeId: id)
         case .games:
-            WebModuleView(path: "/games", title: "游戏")
+            GamesHomeView()
         case .homestead:
             // 瓦舍炊烟是服务端裁决的 Web 游戏运行时,保留 WKWebView 边界。
             WebModuleView(path: "/games/homestead", title: "瓦舍炊烟")

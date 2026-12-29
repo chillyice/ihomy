@@ -196,7 +196,7 @@ enum WebRouteResolver {
             }
             return .tool(id)
         case "games":
-            if parts.count == 1 { return .games }
+            if parts.count == 1 { return value("manage") == "1" ? web(path) : .games }
             if parts.count >= 2, parts[1] == "homestead" { return .homestead }
             if parts.count >= 2, parts[1] == "garden" { return .garden }
             return web(path)

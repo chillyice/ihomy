@@ -35,19 +35,13 @@ import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.auth.AuthUser
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.models.HomeModule
+import top.ihomy.app.nativeclient.features.settings.gameGatePaths
 import top.ihomy.app.nativeclient.features.settings.readFeatureGates
 import java.time.Instant
 import kotlin.math.roundToInt
 
 internal data class RecentActivity(val path: String, val title: String, val action: String, val at: Long)
 
-private val gameKeys = listOf(
-    "homestead", "petlink", "sudoku", "arrow-escape", "huarong", "2048", "minesweeper", "tetris", "snake",
-    "chinese-checkers", "gomoku", "mahjong", "ludo", "doudizhu", "mahjong3d", "guandan", "baohuang", "gouji",
-).associateBy { "/games/$it" } +
-    listOf("xiangqi", "reversi", "match3", "bubble", "space-cadet", "trex").associateBy { "/games/embed/$it" } +
-    mapOf("/games/cards/klondike" to "solitaire", "/games/cards/spider" to "spider",
-        "/games/cards/freecell" to "freecell", "/games/eight-ball" to "eight_ball")
 private val gamePlay = Regex("/games/(?:play|web)/[1-9][0-9]*")
 private val mediaId = Regex("(?:[1-9][0-9]*|[0-9a-fA-F]{32})")
 
@@ -89,9 +83,9 @@ internal fun recentActivities(
                 target to if (ep.isBlank()) "在看影片" else "在看影片 · $ep"
             }
             "GAME" -> {
-                val key = gameKeys[id]
+                val key = gameGatePaths[id]
                 if (key == null && !gamePlay.matches(id)) return@mapNotNull null
-                if (key != null && !allowed("game:$key")) return@mapNotNull null
+                if (key != null && !allowed(key)) return@mapNotNull null
                 id to "在玩游戏"
             }
             else -> return@mapNotNull null

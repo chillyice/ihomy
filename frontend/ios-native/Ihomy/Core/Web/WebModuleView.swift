@@ -24,6 +24,8 @@ struct WebModuleView: View {
             if let webView = model.webView {
                 WebViewRepresentable(webView: webView)
                     .id(ObjectIdentifier(webView))
+                    .allowsHitTesting(!model.awaitingGameSession)
+                    .accessibilityHidden(model.awaitingGameSession)
                     .onReceive(webView.publisher(for: \.url)) { url in
                         guard let url, HostSessionHandler.trusted(url), model.webView === webView else { return }
                         env.registerHost(ObjectIdentifier(webView), path: url.path) { [weak webView] in
@@ -40,6 +42,11 @@ struct WebModuleView: View {
                     .tint(palette.brand)
             }
 
+            // 保持 WKWebView 挂载，成功取到当前账号的快照前只显示原生加载状态。
+            if model.awaitingGameSession {
+                palette.background.overlay { ProgressView().tint(palette.brand) }
+            }
+
             if model.isLoading {
                 ProgressView()
                     .progressViewStyle(.linear)
@@ -48,7 +55,7 @@ struct WebModuleView: View {
                     .padding(.top, 2)
             }
 
-            if model.isPreparingSlowly {
+            if model.isPreparingSlowly && model.errorMessage == nil {
                 VStack(spacing: 12) {
                     ProgressView().tint(palette.brand)
                     Text("正在启动网页…")
@@ -80,6 +87,9 @@ struct WebModuleView: View {
                     }
                     .buttonStyle(PrimaryActionButtonStyle(palette: palette))
                     .frame(width: 160)
+                    if WebRouteResolver.isStandalone(path) {
+                        Button("返回") { dismiss() }
+                    }
                 }
                 .padding(24)
                 .background(palette.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -166,7 +176,7 @@ struct WebModuleView: View {
                 .ihomyToolbarBackground(hidden: palette.isWarm)
             }
         }
-        .onReceive(model.returnFromLab) { _ in
+        .onReceive(model.returnToHost) { _ in
             if model.webView?.window != nil { dismiss() }
         }
         .onDisappear { model.cancelPreparation() }
@@ -243,7 +253,6 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
             replyHandler(nil, "Session unavailable")
             return
         }
-        // 仅当前主框架的实验台可以请求退出。回复不包含凭据，也不接受 JS 指定的跳转地址。
         if action == "mealDevice" || action == "mealAlerts" {
             guard let current = source.url, Self.trusted(current), current.path == "/kitchen/meal" else {
                 replyHandler(nil, "Kitchen page unavailable")
@@ -266,14 +275,14 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
             }
             return
         }
+        // 只允许当前主框架退出自身，脚本不能指定下一个页面。
         if action == "back" {
-            guard source.window != nil, let current = source.url, Self.trusted(current),
-                  WebRouteResolver.cleanPath(current.path) == "/tools/light-lab" else {
+            guard source.window != nil, let current = source.url, WebStartupPolicy.canReturnToHost(current) else {
                 replyHandler(["handled": false], nil)
                 return
             }
             replyHandler(["handled": true], nil)
-            owner.returnFromLab.send()
+            owner.returnToHost.send()
             return
         }
         if action == "open" { owner.didOpenHostSession(source) }
@@ -313,6 +322,7 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
                 replyHandler(nil, "Session changed")
                 return
             }
+            if action == "open" { owner.confirmGameSession(source) }
             let appearance = Self.appearance(theme)
             replyHandler(["accessToken": token, "user": profile, "appearance": appearance], nil)
         }
@@ -321,6 +331,12 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
 
 /// 仅重新创建尚未建立会话的首个站内页面。浏览历史、已打开的编辑器和用户手动刷新都不重放。
 enum WebStartupPolicy {
+    static func canReturnToHost(_ url: URL) -> Bool {
+        guard AppConfig.isSameOrigin(url) else { return false }
+        let path = WebRouteResolver.cleanPath(url.path)
+        return path == "/tools/light-lab" || path.hasPrefix("/games/")
+    }
+
     static func canRecover(requested: URL, current: URL?, canGoBack: Bool, loggedIn: Bool, retried: Bool) -> Bool {
         guard loggedIn, !retried, !canGoBack, AppConfig.isSameOrigin(requested),
               current == nil || current == requested else { return false }
@@ -331,8 +347,10 @@ enum WebStartupPolicy {
 
 @MainActor
 final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
-    let returnFromLab = PassthroughSubject<Void, Never>()
+    let returnToHost = PassthroughSubject<Void, Never>()
     @Published var isLoading = false
+    @Published private(set) var awaitingGameSession = false
+    private var gameSessionTimeout: Task<Void, Never>?
     @Published private(set) var isPreparingSlowly = false
     @Published var canGoBack = false
     @Published var canGoForward = false
@@ -350,6 +368,8 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     private var firstNavigation: WKNavigation?
 
     func cancelPreparation() {
+        gameSessionTimeout?.cancel()
+        gameSessionTimeout = nil
         firstNavigation = nil
         opening = nil
         sessionCheck?.cancel()
@@ -371,6 +391,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         }
         if !recovering, currentScope == session.familyScopeKey, currentGeneration == session.sessionGeneration, url == initialURL, let webView,
            webView.url != nil || webView.isLoading {
+            if awaitingGameSession && gameSessionTimeout == nil { waitForGameSession(webView) }
             if let current = webView.url, HostSessionHandler.trusted(current) {
                 webView.overrideUserInterfaceStyle = theme.mode == .dusk ? .dark : .light
                 let preference = HostSessionHandler.appearance(theme)
@@ -393,7 +414,11 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         currentScope = session.familyScopeKey
         currentGeneration = session.sessionGeneration
         initialURL = url
+        awaitingGameSession = url.path == "/games" || url.path.hasPrefix("/games/")
         let configuration = WKWebViewConfiguration()
+        // 只标识需要宿主会话，凭证仍通过同源主框架消息通道传递。
+        configuration.applicationNameForUserAgent = [configuration.applicationNameForUserAgent, "IhomyHost/1"]
+            .compactMap { $0 }.joined(separator: " ")
         configuration.websiteDataStore = .nonPersistent()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
@@ -450,6 +475,7 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
                 self.errorMessage = "页面加载失败，请检查网络后重试。"
                 return
             }
+            self.waitForGameSession(view)
             let navigation = reload && view.url != nil ? view.reload() : view.load(URLRequest(url: url))
             guard let navigation, session.isLoggedIn else { return }
             self.opening = (navigation, session, recovering || reload ? nil : initialTheme)
@@ -539,6 +565,26 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
             } else {
                 self.errorMessage = "页面加载失败，请检查网络后重试。"
             }
+        }
+    }
+
+    // didFinish 与收到 open 消息都不代表会话已确认。老站点未回调时保留原生重试。
+    func confirmGameSession(_ view: WKWebView) {
+        guard webView === view, awaitingGameSession else { return }
+        gameSessionTimeout?.cancel()
+        gameSessionTimeout = nil
+        awaitingGameSession = false
+    }
+
+    private func waitForGameSession(_ view: WKWebView) {
+        guard let path = initialURL?.path, path == "/games" || path.hasPrefix("/games/") else { return }
+        gameSessionTimeout?.cancel()
+        awaitingGameSession = true
+        gameSessionTimeout = Task { [weak self, weak view] in
+            do { try await Task.sleep(for: .seconds(32)) } catch { return }
+            guard let self, let view, self.webView === view, self.awaitingGameSession,
+                  !Task.isCancelled, self.errorMessage == nil else { return }
+            self.errorMessage = "无法连接应用登录状态，请重新加载。"
         }
     }
 
@@ -651,7 +697,10 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         guard self.webView === webView else { return }
         cancelPreparation()
-        if let initialURL { webView.load(URLRequest(url: initialURL)) }
+        if let initialURL {
+            waitForGameSession(webView)
+            webView.load(URLRequest(url: initialURL))
+        }
     }
 
     private func handle(_ error: Error) {

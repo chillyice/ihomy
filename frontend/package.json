@@ -18,6 +18,8 @@
     "format": "prettier --write \"src/**/*.{js,vue,css}\"",
     "format:check": "prettier --check \"src/**/*.{js,vue,css}\"",
     "app:build": "vite build --mode app",
+    "capacitor:sync:before": "node scripts/app-game-assets.mjs",
+    "capacitor:copy:before": "node scripts/app-game-assets.mjs",
     "app:sync": "npm run app:build && npx cap sync android",
     "ios:store:web": "vite build --mode app --config vite.ios-store.config.js",
     "ios:sync": "npm run app:build && npx cap sync ios",

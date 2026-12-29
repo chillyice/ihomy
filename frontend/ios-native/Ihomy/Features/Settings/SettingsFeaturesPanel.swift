@@ -379,6 +379,7 @@ enum SettingsFeatureCatalog {
     }
 
     static let games: [SettingsFeatureGame] = [
+        SettingsFeatureGame(key: "embermoon", title: "烬月"),
         SettingsFeatureGame(key: "homestead", title: "瓦舍炊烟"),
         SettingsFeatureGame(key: "petlink", title: "宠物连连看-ihomy版"),
         SettingsFeatureGame(key: "sudoku", title: "数独"),

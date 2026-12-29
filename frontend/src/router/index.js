@@ -2,6 +2,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { createBackAwareRouter } from './browserBack'
 import { pages } from './legalPages'
+import { includeLargeGames } from '@/utils/games/gameEntries'
 import { useUserStore } from '@/stores/user'
 import { privacyRoute, isPrivacyPanel } from '@/utils/privacyRoute'
 import { getDisplayMode } from '@/composables/useDisplayMode'
@@ -280,7 +281,7 @@ const routes = [
   {
     path: '/games/homestead',
     name: 'Homestead',
-    component: () => import('@/views/games/Homestead.vue'),
+    ...(includeLargeGames ? { component: () => import('@/views/games/Homestead.vue') } : { redirect: '/games' }),
     meta: { requiresAuth: true, standalone: true },
   },
   { path: '/games/pool', redirect: '/games/eight-ball' },

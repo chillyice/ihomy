@@ -23,6 +23,48 @@ describe('原生容器主框架会话', () => {
     expect(post).not.toHaveBeenCalled()
   })
 
+  it('宿主标记先出现，晚到的 Android 桥仍要完成本次 open', async () => {
+    vi.useFakeTimers()
+    const page = { navigator: { userAgent: 'Android WebView IhomyHost/1' } }
+    const host = await openPage(page)
+    expect(host.isHostedPage).toBe(true)
+    const opening = host.hostSession('open')
+    await vi.advanceTimersByTimeAsync(200)
+    page.ihomyHost = { postMessage: vi.fn() }
+    await vi.advanceTimersByTimeAsync(50)
+    expect(JSON.parse(page.ihomyHost.postMessage.mock.calls[0][0])).toEqual({ id: 1, action: 'open', sentToken: '' })
+    page.ihomyHost.onmessage({ data: JSON.stringify({ ...snapshot, id: 1 }) })
+    expect(await opening).toMatchObject(snapshot)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('单凭宿主标记不能取得身份，无桥时停在重试流程，子框架不接管', async () => {
+    vi.useFakeTimers()
+    const page = { navigator: { userAgent: 'AppleWebKit IhomyHost/1' } }
+    const host = await openPage(page)
+    expect(host.isHostedPage).toBe(true)
+    const pending = expect(host.hostSession('open')).rejects.toThrow('unavailable')
+    await vi.advanceTimersByTimeAsync(1000)
+    await pending
+    vi.resetModules()
+    expect((await openPage({ ...page }, {})).isHostedPage).toBe(false)
+  })
+
+  it('退出具体游戏交给原生，房间、管理和旧端仍保留 Web 导航', async () => {
+    const post = vi.fn().mockResolvedValueOnce({ handled: true }).mockResolvedValueOnce({ handled: false })
+    const { allowHostedRoute } = await openPage(applePage(post))
+    const from = { path: '/games/2048' }
+    const lobby = { path: '/games', query: { category: 'PUZZLE' } }
+    expect(await allowHostedRoute({ name: 'Login' }, from)).toBe(false)
+    expect(await allowHostedRoute({ path: '/games/room/1' }, from)).toBe(true)
+    expect(await allowHostedRoute({ path: '/games', query: { manage: '1' } }, from)).toBe(true)
+    expect(await allowHostedRoute(lobby, { path: '/' })).toBe(true)
+    expect(post).not.toHaveBeenCalled()
+    expect(await allowHostedRoute(lobby, from)).toBe(false)
+    expect(post).toHaveBeenCalledWith({ id: 1, action: 'back', sentToken: '' })
+    expect(await allowHostedRoute(lobby, from)).toBe(true)
+  })
+
   it('WK 直接收发对象，续期带上被拒绝的访问令牌', async () => {
     const post = vi.fn().mockResolvedValue(snapshot)
     const { hostSession } = await openPage(applePage(post))

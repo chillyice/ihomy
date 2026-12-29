@@ -148,6 +148,8 @@ def build():
         stage = Path(tmp)
         for file in ("package.json", "package-lock.json", "capacitor.config.json"):
             shutil.copy2(FRONT / file, stage / file)
+        (stage / "scripts").mkdir()
+        shutil.copy2(FRONT / "scripts/app-game-assets.mjs", stage / "scripts")
         (stage / "node_modules").symlink_to(FRONT / "node_modules", target_is_directory=True)
         shutil.copytree(IOS, stage / "ios", ignore=shutil.ignore_patterns(
             "public", ".build", "build", "DerivedData", "xcuserdata", "Pods", "capacitor.config.json", "config.xml"))

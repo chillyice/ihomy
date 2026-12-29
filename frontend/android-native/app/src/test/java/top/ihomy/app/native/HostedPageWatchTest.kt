@@ -11,6 +11,15 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HostedPageWatchTest {
+    @Test fun onlyGameChildrenAndLightLabCanAskToClose() {
+        for (page in listOf("/games/2048", "/games/room/2", "/games/web/18", "/tools/light-lab")) {
+            assertEquals(page, true, canReturnFromHostedPage(page))
+        }
+        for (page in listOf("/games", "/games/", "/games-extra/2048", "/login", "/other", "/tools/light-lab/x")) {
+            assertEquals(page, false, canReturnFromHostedPage(page))
+        }
+    }
+
     @Test fun missingCallbackOffersRetryThenFailsOnce() = runTest {
         val events = mutableListOf<String>()
         launch { watchHostedPage({ true }, { events += "retry" }, { events += "timeout" }) }

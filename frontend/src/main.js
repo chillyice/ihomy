@@ -16,7 +16,7 @@ import { isDemoSite, admitWorkspace, blockedMessage } from './workspace/site'
 import { initTheme } from './theme'
 import { a11yClick } from './utils/a11y'
 import { isNativeApp } from './utils/platform'
-import { hostSession, isHostedPage } from './native/hostSession'
+import { allowHostedRoute, hostSession, isHostedPage } from './native/hostSession'
 import { applyBootTokens, setBootTokens, useUserStore } from './stores/user'
 import { useAppIconStore } from './stores/appIcon'
 import { initialRouteStatus, retireHostedWorker, watchServiceWorkerUpdates } from './utils/chunkHeal'
@@ -83,7 +83,7 @@ async function boot() {
     else window.addEventListener('load', install, { once: true })
   }
   // 预读失败也必须继续启动(否则整页空白,比游客态更糟)
-  await preloadNativeSession()
+  if (!isHostedPage) await preloadNativeSession()
   const app = createApp(App, { initialRoute: initialRouteStatus(router) })
   app.use(createPinia())
   if (isHostedPage) {
@@ -98,7 +98,7 @@ async function boot() {
       return
     }
     // 账号、家庭和强制改密由宿主维护，不在 WebView 再创建另一份身份。
-    router.beforeEach((to) => !['Login', 'ResetPassword', 'Settings'].includes(to.name))
+    router.beforeEach(allowHostedRoute)
     useUserStore().$patch({ token: snapshot.accessToken, userInfo: snapshot.user })
     if (snapshot.appearance) {
       const { useThemeStore } = await import('./stores/theme')

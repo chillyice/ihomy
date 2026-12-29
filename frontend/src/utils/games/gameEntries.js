@@ -3,7 +3,7 @@
 import { EMBEDDED_GAMES } from './embeddedGames'
 
 /** 固定入口(不依赖后端数据):小院/连连看/数独…;path 为站内路由 */
-export const BUILTIN_GAMES = [
+const allBuiltins = [
   {
     key: 'embermoon',
     titleKey: 'games.embermoon.title',
@@ -166,6 +166,10 @@ export const BUILTIN_GAMES = [
     category: 'CARD',
   },
 ]
+
+// 独立原生客户端加载站点版。只有 Capacitor 离线包默认省去瓦舍炊烟的页面和整套图集。
+export const includeLargeGames = import.meta.env.MODE !== 'app' || import.meta.env.VITE_APP_LARGE_GAMES === '1'
+export const BUILTIN_GAMES = includeLargeGames ? allBuiltins : allBuiltins.filter((game) => game.key !== 'homestead')
 
 /** 站内开源小游戏也按同一个卡片形状加入清单(点卡片进 /games/embed/:slug) */
 export const EMBEDDED_ENTRIES = EMBEDDED_GAMES.map((g) => ({

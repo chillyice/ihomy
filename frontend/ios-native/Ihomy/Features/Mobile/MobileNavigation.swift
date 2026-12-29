@@ -374,7 +374,7 @@ enum MobileNavigation {
     }
 
     private static let mobileGamePrefixes = [
-        "/games/petlink", "/games/sudoku", "/games/arrow-escape", "/games/huarong",
+        "/games/embermoon", "/games/petlink", "/games/sudoku", "/games/arrow-escape", "/games/huarong",
         "/games/2048", "/games/minesweeper", "/games/cards", "/games/tetris",
         "/games/chinese-checkers", "/games/gomoku", "/games/eight-ball", "/games/snake",
         "/games/mahjong", "/games/mahjong3d", "/games/ludo", "/games/doudizhu",
@@ -471,6 +471,7 @@ enum MobileNavigation {
         if path.hasPrefix("/tools/light-lab") { return "光影实验台" }
         if path.hasPrefix("/tools/flash") { return "Flash 播放器" }
         if path.hasPrefix("/tools/gba") { return "模拟器" }
+        if path.hasPrefix("/games/embermoon") { return "烬月" }
         if path.hasPrefix("/games/petlink") { return "宠物连连看-ihomy版" }
         if path.hasPrefix("/games/chinese-checkers") { return "跳棋" }
         if path.hasPrefix("/games/gomoku") { return "五子棋" }

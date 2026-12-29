@@ -45,15 +45,8 @@ enum MobileLastDoingStore {
         return nil
     }
 
-    /// 固定小游戏入口(对照 Web `BUILTIN_GAMES`,不含可变 slug 的内嵌游戏)。
-    private static let builtinGamePaths: Set<String> = [
-        "/games/homestead", "/games/petlink", "/games/sudoku", "/games/arrow-escape",
-        "/games/huarong", "/games/2048", "/games/minesweeper", "/games/cards/klondike",
-        "/games/cards/spider", "/games/cards/freecell", "/games/tetris", "/games/snake",
-        "/games/chinese-checkers", "/games/gomoku", "/games/eight-ball", "/games/mahjong",
-        "/games/ludo", "/games/doudizhu", "/games/mahjong3d", "/games/guandan",
-        "/games/baohuang", "/games/gouji"
-    ]
+    /// 和原生分类页、设置页共用游戏清单。
+    private static let builtinGamePaths = Set(SettingsFeatureCatalog.games.map(\.gamePath))
 
     /// Web `isGameDestination`:固定小游戏入口,或 `/games/(play|web)/<正整数>`,以及内嵌游戏 `/games/embed/<slug>`。
     static func isGameDestination(_ path: String) -> Bool {

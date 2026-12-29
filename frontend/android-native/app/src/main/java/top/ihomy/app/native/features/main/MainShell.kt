@@ -152,6 +152,7 @@ import top.ihomy.app.nativeclient.features.home.HomeScreen
 import top.ihomy.app.nativeclient.features.home.LocalMorningSchedule
 import top.ihomy.app.nativeclient.features.home.PublicHome
 import top.ihomy.app.nativeclient.features.home.homeGet
+import top.ihomy.app.nativeclient.features.games.GamesScreen
 import top.ihomy.app.nativeclient.features.home.RecentlyActiveCard
 import top.ihomy.app.nativeclient.features.iot.IotScreen
 import top.ihomy.app.nativeclient.features.item.ItemScreen
@@ -700,6 +701,11 @@ private fun RouteScreen(
             onOpenWeb = openWeb,
             initialAnchor = route.anchor,
         )
+        is NativeRoute.Games -> GamesScreen(
+            category = route.category,
+            onBack = onBack,
+            onOpen = openWeb,
+        )
         NativeRoute.Tools -> ToolsScreen(
             onBack = onBack,
             onOpenWeb = openWeb,
@@ -896,6 +902,7 @@ private fun routePathOf(route: NativeRoute): String = when (route) {
     is NativeRoute.LibraryReader -> "/library/${route.bookId}/read"
     is NativeRoute.Book -> "/book"
     NativeRoute.Weather -> "/weather"
+    is NativeRoute.Games -> "/games"
     NativeRoute.Tools -> "/tools"
     is NativeRoute.Tool -> if (route.id != null) "/tools/${route.code}/${route.id}" else "/tools/${route.code}"
     is NativeRoute.AiPlayground -> "/tools/ai-playground"
@@ -953,6 +960,7 @@ private fun routeTitleOf(route: NativeRoute): String = when (route) {
     is NativeRoute.LibraryReader -> "阅读"
     is NativeRoute.Book -> "记账本"
     NativeRoute.Weather -> "天气"
+    is NativeRoute.Games -> "小游戏"
     NativeRoute.Tools -> "工具箱"
     is NativeRoute.Tool -> when (route.code) {
         "mindmap" -> if (route.id != null) "脑图编辑" else "脑图"
@@ -1676,6 +1684,7 @@ private fun activeNavCode(route: NativeRoute?): String? = when (route) {
     is NativeRoute.Vault -> "vault"
     NativeRoute.Shared -> "shared"
     is NativeRoute.Help -> "help"
+    is NativeRoute.Games -> "games"
     is NativeRoute.AiPlayground, NativeRoute.Tools, is NativeRoute.Tool -> "tools"
     NativeRoute.Tree -> "tree"
     NativeRoute.Kitchen, NativeRoute.KitchenIngredients, is NativeRoute.RecipeDetail, is NativeRoute.RecipeEdit -> "kitchen"

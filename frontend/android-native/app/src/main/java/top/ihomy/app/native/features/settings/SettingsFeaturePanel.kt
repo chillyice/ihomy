@@ -39,46 +39,10 @@ import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.models.HomeDashboard
 import top.ihomy.app.nativeclient.core.models.MemberItem
 import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.features.games.BUILTIN_GAMES
 import top.ihomy.app.nativeclient.features.main.NavCatalog
 
-private data class GateGame(
-    val id: String,
-    val title: String,
-    val path: String = "/games/" + id.removePrefix("game:"),
-)
-
-private val GATE_GAMES = listOf(
-    GateGame("game:homestead", "瓦舍炊烟"),
-    GateGame("game:petlink", "宠物连连看-ihomy版"),
-    GateGame("game:sudoku", "数独"),
-    GateGame("game:arrow-escape", "箭头出逃"),
-    GateGame("game:huarong", "华容道"),
-    GateGame("game:2048", "2048"),
-    GateGame("game:minesweeper", "扫雷"),
-    GateGame("game:solitaire", "纸牌接龙", "/games/cards/klondike"),
-    GateGame("game:spider", "蜘蛛纸牌", "/games/cards/spider"),
-    GateGame("game:freecell", "空当接龙", "/games/cards/freecell"),
-    GateGame("game:tetris", "俄罗斯方块"),
-    GateGame("game:snake", "贪吃蛇"),
-    GateGame("game:chinese-checkers", "跳棋"),
-    GateGame("game:gomoku", "五子棋"),
-    GateGame("game:eight_ball", "双人八球", "/games/eight-ball"),
-    GateGame("game:mahjong", "麻将"),
-    GateGame("game:ludo", "飞行棋"),
-    GateGame("game:doudizhu", "斗地主"),
-    GateGame("game:mahjong3d", "立体麻将"),
-    GateGame("game:guandan", "掼蛋"),
-    GateGame("game:baohuang", "保皇"),
-    GateGame("game:gouji", "够级"),
-    GateGame("game:xiangqi", "中国象棋", "/games/embed/xiangqi"),
-    GateGame("game:reversi", "黑白棋", "/games/embed/reversi"),
-    GateGame("game:match3", "消消乐", "/games/embed/match3"),
-    GateGame("game:bubble", "泡泡龙", "/games/embed/bubble"),
-    GateGame("game:space-cadet", "三维弹球·太空军校生", "/games/embed/space-cadet"),
-    GateGame("game:trex", "小恐龙快跑", "/games/embed/trex"),
-)
-
-internal val gameGatePaths = GATE_GAMES.associate { it.path to it.id }
+internal val gameGatePaths = BUILTIN_GAMES.associate { it.path to it.id }
 
 private val GATE_STATES = listOf(
     "on" to "启用",
@@ -150,7 +114,7 @@ internal fun SettingsFeaturePanel() {
     }
     val grouped = remember(catalog) { NavCatalog.groups(catalog) }
     val tunedCount = gates.size
-    val tunedGames = GATE_GAMES.count { (gates[it.id] ?: "on") != "on" }
+    val tunedGames = BUILTIN_GAMES.count { (gates[it.id] ?: "on") != "on" }
 
     SettingsCard(title = "功能开关") {
         Spacer(Modifier.height(12.dp))
@@ -258,7 +222,7 @@ internal fun SettingsFeaturePanel() {
                             Text(if (showGames) "收起" else "展开设置", color = palette.text3, fontSize = 12.sp)
                         }
                         if (showGames) {
-                            GATE_GAMES.forEach { game ->
+                            BUILTIN_GAMES.forEach { game ->
                                 GateRow(
                                     title = game.title,
                                     state = gates[game.id] ?: "on",

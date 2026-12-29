@@ -1,11 +1,13 @@
 import { navigateBack } from '@/utils/appBack'
 import { isNativeApp } from '@/utils/platform'
+import { isHostedPage } from '@/native/hostSession'
 
 // 同一标签页刷新后沿用入口位置；首页退出时可以一次越过该次访问的站内记录。
 const ENTRY = 'ihomyEntryPosition'
 
 export function createBackAwareRouter(makeRouter, win = window) {
-  if (isNativeApp()) return makeRouter()
+  // 宿主已有原生返回栈。插入假的 /home 会让 WebView 误判可后退，退游戏时露出网页首页。
+  if (isHostedPage || isNativeApp()) return makeRouter()
   // 同一 Window 上先登记，再创建 Vue Router 的 history，让其 popstate 更新之前仍能读取来源。
   let onPop
   win.addEventListener('popstate', (event) => onPop(event), true)

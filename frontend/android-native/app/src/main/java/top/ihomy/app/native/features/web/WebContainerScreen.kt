@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.doOnLayout
@@ -105,6 +106,7 @@ fun WebContainerScreen(
     var progress by remember(url) { mutableIntStateOf(0) }
     var rendererLost by remember(url) { mutableStateOf(false) }
     var navigation by remember(url) { mutableIntStateOf(0) }
+    var openedAt by remember(url) { mutableIntStateOf(-1) }
     var retryCount by remember(url) { mutableIntStateOf(0) }
     var slow by remember(url, navigation, loading) { mutableStateOf(false) }
     var prepare by remember(url) { mutableStateOf<Job?>(null) }
@@ -218,6 +220,7 @@ fun WebContainerScreen(
     }
 
     val hostedBack by rememberUpdatedState(newValue = { handleBack() })
+    val closeModule by rememberUpdatedState(onBack)
     BackHandler { handleBack() }
     val immersive = NativeRoutes.isImmersive(currentPath)
 
@@ -266,6 +269,7 @@ fun WebContainerScreen(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                             ViewGroup.LayoutParams.MATCH_PARENT,
                         )
+                        view.settings.userAgentString += " IhomyHost/1"
                         view.settings.javaScriptEnabled = true
                         view.settings.domStorageEnabled = true
                         view.settings.databaseEnabled = true
@@ -278,6 +282,7 @@ fun WebContainerScreen(
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
                         val generation = env.session.sessionGeneration
+                        val needsSession = env.session.isLoggedIn
                         if (supportsHost) {
                             WebViewCompat.addWebMessageListener(view, "ihomyHost", setOf(origin)) {
                                 _, message, _, mainFrame, reply ->
@@ -320,17 +325,25 @@ fun WebContainerScreen(
                                                 )
                                             }
                                         } else if (request.optString("action") == "back") {
-                                            // 只允许当前主框架退出光影实验台，不能指定落点或读取账号。
+                                            // 落点只能由原生栈决定，游戏先完成 Web 侧存档或退房。
                                             val current = view.url.orEmpty()
+                                            val page = Uri.parse(current).path.orEmpty().trimEnd('/')
                                             val handled = view.isShown && current.startsWith("$origin/") &&
-                                                Uri.parse(current).path?.trimEnd('/') == "/tools/light-lab" &&
+                                                canReturnFromHostedPage(page) && openedAt == navigation &&
                                                 generation == env.session.sessionGeneration && env.session.isLoggedIn
                                             val result = JSONObject().put("id", request.optLong("id")).put("handled", handled)
                                             reply.postMessage(result.toString())
-                                            if (handled) hostedBack()
+                                            if (handled) {
+                                                if (page.startsWith("/games/")) closeModule() else hostedBack()
+                                            }
                                         } else {
+                                            val attempt = navigation
                                             val result = respondToHost(env, generation, request, locale)
-                                            if (isCurrent(view)) reply.postMessage(result.toString())
+                                            if (!isCurrent(view) || navigation != attempt) return@launch
+                                            if (request.optString("action") == "open" && result.has("accessToken")) {
+                                                openedAt = attempt
+                                            }
+                                            reply.postMessage(result.toString())
                                         }
                                     }
                                 }
@@ -389,7 +402,8 @@ fun WebContainerScreen(
                                 checking = attempt
                                 waitForWebPaint(view, active = { isCurrent(view) && navigation == attempt && loading && errorText == null }) { painted ->
                                     loading = false
-                                    if (!painted) {
+                                    if (!painted || (needsSession && (openedAt != attempt ||
+                                            generation != env.session.sessionGeneration || !env.session.isLoggedIn))) {
                                         errorText = "页面加载失败，请检查网络后重试"
                                     } else if (BuildConfig.DEBUG && BuildConfig.APPLICATION_ID == "top.ihomy.app.reviews26" &&
                                         origin == "http://127.0.0.1:19482"
@@ -465,6 +479,10 @@ fun WebContainerScreen(
                     },
                 )
             }
+            // 保持 WebView 附着以完成双帧绘制。认证和首帧确认前，原生层遮住内容并拦截触摸。
+            if (loading || errorText != null) {
+                Box(Modifier.fillMaxSize().paperGround(palette).pointerInput(Unit) { awaitCancellation() })
+            }
             if (loading) {
                 if (!slow || immersive) {
                     Column(
@@ -489,11 +507,7 @@ fun WebContainerScreen(
             }
             val message = errorText
             if (message != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .paperGround(palette),
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     ErrorState(
                         message = message,
                         onRetry = { retry() },
@@ -819,18 +833,20 @@ private fun waitForWebPaint(
     complete: (Boolean) -> Unit,
 ) {
     if (!active() || !view.isAttachedToWindow) return
-    // 兼容尚未更新 Web 包的服务器及宿主会话失败时不经过 Vue 的重试按钮。
+    // 旧页面允许按首个可见元素判断绘制，但仍需通过本次主文档的会话检查。
     view.evaluateJavascript(
         """(() => {
             const app = document.getElementById('app');
-            return window.__ihomyBootPainted === true || !!app?.querySelector(':scope > button') ||
-                ($retries < 118 && !!app?.firstElementChild?.getClientRects().length);
+            if (!app?.hasAttribute('data-v-app') && app?.querySelector(':scope > button:only-child')) return false;
+            if (location.pathname === '/login' || location.pathname === '/reset-password') return false;
+            return window.__ihomyBootPainted === true ||
+                ($retries < 118 && !!app?.firstElementChild?.getClientRects().length) || null;
         })()""".trimIndent(),
     ) { state ->
         if (!active() || !view.isAttachedToWindow) return@evaluateJavascript
         if (state == "true") {
             complete(true)
-        } else if (retries > 0) {
+        } else if (state != "false" && retries > 0) {
             view.postDelayed({ waitForWebPaint(view, active, retries - 1, complete) }, 300)
         } else {
             complete(false)
