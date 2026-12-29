@@ -40,7 +40,7 @@ struct KitchenMealsView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.scenePhase) private var phase
     @State private var meal: MealSession?
-    @State private var planner = false
+    @Binding var planner: Bool
     @State private var following = false
     @State private var spoken = false
     @State private var selected: Int64?
@@ -55,23 +55,30 @@ struct KitchenMealsView: View {
     }
     var body: some View {
         VStack(spacing: 10) {
-            HStack {
-                Button("安排一餐") { planner = true }.buttonStyle(.borderedProminent)
-                Spacer()
-                Button(problem ? "重新同步" : "刷新今日菜单") { refresh = UUID() }
+            HStack(spacing: 6) {
+                Text("今日").font(.subheadline)
+                Picker("餐次", selection: $slot) {
+                    Text("早餐").tag("BREAKFAST")
+                    Text("午餐").tag("LUNCH")
+                    Text("晚餐").tag("DINNER")
+                    Text("加餐").tag("SNACK")
+                }
+                .pickerStyle(.menu)
+                .frame(minHeight: 44)
+                Spacer(minLength: 4)
+                Button { refresh = UUID() } label: {
+                    Label(problem ? "重试" : "刷新", systemImage: "arrow.clockwise")
+                        .font(.subheadline).frame(minHeight: 44)
+                }
+                .accessibilityLabel("刷新今日菜单")
             }
-            Picker("餐次", selection: $slot) {
-                Text("早餐").tag("BREAKFAST")
-                Text("午餐").tag("LUNCH")
-                Text("晚餐").tag("DINNER")
-                Text("加餐").tag("SNACK")
-            }.pickerStyle(.segmented)
+            .padding(.horizontal, 8)
             if warning { Text("请检查系统通知权限或减少重复提醒") }
             if let primary = meal?.primaryDevice, !primary.isEmpty && primary != device {
-                Text("另一台设备负责提醒，可在安排一餐中交接")
+                Text("提醒由其他设备接收")
             }
-            if problem { Text("同步中断，跟做记录保存在本机") }
-            if options.count > 1 { Text("开启语音后，说“小厨，切换到”加菜名").font(.footnote) }
+            if problem { Text("同步中断，进度已存本机") }
+            if options.count > 1 { Text("语音切菜说“小厨，切换到”加菜名").font(.footnote) }
             ForEach(options.sorted { $0.id == meal?.activeDish && $1.id != meal?.activeDish }) { d in
                 Button {
                     selected = d.id

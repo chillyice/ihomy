@@ -3,7 +3,7 @@
     <Breadcrumb :items="[{ label: $t('kitchen.title'), to: '/kitchen' }, { label: $t('kitchen.ingredients') }]" />
 
     <PageToolbar>
-      <div class="tb-left">
+      <div class="tb-left stock-search">
         <el-input
           v-model="keyword"
           :placeholder="$t('kitchen.ingredientName')"
@@ -13,64 +13,70 @@
           style="max-width: 300px"
         />
       </div>
-      <div class="tb-right">
+      <div class="tb-right stock-new">
         <el-button v-if="userStore.isLoggedIn" type="primary" round @click="openAdd">
-          <el-icon><Plus /></el-icon> {{ $t('kitchen.addIngredient') }}
+          <el-icon><Plus /></el-icon> {{ $t('kitchen.guide.addStock') }}
         </el-button>
       </div>
     </PageToolbar>
 
     <!-- 横条列表 -->
     <div v-loading="loading" class="ingredient-list">
-      <div v-a11y-click v-for="item in items" :key="item.id" class="ingredient-bar glass paper-surface" @click="openTake(item)">
-        <!-- 左半:图片 + 透明渐变 -->
-        <div class="bar-image-wrap">
-          <img v-if="item.image_url" :src="item.image_url" :alt="item.name" class="bar-image" loading="lazy" />
-          <div v-else class="bar-image bar-image-empty">
-            <el-icon><Bowl /></el-icon>
-          </div>
-          <div class="bar-image-overlay" />
-        </div>
-        <!-- 右半:名称 + 数量 -->
-        <div class="bar-info">
-          <div class="bar-name-row">
-            <span class="bar-name">{{ item.name }}</span>
-            <span v-if="warnInfo(item)" class="warn-badge" :class="warnInfo(item).level">{{ warnInfo(item).text }}</span>
-          </div>
-          <div class="bar-quantity">
-            <span v-if="item.quantity != null" class="qty-num">{{ item.quantity }}</span>
-            <span v-if="item.unit" class="qty-unit">{{ item.unit }}</span>
-            <span v-if="item.quantity == null && !item.unit" class="qty-empty">—</span>
-          </div>
-          <div v-if="item.house_name" class="bar-location">
-            <el-icon><Location /></el-icon>
-            {{ item.house_name }} {{ item.room_name }} {{ item.furniture_name }}
-          </div>
-        </div>
-        <!-- 操作按钮 -->
-        <div class="bar-actions" @click.stop>
+      <article v-for="item in items" :key="item.id" class="ingredient-bar glass paper-surface">
+        <button type="button" class="bar-main" :title="$t('kitchen.takeOut')" @click="openTake(item)">
+          <!-- 左半:图片 + 透明渐变 -->
+          <span class="bar-image-wrap">
+            <img v-if="item.image_url" :src="item.image_url" :alt="item.name" class="bar-image" loading="lazy" />
+            <span v-else class="bar-image bar-image-empty">
+              <el-icon><Bowl /></el-icon>
+            </span>
+            <span class="bar-image-overlay" />
+          </span>
+          <!-- 右半:名称 + 数量 -->
+          <span class="bar-info">
+            <span class="bar-name-row">
+              <span class="bar-name">{{ item.name }}</span>
+              <span v-if="warnInfo(item)" class="warn-badge" :class="warnInfo(item).level">{{ warnInfo(item).text }}</span>
+            </span>
+            <span class="bar-quantity">
+              <span v-if="item.quantity != null" class="qty-num">{{ item.quantity }}</span>
+              <span v-if="item.unit" class="qty-unit">{{ item.unit }}</span>
+              <span v-if="item.quantity == null && !item.unit" class="qty-empty">—</span>
+            </span>
+            <span v-if="item.house_name" class="bar-location">
+              <el-icon><Location /></el-icon>
+              {{ item.house_name }} {{ item.room_name }} {{ item.furniture_name }}
+            </span>
+          </span>
+        </button>
+        <div class="bar-actions">
           <el-button
-            size="small"
             circle
+            :aria-label="$t('kitchen.takeOutOne') + ' · ' + item.name"
             :title="$t('kitchen.takeOutOne')"
             :disabled="!item.quantity || Number(item.quantity) < 1"
+            :icon="Minus"
             @click="takeOne(item)"
-            ><el-icon><Minus /></el-icon
-          ></el-button>
-          <el-button size="small" circle @click="openEdit(item)"
-            ><el-icon><Edit /></el-icon
-          ></el-button>
-          <el-button size="small" type="danger" circle plain @click="onDelete(item)"
-            ><el-icon><Delete /></el-icon
-          ></el-button>
+          />
+          <el-dropdown trigger="click" placement="bottom-end">
+            <el-button circle text :aria-label="$t('kitchen.guide.stockActions') + ' · ' + item.name" :icon="MoreFilled" />
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item :icon="Edit" @click="openEdit(item)">{{ $t('kitchen.editIngredient') }}</el-dropdown-item>
+                <el-dropdown-item divided :icon="Delete" @click="onDelete(item)"
+                  ><span class="stock-delete">{{ $t('kitchen.delete') }}</span></el-dropdown-item
+                >
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
         </div>
-      </div>
+      </article>
 
       <el-empty v-if="!loading && !items.length" :description="$t('kitchen.empty')" />
     </div>
 
     <!-- 编辑弹窗 -->
-    <el-dialog v-model="dlg" append-to-body :title="form.id ? $t('kitchen.editIngredient') : $t('kitchen.addIngredient')" width="500px">
+    <el-dialog v-model="dlg" append-to-body :title="form.id ? $t('kitchen.editIngredient') : $t('kitchen.guide.addStock')" width="500px">
       <el-form label-position="top">
         <!-- 图片上传 -->
         <el-form-item :label="$t('kitchen.ingredientImage')">
@@ -190,7 +196,7 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Bowl, Edit, Delete, Location, Minus } from '@element-plus/icons-vue'
+import { Plus, Bowl, Edit, Delete, Location, Minus, MoreFilled } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import { itemApi, fileApi } from '@/api'
@@ -543,31 +549,60 @@ onMounted(() => {
   gap: 12px;
 }
 
+.mobile-layout.has-tabbar .page-toolbar .stock-new.tb-right :deep(.el-button) {
+  min-height: 44px;
+}
+.mobile-layout.has-tabbar .page-toolbar .stock-search.tb-left :deep(.el-input__wrapper) {
+  min-height: 44px;
+}
+.stock-search.tb-left {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.stock-new.tb-right :deep(.el-button),
+.stock-search :deep(.el-input__wrapper) {
+  min-height: 44px;
+}
+.stock-new.tb-right :deep(.el-button > span) {
+  gap: 5px;
+}
 .ingredient-bar {
   display: flex;
-  align-items: center;
-  border-radius: 12px;
+  align-items: stretch;
+  border-radius: 14px;
   overflow: hidden;
+  border: 1px solid var(--color-border);
+  background: var(--el-bg-color);
+}
+.bar-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  text-align: start;
+  background: transparent;
+  font: inherit;
+  border: 0;
+  padding: 0;
   cursor: pointer;
-  transition: transform 0.3s ease;
-  background: var(--el-bg-color, rgba(255, 255, 255, 0.6));
-  backdrop-filter: blur(24px) saturate(1.1);
-  -webkit-backdrop-filter: blur(24px) saturate(1.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-  height: 84px;
+  color: inherit;
+  align-items: stretch;
 }
-.ingredient-bar:hover {
-  transform: translateX(4px);
+.bar-main:hover {
+  background: var(--el-fill-color-light);
 }
-
-/* 左侧:图片占条目宽度 1/3,居中裁切 */
+.bar-main:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: -3px;
+}
 .bar-image-wrap {
-  flex: 1 0 33.33%;
-  max-width: 33.33%;
-  height: 100%;
+  flex: 0 0 clamp(56px, 20%, 145px);
+  min-height: 84px;
   position: relative;
   overflow: hidden;
+}
+.bar-image-wrap .bar-image {
+  position: absolute;
+  inset: 0;
 }
 .bar-image {
   width: 100%;
@@ -595,6 +630,8 @@ onMounted(() => {
 /* 右侧:名称 + 数量 + 位置 */
 .bar-info {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 8px 16px;
   display: flex;
   flex-direction: column;
@@ -608,18 +645,18 @@ onMounted(() => {
 }
 .bar-name-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
 }
 .warn-badge {
-  flex-shrink: 0;
-  font-size: 11px;
-  line-height: 1;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.35;
   padding: 3px 7px;
-  border-radius: 999px;
+  border-radius: 8px;
   font-weight: 600;
-  white-space: nowrap;
 }
 .warn-badge.red {
   color: var(--el-color-danger, #f56c6c);
@@ -655,20 +692,33 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
+  line-height: 1.4;
   color: var(--color-text-secondary);
 }
-
 .bar-actions {
   display: flex;
   align-items: center;
+  justify-content: center;
+  padding: 6px 12px 6px 0;
   gap: 6px;
-  padding: 0 16px;
-  opacity: 0;
-  transition: opacity 0.2s;
 }
-.ingredient-bar:hover .bar-actions {
-  opacity: 1;
+.bar-actions :deep(.el-button.is-circle) {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: 0;
+  font-size: 17px;
+}
+.stock-delete {
+  color: var(--el-color-danger);
+}
+@media (max-width: 500px) {
+  .bar-actions {
+    flex-direction: column;
+    gap: 4px;
+    padding-right: 6px;
+  }
 }
 
 /* 编辑弹窗 */
@@ -722,11 +772,8 @@ html.dark:not(.warm-paper-page) .bar-image-overlay {
   .form-row-2 {
     grid-template-columns: 1fr;
   }
-  .bar-image-wrap {
-    flex: 0 0 35%;
-  }
   .bar-info {
-    padding: 10px 14px;
+    padding: 10px 8px;
   }
   .bar-name {
     font-size: 16px;

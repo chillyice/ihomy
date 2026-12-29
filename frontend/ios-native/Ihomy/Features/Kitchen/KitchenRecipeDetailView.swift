@@ -49,27 +49,28 @@ struct KitchenRecipeDetailView: View {
                         .padding(.top, 30)
                 } else if let recipe {
                     headerCard(recipe, palette: palette)
-                        TouchBindButton(kind: "RECIPE", id: recipeId)
-                        .padding(.top, isCompact ? 14 : 20)
                     if !steps.isEmpty {
-                        HStack {
-                            Button { guide = KitchenGuideStart(index: saved?.step ?? 0, restored: saved) } label: {
-                                Label(saved.map { "继续做菜 · 第\($0.step + 1)步" } ?? "开始做菜", systemImage: "play.fill")
-                                    .frame(maxWidth: .infinity, minHeight: 36)
-                            }
-                            .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
-                            if saved != nil {
-                                Button("从头开始") { restarting = true }.frame(minHeight: 44)
-                                    .confirmationDialog("清空已勾选的备料和本次计时？", isPresented: $restarting, titleVisibility: .visible) {
-                                        Button("从头开始", role: .destructive) {
-                                            persist(CookingState(step: -1))
-                                            guide = KitchenGuideStart(index: 0)
-                                        }
-                                    }
-                            }
+                        Button { guide = KitchenGuideStart(index: saved?.step ?? 0, restored: saved) } label: {
+                            Label(saved.map { "继续做菜 · 第\($0.step + 1)步" } ?? "开始做菜", systemImage: "play.fill")
+                                .frame(maxWidth: .infinity, minHeight: 36)
                         }
-                        .padding(.top, 14)
+                        .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
+                        .padding(.top, 12)
                     }
+                    HStack(spacing: 12) {
+                        TouchBindButton(kind: "RECIPE", id: recipeId)
+                        if !steps.isEmpty && saved != nil {
+                            Button("从头开始") { restarting = true }.frame(minHeight: 44)
+                                .confirmationDialog("清空已勾选的备料和本次计时？", isPresented: $restarting, titleVisibility: .visible) {
+                                    Button("从头开始", role: .destructive) {
+                                        persist(CookingState(step: -1))
+                                        guide = KitchenGuideStart(index: 0)
+                                    }
+                                }
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 4)
                     if isLoggedIn {
                         KitchenTimerView(recipe: timerText)
                             .padding(.top, 16)
@@ -139,11 +140,13 @@ struct KitchenRecipeDetailView: View {
 
     private func headerCard(_ recipe: KitchenRecipeDetail, palette: ThemePalette) -> some View {
         Group {
-            if isCompact {
+            if recipe.coverImage?.isEmpty != false {
+                infoView(recipe, palette: palette)
+            } else if isCompact {
                 VStack(alignment: .leading, spacing: 14) {
                     coverView(recipe, palette: palette)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 200)
+                        .frame(height: 164)
                     infoView(recipe, palette: palette)
                 }
             } else {
@@ -184,10 +187,28 @@ struct KitchenRecipeDetailView: View {
 
     private func infoView(_ recipe: KitchenRecipeDetail, palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(recipe.name)
-                .font(.system(size: isCompact ? 24 : 28, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: 8) {
+                Text(recipe.name)
+                    .font(.system(size: isCompact ? 24 : 28, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if canEdit {
+                    Menu {
+                        Button {
+                            didLoad = false
+                            kitchenPush(env: env, route: .kitchenRecipeEdit(String(recipe.id)))
+                        } label: { Label("编辑菜谱", systemImage: "pencil") }
+                        Button(role: .destructive) { showDeleteConfirm = true } label: {
+                            Label("删除菜谱", systemImage: "trash")
+                        }
+                        .disabled(deleting)
+                    } label: {
+                        Image(systemName: "ellipsis.circle").font(.title2).frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel("更多菜谱操作")
+                }
+            }
             CinemaAudienceFlowLayout(spacing: 16) {
                 metaItem("菜系:", KitchenDict.cuisine(recipe.cuisine), palette: palette)
                 metaItem("类别:", KitchenDict.category(recipe.category), palette: palette)
@@ -211,32 +232,7 @@ struct KitchenRecipeDetailView: View {
                 }
                 .foregroundStyle(palette.textSecondary)
             }
-            if canEdit {
-                CinemaAudienceFlowLayout(spacing: 8) {
-                    Button {
-                        didLoad = false
-                        kitchenPush(env: env, route: .kitchenRecipeEdit(String(recipe.id)))
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "pencil")
-                            Text("编辑")
-                        }
-                    }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    Button {
-                        showDeleteConfirm = true
-                    } label: {
-                        HStack(spacing: 4) {
-                            Image(systemName: "trash")
-                            Text(deleting ? "删除中…" : "删除")
-                        }
-                        .foregroundStyle(palette.danger)
-                    }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    .disabled(deleting)
-                }
-                .padding(.top, 2)
-            }
+
         }
     }
 

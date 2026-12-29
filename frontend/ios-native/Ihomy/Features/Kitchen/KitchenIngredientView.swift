@@ -355,7 +355,8 @@ private struct KitchenIngredientContent: View {
     }
 
     private func actionsView(_ item: KitchenIngredientItem, palette: ThemePalette) -> some View {
-        HStack(spacing: isMobile ? 4 : 6) {
+        let layout = isMobile ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             barActionButton(
                 icon: "minus",
                 label: "取出 1",
@@ -367,29 +368,20 @@ private struct KitchenIngredientContent: View {
             ) {
                 Task { await takeOne(item) }
             }
-            barActionButton(
-                icon: "pencil",
-                label: "编辑",
-                tint: palette.textSecondary,
-                background: palette.backgroundSecondary.opacity(0.55),
-                disabled: false,
-                loading: false,
-                palette: palette
-            ) {
-                editingItem = item
-                showEdit = true
+            Menu {
+                Button {
+                    editingItem = item
+                    showEdit = true
+                } label: { Label("编辑食材", systemImage: "pencil") }
+                Button(role: .destructive) { deleteTarget = item } label: {
+                    Label("删除食材", systemImage: "trash")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .frame(width: 44, height: 44)
+                    .foregroundStyle(palette.textSecondary)
             }
-            barActionButton(
-                icon: "trash",
-                label: "删除",
-                tint: palette.danger,
-                background: palette.danger.opacity(0.12),
-                disabled: false,
-                loading: false,
-                palette: palette
-            ) {
-                deleteTarget = item
-            }
+            .accessibilityLabel("更多食材操作")
         }
         .padding(.horizontal, isMobile ? 6 : 16)
     }
@@ -411,11 +403,11 @@ private struct KitchenIngredientContent: View {
                         .scaleEffect(0.62)
                 } else {
                     Image(systemName: icon)
-                        .font(.system(size: isMobile ? 11 : 12, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                 }
             }
             .foregroundStyle(tint)
-            .frame(width: isMobile ? 27 : 30, height: isMobile ? 27 : 30)
+            .frame(width: 44, height: 44)
             .background(background, in: Circle())
             .overlay(
                 Circle()

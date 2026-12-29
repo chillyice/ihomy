@@ -5,7 +5,7 @@
       :class="{ page: tab !== 'cook', immersive: tab === 'cook', dual: split, large: prefs.large, focused: focus && tab === 'cook' }"
     >
       <header class="meal-head">
-        <button class="plain" @click="tab === 'cook' ? (tab = 'plan') : router.push('/kitchen')">
+        <button class="plain" @click="tab === 'cook' ? selectTab('plan') : router.push('/kitchen')">
           <el-icon><ArrowLeft /></el-icon>{{ t(tab === 'cook' ? 'plan' : 'back') }}
         </button>
         <strong>{{ tab === 'cook' ? t(meal.slot) + ' · ' + meal.people + t('servingsLabel') : t('title') }}</strong>
@@ -14,11 +14,11 @@
         </button>
       </header>
       <section class="meal-bar card" v-if="tab !== 'cook'">
-        <input type="date" :value="meal.day" :disabled="saving" @change="load($event.target.value, meal.slot)" />
-        <select :value="meal.slot" @change="load(meal.day, $event.target.value)">
+        <input type="date" :aria-label="t('date')" :value="meal.day" :disabled="saving" @change="load($event.target.value, meal.slot)" />
+        <select :aria-label="t('slot')" :value="meal.slot" @change="load(meal.day, $event.target.value)">
           <option v-for="k in slots" :key="k" :value="k">{{ t(k) }}</option>
         </select>
-        <span>{{ t(meal.status) }} · {{ meal.people }} {{ t('servingsLabel') }}</span>
+        <span v-if="dishes.length || meal.status !== 'PLAN'">{{ t(meal.status) }} · {{ meal.people }} {{ t('servingsLabel') }}</span>
         <button v-if="editable && dishes.length" class="strong" @click="start">
           <el-icon><VideoPlay /></el-icon>{{ t(meal.status === 'PLAN' ? 'start' : 'continue') }}
         </button>
@@ -29,8 +29,28 @@
       </div>
       <p v-if="storageFailure" class="warning">{{ t('failed') }}</p>
       <p v-if="child">{{ t('readonly') }}</p>
-      <nav v-if="tab !== 'cook'" class="meal-tabs">
-        <button v-for="s in tabs" :key="s" :class="{ chosen: s === tab }" :aria-pressed="s === tab" @click="tab = s">{{ t(s) }}</button>
+      <nav v-if="tab !== 'cook'" class="meal-tabs" :aria-label="t('title')">
+        <button
+          v-for="s in tabs"
+          :key="s"
+          :class="{ chosen: s === tab, secondary: extraTabs.includes(s) }"
+          :aria-pressed="s === tab"
+          @click="selectTab(s)"
+        >
+          {{ t(s) }}
+        </button>
+        <el-dropdown class="meal-more" trigger="click" placement="bottom-end" @command="selectTab">
+          <button :class="{ chosen: extraTabs.includes(tab) }" :aria-label="t('more')">
+            {{ t(extraTabs.includes(tab) ? tab + 'Short' : 'more') }}<span aria-hidden="true">▾</span>
+          </button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item v-for="s in extraTabs" :key="s" :command="s" :class="{ 'is-active': tab === s }">{{
+                t(s)
+              }}</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
       </nav>
       <div role="status" v-if="loading">{{ t('syncing') }}</div>
       <div v-else-if="failed" class="card panel">
@@ -39,14 +59,22 @@
       <template v-else>
         <section v-if="tab === 'plan'" class="columns">
           <article class="card panel">
-            <h2 class="section-label">{{ t('plan') }} · {{ dishes.length }}</h2>
+            <div class="line meal-summary">
+              <h2 class="section-label">{{ t('plan') }} · {{ dishes.length }}</h2>
+              <small>{{ t('savedFamily') }}</small>
+            </div>
             <fieldset :disabled="!editable">
               <div class="fields">
                 <label>{{ t('people') }}<input v-model.number="meal.people" type="number" min="1" max="50" @change="changed" /></label>
                 <label>{{ t('serving') }}<input v-model="meal.serving" type="time" @change="changed" /></label>
-                <label>{{ t('cooks') }}<input v-model.number="meal.cooks" type="number" min="1" max="8" @change="changed" /></label>
-                <label>{{ t('burners') }}<input v-model.number="meal.burners" type="number" min="1" max="8" @change="changed" /></label>
               </div>
+              <details class="kitchen-options">
+                <summary>{{ t('resources') }}</summary>
+                <div class="fields">
+                  <label>{{ t('cooks') }}<input v-model.number="meal.cooks" type="number" min="1" max="8" @change="changed" /></label>
+                  <label>{{ t('burners') }}<input v-model.number="meal.burners" type="number" min="1" max="8" @change="changed" /></label>
+                </div>
+              </details>
               <div v-for="d in dishes" :key="d.id" class="entry">
                 <div class="line">
                   <strong>{{ d.recipe.name }}</strong
@@ -57,7 +85,7 @@
                     {{ t('remove') }}
                   </button>
                 </div>
-                <div class="line">
+                <div class="line assign-row">
                   <label>{{ t('portions') }} <input type="number" min="1" max="50" v-model.number="d.portions" @change="changed" /></label>
                   <select :aria-label="t('assign')" v-model="d.assignee" @change="changed">
                     <option :value="null">{{ t('unassigned') }}</option>
@@ -107,21 +135,18 @@
                   </div>
                 </details>
               </div>
-              <p v-if="!dishes.length">{{ t('noMenu') }}</p>
-              <div class="line">
+              <div v-if="editable && (dishes.length || dirty || previous)" class="line plan-actions">
                 <button class="strong" :disabled="!dirty || saving" @click="send()">{{ t('save') }}</button>
-                <button :disabled="!dishes.length" @click="tab = 'prep'">{{ t('prepare') }}</button>
+                <button v-if="dishes.length" @click="tab = 'prep'">{{ t('prepare') }}</button>
                 <button v-if="dishes.length" @click="prefs.sets = [dishes.map((d) => d.id), ...prefs.sets].slice(0, 8)">
                   {{ t('saveSet') }}
                 </button>
                 <button v-if="previous" @click="undo">{{ t('undo') }}</button>
               </div>
             </fieldset>
-            <p class="muted">{{ t('savedFamily') }}</p>
-            <template v-if="tasks.length">
-              <h2 class="section-label">{{ t('schedule') }}</h2>
+            <details v-if="tasks.length" class="meal-schedule">
+              <summary>{{ t('schedule') }} · {{ t('startAt') }} {{ speakTime(tasks[0].start) }}</summary>
               <div class="line">
-                <strong>{{ t('startAt') }} {{ speakTime(tasks[0].start) }}</strong>
                 <strong>{{ t('endAt') }} {{ speakTime(finishAt) }}</strong>
               </div>
               <p class="muted">{{ t('timingHint') }}</p>
@@ -133,18 +158,20 @@
                   <small>{{ clockText(a.seconds) }} · {{ t(a.device || 'none') }} · {{ t(a.passive ? 'passive' : 'manual') }}</small>
                 </div>
               </div>
-            </template>
+            </details>
           </article>
           <article class="card panel">
-            <h2 class="section-label">{{ t('choose') }}</h2>
-            <button v-if="editable" @click="router.push('/kitchen/recipe/new')">
-              <el-icon><Plus /></el-icon>{{ globalT('kitchen.guide.recordRecipe') }}
-            </button>
-            <div class="line" v-if="editable && meal.status === 'PLAN'">
+            <div class="line meal-summary">
+              <h2 class="section-label">{{ t('choose') }}</h2>
+              <button class="plain" v-if="editable" @click="router.push('/kitchen/recipe/new')">
+                <el-icon><Plus /></el-icon>{{ globalT('kitchen.guide.recordRecipe') }}
+              </button>
+            </div>
+            <div class="line meal-suggest" v-if="editable && meal.status === 'PLAN'">
               <label>{{ t('count') }} <input type="number" v-model.number="count" min="1" max="12" /></label>
               <button class="strong" @click="suggest">{{ t('suggest') }}</button>
             </div>
-            <input class="full" v-model="query" type="search" :placeholder="t('search')" />
+            <input class="full" v-model="query" type="search" :placeholder="t('search')" :aria-label="t('search')" />
             <div v-for="{ recipe: r, percent, missing } in visible" :key="r.id" class="entry">
               <div class="line">
                 <img v-if="r.coverImage" :src="assetUrl(r.coverImage)" :alt="r.name" class="thumb" />
@@ -178,7 +205,7 @@
             <h2 class="section-label">
               {{ t('prepare') }} · {{ ingredients.filter((x) => meal.checked.includes(x.key)).length }} / {{ ingredients.length }}
             </h2>
-            <p v-if="!ingredients.length">{{ t('noMenu') }}</p>
+            <p v-if="dishes.length && !ingredients.length">{{ t('noIngredients') }}</p>
             <label class="supply" v-for="r in ingredients" :key="r.key">
               <input type="checkbox" :disabled="!editable" :checked="meal.checked.includes(r.key)" @change="togglePrep(r.key)" />
               <span
@@ -198,12 +225,13 @@
                 @change="togglePrep('gear:' + g)"
               />{{ g }}</label
             >
-            <button class="strong" :disabled="!editable" @click="combine(false)">{{ t('toBuy') }}</button>
+            <button v-if="!dishes.length" class="strong" @click="tab = 'plan'">{{ t('pickDishes') }}</button>
+            <button v-else-if="editable && ingredients.length" class="strong" @click="combine(false)">{{ t('toBuy') }}</button>
           </article>
           <article v-else class="panel card">
             <h2 class="section-label">{{ t('shop') }} · {{ meal.shopping.filter((p) => !p.bought).length }}</h2>
             <fieldset :disabled="!editable">
-              <div class="line">
+              <div class="line purchase-row">
                 <input v-model.trim="purchase" maxlength="160" :placeholder="t('item')" @keyup.enter="addPurchases([purchase])" /><button
                   @click="addPurchases([purchase])"
                 >
@@ -226,22 +254,29 @@
                 >
                   {{ t('remove') }}
                 </button>
-                <button v-if="p.bought" @click="one.name = p.text.split(' ')[0]">{{ t('addStock') }}</button>
+                <button v-if="p.bought" @click="openStock(p.text.split(' ')[0])">{{ t('addStock') }}</button>
               </div>
-              <button @click="combine(false)">{{ t('toBuy') }}</button>
-              <button @click="combine(true)">{{ t('allWeek') }}</button>
+              <div class="line plan-actions">
+                <button v-if="ingredients.length" @click="combine(false)">{{ t('toBuy') }}</button>
+                <button @click="combine(true)">{{ t('allWeek') }}</button>
+              </div>
             </fieldset>
           </article>
           <article class="panel card">
-            <div class="line">
+            <div class="line meal-summary">
               <h2 class="section-label">{{ t('stock') }}</h2>
-              <button @click="router.push('/kitchen/ingredients')">{{ t('edit') }}</button>
+              <div class="line">
+                <button v-if="!child" :aria-expanded="stockOpen" @click="stockOpen ? (stockOpen = false) : openStock()">
+                  {{ t(stockOpen ? 'cancel' : 'newStock') }}
+                </button>
+                <button @click="router.push('/kitchen/ingredients')">{{ t('edit') }}</button>
+              </div>
             </div>
-            <div v-if="!child" class="line">
-              <input v-model="one.name" :placeholder="t('name')" maxlength="100" />
+            <div v-if="!child && stockOpen" class="line pantry-row">
+              <input ref="stockName" v-model="one.name" :aria-label="t('name')" :placeholder="t('name')" maxlength="100" />
               <input v-model.number="one.quantity" :aria-label="t('amount')" type="number" step=".01" min=".01" />
-              <input v-model="one.unit" :placeholder="t('unit')" maxlength="20" />
-              <button @click="restock">{{ t('addStock') }}</button>
+              <input v-model="one.unit" :aria-label="t('unit')" :placeholder="t('unit')" maxlength="20" />
+              <button :disabled="saving || !one.name.trim()" @click="restock">{{ t('addStock') }}</button>
             </div>
             <div class="line entry" v-for="x in stock" :key="x.id">
               <strong>{{ x.name }}</strong
@@ -250,22 +285,30 @@
             </div>
           </article>
         </section>
-        <section v-if="tab === 'cook'">
-          <div class="line tools">
-            <button class="strong" @click="microphone ? speech.stopMic() : enableMic()">
+        <section v-if="tab === 'cook' && !dishes.length" class="card panel empty-meal">
+          <p>{{ t('noMenu') }}</p>
+          <button class="strong" @click="tab = 'plan'">{{ t('pickDishes') }}</button>
+        </section>
+        <section v-else-if="tab === 'cook'">
+          <div class="line tools step-tools">
+            <button class="strong" :aria-pressed="microphone" @click="microphone ? speech.stopMic() : enableMic()">
               <el-icon><Microphone /></el-icon>{{ t(microphone ? 'voiceOn' : 'voice') }}
             </button>
             <button @click="readStep()">{{ t('read') }}</button>
-            <button @click="prefs.large = !prefs.large" :class="{ chosen: prefs.large }">{{ t('large') }}</button>
-            <button v-if="dishes.length > 1" @click="split = !split" :class="{ chosen: split }">{{ t('split') }}</button>
-            <button @click="focus = !focus" :class="{ chosen: focus }">{{ t('focus') }}</button>
+            <button @click="prefs.large = !prefs.large" :aria-pressed="prefs.large" :class="{ chosen: prefs.large }">
+              {{ t('large') }}
+            </button>
+            <button v-if="dishes.length > 1" @click="split = !split" :aria-pressed="split" :class="{ chosen: split }">
+              {{ t('split') }}
+            </button>
+            <button @click="focus = !focus" :aria-pressed="focus" :class="{ chosen: focus }">{{ t('focus') }}</button>
           </div>
-          <p class="muted" v-if="!focus">{{ t('say') }}</p>
+          <p class="muted" v-if="!focus && microphone">{{ t('say') }}</p>
           <div role="status" v-if="notice || feedback" class="notice">{{ notice || feedback }}</div>
           <div class="warning" v-if="meal.status === 'PAUSED'">{{ t('pauseNote') }}</div>
           <div class="line" v-if="late && !done">{{ t('delay') }} {{ late }} {{ t('minutes') }}</div>
-          <div class="meal-layout">
-            <aside class="card panel">
+          <div class="meal-layout" :class="{ single: dishes.length === 1 }">
+            <aside v-if="dishes.length > 1" class="card panel dish-picker">
               <h2 class="section-label">{{ t('plan') }}</h2>
               <button v-for="d in dishes" :key="d.id" class="dish-button" :class="{ chosen: dish?.id === d.id }" @click="choose(d)">
                 <b>{{ d.recipe.name }}</b
@@ -316,7 +359,8 @@
             </div>
             <aside class="card panel alarms">
               <h2 class="section-label">{{ t('timer') }}</h2>
-              <small v-if="!alarms.length">{{ t('noTimers') }}</small>
+              <small v-if="dishes.length === 1 && tasks.length">{{ t('endAt') }} {{ speakTime(finishAt) }}</small>
+              <small v-else-if="!alarms.length">{{ t('noTimers') }}</small>
               <div v-for="a in alarms" :key="a.id" class="entry" :class="{ due: !until(a) }">
                 <b>{{ nameFor(a) }} · {{ a.label }}</b>
                 <strong role="timer">{{ until(a) ? clockText(until(a)) : t('timeUp') }}</strong>
@@ -328,7 +372,7 @@
                   <button @click="adjust(a, 'cancelTimer')">{{ t(until(a) ? 'cancel' : 'ack') }}</button>
                 </div>
               </div>
-              <details v-if="editable && dish">
+              <details class="extra-alarm" v-if="editable && dish">
                 <summary>{{ t('addTimer') }}</summary>
                 <input v-model="alarmName" :placeholder="t('remind')" maxlength="100" />
                 <label><input v-model.number="minutes" type="number" min="1" max="1440" />{{ t('minutes') }}</label>
@@ -345,13 +389,13 @@
           </div>
           <div v-if="editable" class="line tools">
             <button v-if="meal.status === 'COOKING'" @click="update((m) => (m.status = 'PAUSED'))">{{ t('pause') }}</button>
-            <button v-else @click="start">{{ t('continue') }}</button>
+            <button v-else @click="start">{{ t(meal.status === 'PLAN' ? 'start' : 'continue') }}</button>
             <button v-if="previous" @click="undo">{{ t('undo') }}</button>
             <button :disabled="!dishes.length" @click="finish">{{ t('finish') }}</button>
           </div>
         </section>
         <section class="panel card" v-if="tab === 'week'">
-          <div class="line">
+          <div class="line week-nav">
             <button
               @click="
                 () => {
@@ -387,7 +431,7 @@
               <button @click="load(r.day, r.slot)">{{ t(r.slot) }} · {{ r.dishes.map((d) => d.recipe.name).join(' / ') }}</button>
               <button v-if="editable && meal.status === 'PLAN'" @click="copy(r.dishes.map((d) => d.id))">{{ t('copy') }}</button>
             </div>
-            <div class="line">
+            <div class="line week-slots">
               <button
                 class="plain"
                 v-for="s in slots.filter((s) => !history.some((r) => r.day === shift(week, n - 1) && r.slot === s))"
@@ -410,7 +454,7 @@
         </section>
         <section class="columns" v-if="tab === 'review'">
           <article class="card panel">
-            <h2>{{ t(meal.status) }} · {{ dishes.length }} {{ t('count') }}</h2>
+            <h2>{{ t(meal.status) }} · {{ dishes.length }} {{ t('dishUnit') }}</h2>
             <p v-if="meal.started">
               {{ t('duration') }} {{ clockText(Math.max(0, Math.floor(((meal.finished || now) - meal.started) / 1000))) }}
             </p>
@@ -714,7 +758,8 @@ const finishAt = computed(() => tasks.value.reduce((n, x) => Math.max(n, x.finis
 const late = computed(() =>
   Math.max(0, Math.ceil((finishAt.value - new Date(meal.value.day + 'T' + meal.value.serving + ':00').getTime()) / 60000)),
 )
-const tabs = ['plan', 'prep', 'shop', 'cook', 'week', 'review', 'settings']
+const extraTabs = ['week', 'review', 'settings']
+const tabs = ['plan', 'prep', 'shop', 'cook', ...extraTabs]
 const devices = ['', 'STOVE', 'RICE', 'OVEN', 'MICRO', 'AIR']
 const flag = (arr, value) => (arr.includes(value) ? arr.filter((x) => x !== value) : [...arr, value])
 const numVotes = (id) => Object.values(meal.value.votes).filter((x) => x === id).length
@@ -832,7 +877,13 @@ async function poll() {
     fetching = false
   }
 }
-async function load(day, slot) {
+// 首次同步和转屏重载都可能慢于点按。只在没有新选择时切到自动恢复的页签。
+let tabChoice = 0
+function selectTab(name) {
+  tabChoice++
+  tab.value = name
+}
+async function load(day, slot, choiceAtStart = tabChoice) {
   if (saving.value || !day || !active()) return
   if (dirty.value && !(await send())) return
   const n = ++request
@@ -863,8 +914,11 @@ async function load(day, slot) {
   }
   if (n !== request) return
   if (dirty.value && !remote.value && !offline.value) await send()
+  if (n !== request || !active()) return
   restoreFocus(meal.value)
-  tab.value = done.value ? 'review' : ['COOKING', 'PAUSED'].includes(meal.value.status) ? 'cook' : 'plan'
+  if (choiceAtStart === tabChoice) {
+    tab.value = done.value ? 'review' : ['COOKING', 'PAUSED'].includes(meal.value.status) ? 'cook' : 'plan'
+  }
   lockIds.value = []
 }
 async function loadWeek() {
@@ -887,6 +941,8 @@ async function loadStock() {
 }
 async function init() {
   if (!active()) return
+  const initialChoice = tabChoice
+  const initialRequest = request
   loading.value = true
   if (isHostedPage) {
     device = (await nativeDevice()) || device
@@ -907,7 +963,7 @@ async function init() {
   } else target = null
   if (!active()) return
   await Promise.allSettled([
-    load(target?.day ?? date, target?.slot ?? slot),
+    request === initialRequest && load(target?.day ?? date, target?.slot ?? slot, initialChoice),
     loadWeek(),
     loadStock(),
     memberApi.list().then((rows) => {
@@ -1277,6 +1333,13 @@ function handle(cmd) {
 }
 
 const one = ref({ name: '', quantity: 1, unit: '' })
+const stockOpen = ref(false)
+const stockName = ref(null)
+function openStock(name) {
+  if (name) one.value.name = name
+  stockOpen.value = true
+  nextTick(() => stockName.value?.focus())
+}
 async function restock() {
   if (!one.value.name.trim() || saving.value || !active() || child.value) return
   saving.value = true
@@ -1284,6 +1347,7 @@ async function restock() {
     await itemApi.create({ ...one.value, type: 'INGREDIENT', visibility: 'FAMILY', storedAt: dayString() + 'T12:00:00' })
     await loadStock()
     one.value = { name: '', quantity: 1, unit: '' }
+    stockOpen.value = false
     ElMessage.success(t('saved'))
   } finally {
     saving.value = false
@@ -1512,7 +1576,7 @@ function enableMic() {
 }
 .meal-page button.strong {
   background: var(--leaf);
-  color: var(--el-color-white);
+  color: var(--color-brand-text);
   border-color: transparent;
   font-weight: 700;
 }
@@ -1579,15 +1643,121 @@ progress {
 }
 .meal-bar {
   padding: 12px;
+  justify-content: flex-start;
+}
+@media (min-width: 721px) {
+  .meal-bar span {
+    margin-inline-start: auto;
+  }
+  .meal-bar select {
+    min-width: 112px;
+  }
 }
 .meal-tabs {
-  margin: 10px 0 16px;
-  overflow-x: auto;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  margin: 8px 0 12px;
+  gap: 6px;
+  container-type: inline-size;
 }
 .meal-tabs button {
-  flex: 1 0 auto;
+  width: 100%;
+  height: 100%;
+  padding: 8px 4px;
+  gap: 2px;
 }
+.meal-tabs .meal-more {
+  display: none;
+  color: inherit;
+  font-size: inherit;
+  min-width: 0;
+  height: 100%;
+}
+@media (max-width: 680px) {
+  .meal-tabs .secondary {
+    display: none;
+  }
+  .meal-tabs .meal-more {
+    display: flex;
+  }
+}
+@container (max-width: 680px) {
+  .meal-tabs .secondary {
+    display: none;
+  }
+  .meal-tabs .meal-more {
+    display: flex;
+  }
+}
+.meal-summary,
+.meal-suggest {
+  justify-content: space-between;
+}
+.meal-summary .section-label {
+  margin: 0;
+}
+.meal-summary {
+  margin-bottom: 10px;
+}
+.meal-summary .plain {
+  padding: 4px;
+}
+.meal-summary small {
+  font-size: 0.8em;
+}
+.kitchen-options summary,
+.meal-schedule summary {
+  font-size: 0.92em;
+  min-height: 44px;
+}
+.meal-page .kitchen-options:not([open]):last-child {
+  margin-bottom: -10px;
+}
+.meal-schedule {
+  margin-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+.plan-actions button {
+  flex: 1 1 auto;
+  min-width: min(100%, 96px);
+  padding-inline: 6px;
+}
+.plan-actions:has(button:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.assign-row,
+.purchase-row,
+.pantry-row {
+  margin-block: 10px;
+}
+.assign-row select,
+.purchase-row input,
+.pantry-row input:first-child {
+  flex: 1 1 8rem;
+}
+.pantry-row input:not(:first-child) {
+  width: 6em;
+  margin-inline: 0;
+}
+.extra-alarm[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.alarms > button {
+  margin: 4px 0;
+  width: 100%;
+}
+.line strong {
+  min-width: 0;
+}
+.meal-page .fields :is(input[type='number'], input[type='time']) {
+  width: 100%;
+  margin: 0;
+}
+
 .columns,
 .meal-layout,
 .stages,
@@ -1794,12 +1964,122 @@ progress {
     bottom: 76px;
   }
   .meal-page .tools {
-    flex-wrap: nowrap;
-    overflow-x: auto;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 6px;
   }
-  .tools button {
+  .meal-page .tools button {
+    height: 100%;
+    padding-inline: 4px;
+    line-height: 1.3;
+  }
+  .meal-page .step-tools button:first-child {
+    flex-direction: column;
+  }
+  .meal-page .dish-picker {
+    max-height: 140px;
+    flex-wrap: wrap;
+  }
+  .meal-page .dish-button {
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 auto;
+    justify-content: space-between;
+  }
+  .meal-page .dish-button span {
     flex-shrink: 0;
   }
+  .meal-page .assign-row label {
+    flex-basis: 100%;
+  }
+  .meal-page .pantry-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .meal-page .pantry-row :is(input:first-child, button) {
+    grid-column: 1/-1;
+  }
+  .meal-page .pantry-row input:not(:first-child) {
+    width: 100%;
+  }
+  .meal-page .week-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .meal-page .week-slots {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .meal-page :is(.week-slots, .week-nav) button {
+    padding-inline: 2px;
+  }
+  .meal-summary button {
+    font-size: 0.9em;
+  }
+  .meal-page .meal-summary h2 {
+    font-size: 1.13em;
+  }
+  .meal-tabs {
+    gap: 4px;
+  }
+  .meal-page .meal-tabs button {
+    font-size: 0.9em;
+    padding-inline: 1px;
+  }
+  .meal-head {
+    gap: 3px;
+  }
+  .meal-head strong {
+    font-size: 1.05em;
+    flex: 1 1 4em;
+    text-align: center;
+  }
+  .meal-page .meal-head button {
+    max-width: 34%;
+    padding-inline: 2px;
+  }
+  .meal-head button .el-icon {
+    flex-shrink: 0;
+  }
+  .meal-page .meal-bar span {
+    font-size: 0.9em;
+  }
+  .meal-page .meal-bar button {
+    white-space: normal;
+    padding-inline: 8px;
+  }
+  .meal-page .meal-bar select {
+    width: 100%;
+  }
+  .meal-page .meal-bar {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    margin-bottom: 10px;
+    padding: 10px;
+  }
+  .meal-page .meal-bar :is(input, select) {
+    padding-inline: 6px;
+  }
+  .meal-page .meal-bar input[type='date'] {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .meal-page .meal-bar input[type='date']::-webkit-date-and-time-value {
+    text-align: left;
+  }
+  .meal-page .meal-suggest button {
+    flex: 1 1 6rem;
+  }
+  .meal-page .meal-suggest input {
+    width: 4em;
+  }
+  .meal-page .fields {
+    gap: 8px;
+  }
+  .meal-page .fields input {
+    padding: 7px;
+  }
+
   .meal-stage h2 {
     font-size: 1.45em;
   }
@@ -1890,9 +2170,6 @@ progress {
     width: 100%;
     max-width: none;
   }
-  .meal-bar button {
-    white-space: nowrap;
-  }
   .immersive .meal-layout aside:first-child {
     padding: 4px;
   }
@@ -1918,7 +2195,51 @@ progress {
     max-height: 21dvh;
   }
   .immersive .tools button {
-    padding: 6px 9px;
+    padding: 6px 3px;
+    gap: 3px;
+  }
+  .immersive .step-tools button .el-icon {
+    display: none;
+  }
+}
+.meal-stage .step-media:empty,
+.meal-stage .uses:empty {
+  display: none;
+}
+.empty-meal {
+  text-align: center;
+}
+@media (min-width: 721px) {
+  .meal-page.immersive:not(.focused) .meal-layout.single {
+    grid-template-columns: minmax(0, 3fr) minmax(210px, 1fr);
+  }
+  .meal-page .meal-layout.single .meal-stage {
+    padding: clamp(16px, 2.4vw, 36px);
+  }
+}
+@media (max-height: 510px) {
+  .immersive .meal-stage footer {
+    position: static;
+  }
+  .immersive .meal-head {
+    margin-bottom: 4px;
+  }
+  .meal-page.immersive .meal-layout .meal-stage,
+  .meal-page.immersive .alarms {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+  .immersive .alarms .section-label {
+    margin: 0 0 4px;
+  }
+  .immersive .alarms .muted {
+    margin: 2px 0 4px;
+  }
+  .immersive .meal-stage progress {
+    margin: 2px 0;
+  }
+  .immersive .meal-stage footer button {
+    min-height: 48px;
   }
 }
 </style>

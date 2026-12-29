@@ -18,49 +18,61 @@
         @close="closeGuide"
       />
       <!-- 顶部:封面 + 基础信息 -->
-      <div class="recipe-header paper-surface">
-        <div class="cover-wrap">
-          <img v-if="recipe.coverImage" :src="recipe.coverImage" :alt="recipe.name" class="cover" />
-          <div v-else class="cover cover-empty">
-            <el-icon><Bowl /></el-icon>
-          </div>
+      <div class="recipe-header paper-surface" :class="{ 'no-cover': !recipe.coverImage }">
+        <div v-if="recipe.coverImage" class="cover-wrap">
+          <img :src="recipe.coverImage" :alt="recipe.name" class="cover" />
         </div>
         <div class="info">
-          <span class="name">{{ recipe.name }}</span>
-          <div class="meta-row">
-            <span class="meta-item">
-              <span class="meta-label">{{ $t('kitchen.cuisine') }}:</span>
-              {{ dictText($t, 'recipe_cuisine', recipe.cuisine) }}
-            </span>
-            <span class="meta-item">
-              <span class="meta-label">{{ $t('kitchen.category') }}:</span>
-              {{ dictText($t, 'recipe_category', recipe.category) }}
-            </span>
-            <span v-if="recipe.flavor" class="meta-item">
-              <span class="meta-label">{{ $t('kitchen.flavor') }}:</span>
-              {{ dictText($t, 'recipe_flavor', recipe.flavor) }}
-            </span>
+          <div class="recipe-summary">
+            <div class="recipe-title">
+              <h1 class="name">{{ recipe.name }}</h1>
+              <el-dropdown v-if="canEdit" trigger="click" placement="bottom-end">
+                <el-button text circle class="manage-recipe" :aria-label="$t('kitchen.guide.recipeActions')">
+                  <el-icon><MoreFilled /></el-icon>
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item :icon="Edit" @click="$router.push(`/kitchen/recipe/${recipe.id}/edit`)">{{
+                      $t('kitchen.editRecipe')
+                    }}</el-dropdown-item>
+                    <el-dropdown-item divided :icon="Delete" @click="onDelete"
+                      ><span class="danger-action">{{ $t('kitchen.guide.deleteRecipe') }}</span></el-dropdown-item
+                    >
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
+            </div>
+            <div class="meta-row">
+              <span class="meta-item">
+                <span class="meta-label">{{ $t('kitchen.cuisine') }}:</span>
+                {{ dictText($t, 'recipe_cuisine', recipe.cuisine) }}
+              </span>
+              <span class="meta-item">
+                <span class="meta-label">{{ $t('kitchen.category') }}:</span>
+                {{ dictText($t, 'recipe_category', recipe.category) }}
+              </span>
+              <span v-if="recipe.flavor" class="meta-item">
+                <span class="meta-label">{{ $t('kitchen.flavor') }}:</span>
+                {{ dictText($t, 'recipe_flavor', recipe.flavor) }}
+              </span>
+            </div>
+            <p v-if="recipe.description" class="desc">{{ recipe.description }}</p>
+            <div v-if="recipe.authorName" class="author">
+              <el-icon><User /></el-icon>
+              {{ $t('kitchen.author') }}: {{ recipe.authorName }}
+            </div>
           </div>
-          <p v-if="recipe.description" class="desc">{{ recipe.description }}</p>
-          <div v-if="recipe.authorName" class="author">
-            <el-icon><User /></el-icon>
-            {{ $t('kitchen.author') }}: {{ recipe.authorName }}
-          </div>
-          <div v-if="steps.length" class="start">
-            <el-button type="primary" size="large" @click="follow(saved?.step ?? 0)"
-              ><el-icon><VideoPlay /></el-icon
-              >{{ saved ? $t('kitchen.guide.resumeCooking', { n: saved.step + 1 }) : $t('kitchen.guide.start') }}</el-button
-            >
-            <el-button v-if="saved" text size="large" @click="restart">{{ $t('kitchen.guide.restartCooking') }}</el-button>
-          </div>
-          <TouchBind kind="RECIPE" :id="recipe.id" />
-          <div v-if="canEdit" class="actions">
-            <el-button size="small" @click="$router.push(`/kitchen/recipe/${recipe.id}/edit`)">
-              <el-icon><Edit /></el-icon> {{ $t('kitchen.edit') }}
-            </el-button>
-            <el-button size="small" type="danger" plain @click="onDelete">
-              <el-icon><Delete /></el-icon> {{ $t('kitchen.delete') }}
-            </el-button>
+          <div class="recipe-controls">
+            <div v-if="steps.length" class="start">
+              <el-button type="primary" size="large" @click="follow(saved?.step ?? 0)"
+                ><el-icon><VideoPlay /></el-icon
+                >{{ saved ? $t('kitchen.guide.resumeCooking', { n: saved.step + 1 }) : $t('kitchen.guide.start') }}</el-button
+              >
+            </div>
+            <div class="actions">
+              <TouchBind kind="RECIPE" :id="recipe.id" />
+              <el-button v-if="saved && steps.length" text @click="restart">{{ $t('kitchen.guide.restartCooking') }}</el-button>
+            </div>
           </div>
         </div>
       </div>
@@ -166,7 +178,7 @@ const KitchenTimer = defineAsyncComponent(() => import('./KitchenTimer.vue'))
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessageBox, ElMessage } from 'element-plus'
-import { Bowl, User, Edit, Delete, Goods, Box, Cpu, List, Timer, VideoPlay } from '@element-plus/icons-vue'
+import { MoreFilled, User, Edit, Delete, Goods, Box, Cpu, List, Timer, VideoPlay } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import { trackDish } from './dishTasks'
 import { createCookingHistory, clearedCooking, cookingRevision } from './recipeProgress'
@@ -331,9 +343,39 @@ onBeforeUnmount(() => {
 .recipe-header {
   display: flex;
   gap: 24px;
-  margin: 20px 0 32px;
+  margin: 6px 0 20px;
 }
 
+.recipe-header {
+  container-type: inline-size;
+}
+.recipe-summary,
+.recipe-controls {
+  min-width: 0;
+}
+@container (min-width:600px) {
+  .no-cover .info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .no-cover .recipe-summary {
+    flex: 1;
+  }
+  .no-cover .recipe-title h1 {
+    flex: 0 1 auto;
+  }
+  .no-cover .recipe-controls {
+    flex: 0 1 270px;
+  }
+  .no-cover .recipe-controls .start {
+    margin-block-start: 0;
+  }
+  .no-cover .recipe-controls :deep(.el-button) {
+    flex: 1 1 auto;
+  }
+}
 .cover-wrap {
   flex: 0 0 280px;
 }
@@ -343,17 +385,31 @@ onBeforeUnmount(() => {
   object-fit: cover;
   border-radius: 16px;
 }
-.cover-empty {
+.recipe-title {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 60px;
-  color: var(--el-color-primary-light-5, #a0cfff);
-  background: var(--el-fill-color-light, #f5f7fa);
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.recipe-title .name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.recipe-title .manage-recipe.el-button {
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+.danger-action {
+  color: var(--el-color-danger);
 }
 
 .info {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .name {
   font-size: 28px;
@@ -363,7 +419,7 @@ onBeforeUnmount(() => {
 }
 .meta-row {
   display: flex;
-  gap: 20px;
+  gap: 5px 16px;
   flex-wrap: wrap;
   margin-bottom: 12px;
 }
@@ -394,10 +450,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin: 14px 0;
-}
-.start .el-button + .el-button {
-  margin-left: 0;
+  margin: 14px 0 6px;
 }
 .start .el-button--primary {
   min-width: 160px;
@@ -407,7 +460,36 @@ onBeforeUnmount(() => {
 }
 .actions {
   display: flex;
+  align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+.mobile-layout.has-tabbar .recipe-header .actions :deep(.el-button) {
+  min-height: 44px;
+}
+.actions :deep(.el-button),
+.start :deep(.el-button) {
+  height: auto;
+  min-height: 44px;
+  padding: 8px 12px;
+  margin: 0;
+  white-space: normal;
+  line-height: 1.35;
+}
+.actions :deep(.el-button > span),
+.start :deep(.el-button > span) {
+  gap: 6px;
+}
+.start :deep(.el-button.el-button--primary) {
+  min-height: 50px;
+}
+@media (max-width: 700px) {
+  .name {
+    font-size: 23px;
+  }
+  .actions :deep(.el-button) {
+    flex: 1 1 auto;
+  }
 }
 
 @media (min-width: 860px) and (orientation: landscape) and (pointer: coarse) {

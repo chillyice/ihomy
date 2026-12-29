@@ -42,6 +42,7 @@ struct NativeMemberShell: View {
         if case .some(.kitchenRecipeEdit(_)) = route { return false }
         guard let path = route?.mobileWebPath else { return true }
         return !WebRouteResolver.isStandalone(path)
+            && !WebRouteResolver.isKitchenOrTouch(path)
             && !MobileNavigation.isMobileGamePath(path)
             && path != "/tools/light-lab"
     }

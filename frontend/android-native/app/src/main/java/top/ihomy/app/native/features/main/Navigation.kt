@@ -78,6 +78,12 @@ sealed interface NativeRoute {
 
 /** 站内路径 → 原生页面;未覆盖的路径保留 WebView 兜底。 */
 object NativeRoutes {
+    fun isKitchenOrTouch(raw: String): Boolean {
+        val path = raw.substringBefore('?').substringBefore('#')
+        return path == "/kitchen" || path.startsWith("/kitchen/") ||
+            path == "/touch" || path.startsWith("/n/")
+    }
+
     private val mediaId = Regex("(?:[1-9][0-9]*|[0-9a-fA-F]{32})")
 
     fun forPublicShare(target: PublicShareTarget): NativeRoute = when (target) {

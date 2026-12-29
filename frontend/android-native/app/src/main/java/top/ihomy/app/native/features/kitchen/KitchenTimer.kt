@@ -23,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,6 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -294,78 +297,29 @@ internal fun KitchenTimerCard(recipeText: String? = null) {
     val remainingText = "${remainingSecs / 60}:${(remainingSecs % 60).toString().padStart(2, '0')}"
 
     EpCard(
-        modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-        padding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+        padding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Box(modifier = Modifier.height(40.dp), contentAlignment = Alignment.Center) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .width(3.dp)
-                            .height(16.dp)
-                            .background(palette.leaf),
-                    )
-                    TimerGlyph(tint = palette.text, size = 16.dp)
-                    Text(
-                        text = "厨房计时",
-                        color = palette.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val wide = maxWidth >= 400.dp
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.semantics { contentDescription = "厨房计时" }) {
+                    TimerGlyph(tint = palette.text, size = 18.dp)
                 }
-            }
-            if (endAt > 0L) {
-                Box(modifier = Modifier.height(40.dp), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = remainingText,
-                        color = palette.brand,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-                Box(modifier = Modifier.height(40.dp), contentAlignment = Alignment.Center) {
-                    EpButton(
-                        text = "取消计时",
-                        onClick = { setTimer(0) },
-                        kind = EpButtonKind.Default,
-                    )
-                }
-            } else {
-                listOf(3, 5, 10).forEach { m ->
-                    Box(modifier = Modifier.height(40.dp), contentAlignment = Alignment.Center) {
-                        EpButton(
-                            text = "$m 分钟",
-                            onClick = { setTimer(m) },
-                            kind = EpButtonKind.Default,
-                        )
+                if (wide) Text("厨房计时", color = palette.text, fontSize = 15.sp)
+                if (endAt > 0L) {
+                    Text(remainingText, Modifier.weight(1f), color = palette.brand, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    RecipeAction("取消计时") { setTimer(0) }
+                } else {
+                    listOf(3, 5, 10).forEach { m ->
+                        RecipeAction(if (wide) "$m 分钟" else "${m}分", Modifier.weight(1f)) { setTimer(m) }
                     }
                 }
-            }
-            Box(modifier = Modifier.height(40.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(if (palette.isWarm) palette.line else palette.card2, CircleShape)
-                        .border(1.dp, palette.border, CircleShape)
-                        .epClickable { menuOpen = true },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "⋯",
-                        color = palette.text,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                RecipeAction("⋯", Modifier.semantics { contentDescription = "计时选项" }) { menuOpen = true }
             }
         }
     }

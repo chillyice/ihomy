@@ -52,6 +52,7 @@
     <WindowDesk
       v-if="
         !touchScreen &&
+        !kitchenPage &&
         routeReady &&
         !isHostedPage &&
         desk.enabled &&
@@ -69,6 +70,7 @@
     <PawTrail
       v-if="
         !touchScreen &&
+        !kitchenPage &&
         !isHostedPage &&
         !gate.locked &&
         routeReady &&
@@ -96,10 +98,19 @@
     <WebUpdateBanner v-if="!isHostedPage && !isNative && routeReady" />
     <!-- 全局聊天浮窗(懒加载,内部自守卫:登录且非独立页);儿童模式不显示 -->
     <ChatFloat
-      v-if="!touchScreen && !recipeShell && !isHostedPage && !gate.locked && userStore.isLoggedIn && !userStore.isPureOps && !isChild"
+      v-if="
+        !touchScreen &&
+        !kitchenPage &&
+        !recipeShell &&
+        !isHostedPage &&
+        !gate.locked &&
+        userStore.isLoggedIn &&
+        !userStore.isPureOps &&
+        !isChild
+      "
     />
     <!-- 上次在做:窄窗口电脑的续做浮卡 -->
-    <LastDoingFloat v-if="!touchScreen && !recipeShell && !isHostedPage && showDoingFloat" />
+    <LastDoingFloat v-if="!touchScreen && !kitchenPage && !recipeShell && !isHostedPage && showDoingFloat" />
     <!-- 1:1 通话覆盖层(懒加载,内部自守卫登录态) -->
     <CallOverlay v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps" />
     <!-- 应用内更新弹窗(仅原生壳):懒加载,Web 端永不加载 Capacitor 运行时 -->
@@ -206,6 +217,7 @@ const floatsStore = useFloatsStore()
 const desk = useWindowDeskStore()
 const route = useRoute()
 const touchScreen = computed(() => route.name === 'Touch' || route.name === 'TouchOpen')
+const kitchenPage = computed(() => route.path === '/kitchen' || route.path.startsWith('/kitchen/'))
 const gardenAvailable = computed(
   () =>
     (devGardenReview || localGardenReview) &&

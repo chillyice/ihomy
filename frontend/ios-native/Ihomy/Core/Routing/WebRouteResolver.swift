@@ -257,6 +257,12 @@ enum WebRouteResolver {
         }
     }
 
+    static func isKitchenOrTouch(_ raw: String) -> Bool {
+        let path = cleanPath(raw)
+        return path == "/kitchen" || path.hasPrefix("/kitchen/") ||
+            path == "/touch" || path.hasPrefix("/n/")
+    }
+
     static func cleanPath(_ raw: String) -> String {
         let noHash = String(raw.prefix { $0 != "?" && $0 != "#" })
         if noHash.count > 1 && noHash.hasSuffix("/") {

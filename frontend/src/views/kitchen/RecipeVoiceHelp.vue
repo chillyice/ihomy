@@ -26,12 +26,22 @@
           <button class="trial" type="button" @click="probe.startTrial(noisy)">{{ v(trial ? 'tryAgain' : 'tryMic') }}</button>
         </template>
         <p aria-live="polite">{{ v(noisy ? 'noiseIntro' : 'intro') }}</p>
-        <ul>
-          <li v-for="key in ['askProgress', 'askFood', 'askPreview', 'nav', 'food', 'play', 'timing', 'timerActions', 'modes']" :key="key">
-            {{ v(key) }}
-          </li>
-        </ul>
-        <p>{{ v('usage') }}</p>
+        <div class="commands">
+          <p>{{ v('simpleNavigation') }}</p>
+          <p>{{ v('simpleActions') }}</p>
+          <details>
+            <summary>{{ v('moreCommands') }}</summary>
+            <ul>
+              <li
+                v-for="key in ['askProgress', 'askFood', 'askPreview', 'nav', 'food', 'play', 'timing', 'timerActions', 'modes']"
+                :key="key"
+              >
+                {{ v(key) }}
+              </li>
+            </ul>
+          </details>
+        </div>
+        <p class="privacy">{{ v('usage') }}</p>
       </template>
       <p class="privacy">{{ v('privacy') }}</p>
     </div>
@@ -154,14 +164,31 @@ h2 .el-icon {
   margin: 8px 0 0;
   text-wrap: pretty;
 }
-ul {
-  list-style: none;
-  margin: 14px 0;
+.commands {
+  margin: 10px 0;
   background: var(--leaf-wash);
   border-radius: 14px;
   color: var(--leaf-ink);
   padding: 14px;
   font-weight: 600;
+}
+.commands p {
+  margin: 0;
+}
+.commands summary {
+  cursor: pointer;
+  padding: 10px 0 4px;
+  min-height: 40px;
+}
+.commands ul {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  font-weight: 400;
+}
+footer button {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 li + li {
   margin-top: 6px;
@@ -183,7 +210,7 @@ button {
   font: inherit;
   font-weight: 600;
   min-height: 48px;
-  padding: 8px 16px;
+  padding: 8px 10px;
   border: 0;
   border-radius: 14px;
   cursor: pointer;

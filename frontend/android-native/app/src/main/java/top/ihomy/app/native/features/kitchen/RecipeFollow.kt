@@ -481,18 +481,29 @@ private fun SpeechHelp(speech: RecipeSpeech, dismiss: () -> Unit, enable: () -> 
                     probe.startTrial(speech.noisy) { permission.launch(Manifest.permission.RECORD_AUDIO) }
                 })
             }
-            Text(if (speech.noisy) "开启后先读当前步骤。看到「小厨在听」时连着说「小厨，下一步」。每句都带「小厨」，关闭语音除外。"
-                else "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。", color = p.text, fontSize = 17.sp)
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.leafWash).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                for (line in listOf("刚才做到哪一步了？　下一步准备什么？", "盐放多少？　鸡蛋什么时候放？", "下一步怎么做？（只预读）", "上一步　下一步　跳到第三步", "再读一遍　读用料　全部用料",
-                    "播放原声　播放视频", "开始计时　计时三分钟　还剩多久", "暂停计时　继续计时　取消计时",
-                    "停止朗读　继续朗读　关闭语音")) {
-                    Text(line, color = p.leafInk, fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+            Text(
+                if (speech.noisy) "听到朗读结束后说“小厨，下一步”。关闭语音不用加“小厨”。"
+                else "看到“正在听”就能说口令。厨房嘈杂时可开启嘈杂模式。",
+                color = p.text,
+            )
+            val expanded = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.leafWash).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("上一步　下一步　再读一遍", color = p.leafInk, fontWeight = FontWeight.SemiBold)
+                Text("读用料　计时三分钟　关闭语音", color = p.leafInk, fontWeight = FontWeight.SemiBold)
+                if (expanded.value) {
+                    for (line in listOf("刚才做到哪一步了？　下一步准备什么？", "盐放多少？　鸡蛋什么时候放？",
+                        "下一步怎么做？（只预读）　跳到第三步", "全部用料　播放原声　播放视频",
+                        "开始计时　还剩多久　暂停计时", "继续计时　取消计时　停止朗读　继续朗读")) {
+                        Text(line, color = p.leafInk)
+                    }
                 }
             }
-            Text("计时满 30 秒，临近结束会提示下一步食材。关闭朗读后只显示备料提示。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。", color = p.text)
-            Text("系统语音服务可能联网处理语音。ihomy 不保存口令。只想听做法，可以直接点「朗读步骤」。", color = p.text2)
+            RecipeAction(if (expanded.value) "收起口令" else "更多口令", Modifier.fillMaxWidth()) {
+                expanded.value = !expanded.value
+            }
+            Text("播放时暂停收音，切到后台或 3 分钟无口令后关麦。", color = p.text2)
+            Text("语音服务可能联网。ihomy 不保存口令，单独朗读无需开麦。", color = p.text2)
         }
     }
 }

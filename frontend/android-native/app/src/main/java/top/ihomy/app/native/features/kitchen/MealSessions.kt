@@ -1,6 +1,8 @@
 package top.ihomy.app.nativeclient.features.kitchen
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -22,7 +24,7 @@ import java.time.LocalDate
     val expectedStep: Int, val step: Int, val owner: Int, val end: Long, val left: Int, val device: String, val revision: Long, val prepared: List<Int>)
 
 @Composable
-internal fun KitchenMeals(onOpenWeb: (String, String) -> Unit) {
+internal fun KitchenMeals() {
     val env = LocalEnvironment.current
     val context = LocalContext.current
     val family = env.session.currentUserSnapshot()?.familyId ?: return
@@ -88,27 +90,39 @@ internal fun KitchenMeals(onOpenWeb: (String, String) -> Unit) {
             }
         }
         val options = meal?.dishes.orEmpty().filter { !it.done && parseRecipeSteps(it.recipe.steps).any { s -> s.hasContent() } }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                RecipeAction("安排一餐", Modifier.weight(1f), prominent = true) { onOpenWeb("/kitchen/meal", "安排一餐") }
-                RecipeAction(if (problem) "重新同步" else "刷新今日菜单") { reload++ }
-            }
-            Row {
-                listOf("早餐" to "BREAKFAST", "午餐" to "LUNCH", "晚餐" to "DINNER", "加餐" to "SNACK").forEach { (label, value) ->
-                    RecipeAction(label, Modifier.weight(1f), selected = slot == value) { meal = null; slot = value; reload++ }
+        val slots = listOf("早餐" to "BREAKFAST", "午餐" to "LUNCH", "晚餐" to "DINNER", "加餐" to "SNACK")
+        var showSlots by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) {
+                    val current = slots.first { it.second == slot }.first
+                    RecipeAction("今日$current ▾", Modifier.fillMaxWidth()) { showSlots = true }
+                    DropdownMenu(expanded = showSlots, onDismissRequest = { showSlots = false }) {
+                        slots.forEach { (label, value) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = {
+                                showSlots = false
+                                if (value != slot) {
+                                    meal = null
+                                    slot = value
+                                    reload++
+                                }
+                            })
+                        }
+                    }
                 }
+                RecipeAction(if (problem) "重试" else "刷新") { reload++ }
             }
             if (android.os.Build.VERSION.SDK_INT >= 33 && !androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) {
                 val ask = androidx.activity.compose.rememberLauncherForActivityResult(
                     androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
                 ) { warning = !it }
-                RecipeAction("允许厨房锁屏提醒") { ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+                RecipeAction("开启锁屏提醒", Modifier.fillMaxWidth()) { ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
             }
             if (warning) Text("请检查系统通知权限或减少重复提醒", color = LocalPalette.current.text)
             if (meal?.primaryDevice?.let { it.isNotBlank() && it != device } == true)
-                Text("另一台设备负责提醒，可在安排一餐中交接", color = LocalPalette.current.text)
-            if (problem) Text("同步中断，跟做记录保存在本机", color = LocalPalette.current.text)
-            if (options.size > 1) Text("开启语音后，说“小厨，切换到”加菜名", color = LocalPalette.current.text)
+                Text("提醒由其他设备接收", color = LocalPalette.current.text)
+            if (problem) Text("同步中断，进度已存本机", color = LocalPalette.current.text)
+            if (options.size > 1) Text("语音切菜说“小厨，切换到”加菜名", color = LocalPalette.current.text)
             options.sortedByDescending { it.id == meal?.activeDish }.forEach { d ->
                 RecipeAction("${d.recipe.name} · 第${d.step + 1}步", Modifier.fillMaxWidth()) { spoken = false; selected = d.id }
             }

@@ -7,6 +7,8 @@ struct KitchenHomeView: View {
     @Environment(AppEnvironment.self) private var env
 
     @State private var notificationsDenied = false
+    @State private var planner = false
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var groups: [KitchenRecipeGroup] = []
     @State private var recommend: [KitchenRecipeBrief] = []
     @State private var loading = true
@@ -62,10 +64,11 @@ struct KitchenHomeView: View {
                     }
                 }
                 if isLoggedIn {
-                    KitchenMealsView()
-                    KitchenTimerView()
-                        .padding(.top, 16)
                     toolbar(palette)
+                    KitchenMealsView(planner: $planner)
+                        .padding(.top, 8)
+                    KitchenTimerView()
+                        .padding(.top, 10)
                 }
                 if loadFailed {
                     ErrorBanner(message: "加载失败") {
@@ -78,7 +81,7 @@ struct KitchenHomeView: View {
                         .padding(.top, 24)
                 } else if isEmpty {
                     if !loadFailed {
-                        EmptyStateView(icon: "fork.knife", title: "还没有菜谱，点击右上角添加第一道菜")
+                        EmptyStateView(icon: "fork.knife", title: "暂无菜谱")
                             .padding(.top, 24)
                     }
                 } else {
@@ -112,29 +115,20 @@ struct KitchenHomeView: View {
     // MARK: - 工具栏
 
     private func toolbar(_ palette: ThemePalette) -> some View {
-        HStack(spacing: 10) {
-            Button {
-                kitchenPush(env: env, route: .kitchenIngredients)
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "takeoutbag.and.cup.and.straw")
-                    Text("食材")
-                }
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
+            Button { planner = true } label: {
+                kitchenAction("安排一餐", icon: "calendar", palette, highlighted: true)
             }
-            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-            Spacer(minLength: 8)
-            Button {
-                    kitchenPush(env: env, route: .kitchenRecipeEdit(nil))
-            } label: {
-                HStack(spacing: 5) {
-                    Image(systemName: "plus")
-                    Text("添加菜谱")
-                }
+            Button { kitchenPush(env: env, route: .kitchenIngredients) } label: {
+                kitchenAction("食材", icon: "basket", palette)
             }
-            .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+            Button { kitchenPush(env: env, route: .kitchenRecipeEdit(nil)) } label: {
+                kitchenAction("添加菜谱", icon: "plus", palette)
+            }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .buttonStyle(.plain)
+        .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card, in: RoundedRectangle(cornerRadius: palette.isWarm ? 16 : 20, style: .continuous))
         .overlay(
@@ -143,6 +137,19 @@ struct KitchenHomeView: View {
         )
         .shadow(color: palette.isWarm ? WarmPaper.shadow(palette) : Color.black.opacity(0.04), radius: 10, x: 0, y: 6)
         .padding(.top, 12)
+    }
+
+    private func kitchenAction(_ label: String, icon: String, _ palette: ThemePalette, highlighted: Bool = false) -> some View {
+        let layout = isMobile ? AnyLayout(VStackLayout(spacing: 4)) : AnyLayout(HStackLayout(spacing: 6))
+        return layout {
+            Image(systemName: icon).accessibilityHidden(true)
+            Text(label).multilineTextAlignment(.center)
+        }
+        .font(.subheadline.weight(.semibold))
+        .frame(maxWidth: .infinity, minHeight: 46)
+        .padding(.vertical, 4)
+        .foregroundStyle(highlighted ? palette.leafInk : palette.text)
+        .background(highlighted ? palette.leafWash : palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - 今日推荐
@@ -239,7 +246,8 @@ struct KitchenHomeView: View {
     }
 
     private func cardHeight(_ recipe: KitchenRecipeBrief) -> CGFloat {
-        let base: CGFloat = (recipe.coverImage?.isEmpty == false) ? 260 : 220
+        guard recipe.coverImage?.isEmpty == false else { return 164 }
+        let base: CGFloat = 260
         return base + CGFloat(Int(recipe.id % 3)) * 20
     }
 

@@ -136,7 +136,7 @@ struct MobileShellView: View {
             if showTabBar && !capturingQuick && !cameraPresented && !env.mobileTabs.editorOpen &&
                 env.session.isLoggedIn && env.session.user?.role != "OPS" && env.hostedPath == nil {
                 let page = currentRoute == nil ? "/" + activeRoot : currentWebPath
-                if WindowSeat.allowsMobileShelf(page) {
+                if !WebRouteResolver.isKitchenOrTouch(page) && WindowSeat.allowsMobileShelf(page) {
                     MobileWindowDesk(path: page)
                         .padding(.top, 102)
                         .padding(.bottom, MobileChromeMetrics.tabBarHeight + 76)

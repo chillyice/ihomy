@@ -134,8 +134,12 @@ struct WarmDesktopShellView: View {
     @State private var showWeatherTip = false
     @State private var dataRevision = 0
 
+    private var activePagePath: String {
+        env.hostedPath ?? env.router.desktopPath.last?.mobileWebPath ?? "/home"
+    }
+
     private var standalone: Bool {
-        let path = env.hostedPath ?? env.router.desktopPath.last?.mobileWebPath ?? "/home"
+        let path = activePagePath
         return WebRouteResolver.isStandalone(path) || WebRouteResolver.cleanPath(path) == "/tools/light-lab"
     }
 
@@ -156,7 +160,7 @@ struct WarmDesktopShellView: View {
             .padding(.horizontal, standalone ? 0 : 20)
             .frame(maxWidth: standalone ? .infinity : 1180, maxHeight: .infinity, alignment: .top)
 
-            if !standalone && !warmStore.editMode {
+            if !standalone && !warmStore.editMode && !WebRouteResolver.isKitchenOrTouch(activePagePath) {
                 NativeWindowDeskOverlay(maxContentWidth: 1180)
             }
 

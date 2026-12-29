@@ -3,6 +3,15 @@ import XCTest
 @testable import Ihomy
 
 final class RouteParityTests: XCTestCase {
+    func testKitchenAndTagPagesLeaveRoomForControls() {
+        for path in ["/kitchen", "/kitchen/recipe/7/edit", "/kitchen/meal?day=2026-12-29", "/touch?new=1", "/n/Qwerty1234567890_ab-CD"] {
+            XCTAssertTrue(WebRouteResolver.isKitchenOrTouch(path), path)
+        }
+        for path in ["/kitchens", "/touchscreen", "/notification", "/tools?path=/kitchen", "/album"] {
+            XCTAssertFalse(WebRouteResolver.isKitchenOrTouch(path), path)
+        }
+    }
+
     func testPublicEntryPointsKeepTheirNativeDestinations() {
         XCTAssertEqual(WebRouteResolver.route(for: "/album"), .album)
         XCTAssertEqual(WebRouteResolver.route(for: "/chat"), .chat)

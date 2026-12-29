@@ -18,25 +18,25 @@
   </div>
   <p v-else-if="!ready" role="status">{{ t('loading') }}</p>
   <form v-else id="tt-form" class="tt-split tt-editor" :class="{ 'tt-choose-first': !card.targets.length }" @submit.prevent="save">
-    <div class="tt-stack">
+    <div v-if="card.targets.length" class="tt-stack">
       <TouchCover :card="card" />
-      <section class="card tt-panel">
+      <section class="card tt-panel tt-edit-info">
         <label class="tt-field"
           >{{ t('name') }}
           <el-input v-model="card.title" maxlength="64" :placeholder="t('nameHint')" :aria-label="t('name')" size="large" />
         </label>
-        <label class="tt-field"
-          >{{ t('note') }}
+        <details ref="notePanel" class="tt-appearance tt-note-editor">
+          <summary>{{ t(needNote ? 'note' : 'optionalNote') }}</summary>
           <el-input
             v-model="card.note"
             type="textarea"
-            :rows="3"
+            :rows="2"
             maxlength="480"
             show-word-limit
             :placeholder="t('noteHint')"
             :aria-label="t('note')"
           />
-        </label>
+        </details>
         <details class="tt-appearance">
           <summary>{{ t('appearance') }}</summary>
           <div class="tt-row">
@@ -62,14 +62,11 @@
     </div>
     <div class="tt-stack">
       <section class="card tt-panel">
-        <h2 class="section-label">{{ t('choose') }} · {{ card.targets.length }} / 12</h2>
-        <p class="tt-muted">{{ t('chooseHint') }}</p>
-        <div v-if="!card.targets.length" class="tt-kinds">
-          <button v-for="k in all" :key="k" type="button" class="tt-btn" @click="choose(k)">
-            <span aria-hidden="true">{{ symbols[k] }}</span
-            >{{ t(k) }}
-          </button>
-        </div>
+        <h2 class="section-label">
+          {{ t(card.targets.length ? 'chosen' : 'choose')
+          }}<template v-if="card.targets.length"> · {{ card.targets.length }} / 12</template>
+        </h2>
+        <TouchKinds v-if="!card.targets.length" @choose="choose" />
         <article v-for="(row, n) in card.targets" :key="n" class="tt-entry">
           <div class="tt-row">
             <span class="tt-icon" aria-hidden="true">{{ symbols[row.ref.kind] }}</span>
@@ -99,9 +96,9 @@
         <button v-if="card.targets.length && card.targets.length < 12" type="button" class="tt-btn tt-wide" @click="openPicker()">
           <el-icon><Plus /></el-icon>{{ t('add') }}
         </button>
-        <p class="tt-muted">{{ t(edit ? 'savedHelp' : 'linkHint') }}</p>
+        <p v-if="card.targets.length" class="tt-muted">{{ t(edit ? 'savedHelp' : 'linkHint') }}</p>
       </section>
-      <div class="tt-submit">
+      <div v-if="card.targets.length" class="tt-submit">
         <p v-if="problem" role="alert" class="tt-feedback">{{ t(problem) }}</p>
         <button v-if="problem === 'conflicts'" class="tt-btn" type="button" @click="reload">{{ t('refresh') }}</button>
         <button class="tt-btn tt-primary tt-wide" :disabled="saving || problem === 'conflicts'">{{ t('save') }}</button>
@@ -110,12 +107,7 @@
   </form>
   <el-dialog v-model="picker" class="dialog-md tt-picker" append-to-body :title="t('choose')" @closed="closePicker">
     <div class="tt-stack">
-      <div v-if="!kind" class="tt-kinds">
-        <button v-for="k in all" :key="k" type="button" class="tt-btn" @click="choose(k)">
-          <span aria-hidden="true">{{ symbols[k] }}</span
-          >{{ t(k) }}
-        </button>
-      </div>
+      <TouchKinds v-if="!kind" @choose="choose" />
       <template v-else>
         <div class="tt-row">
           <button class="tt-link" @click="openPicker()">‹ {{ t('back') }}</button>
@@ -162,6 +154,7 @@ import { useUserStore } from '@/stores/user'
 import { useTouchText } from './messages'
 import { normalizeId, symbols, kinds, dynamic, resources, bindingEntry, removeEntry, reorder, draftFrom, validCode, validId } from './model'
 import TouchCover from './TouchCover.vue'
+import TouchKinds from './TouchKinds.vue'
 const { t } = useTouchText(),
   route = useRoute(),
   router = useRouter()
@@ -170,6 +163,15 @@ const edit = validCode(route.query.edit) ? route.query.edit : null
 const back = edit ? { path: '/touch', query: { tag: edit } } : '/touch'
 const all = [...resources, ...dynamic]
 const card = ref({ title: '', note: '', theme: 0, glyph: '', coverIndex: -1, targets: [], enabled: true })
+const notePanel = ref(null)
+const needNote = computed(() => card.value.targets.some(({ ref }) => ref.kind === 'MESSAGE'))
+watch(
+  [notePanel, needNote],
+  ([panel, required]) => {
+    if (panel && (required || card.value.note)) panel.open = true
+  },
+  { flush: 'post' },
+)
 const ready = ref(false),
   saving = ref(false),
   loadError = ref(''),
@@ -293,7 +295,11 @@ async function save() {
     problem.value = 'required'
     return
   }
-  if (!value.note.trim() && value.targets.some((row) => row.ref.kind === 'MESSAGE')) {
+  if (!value.note.trim() && needNote.value) {
+    if (notePanel.value) {
+      notePanel.value.open = true
+      notePanel.value.querySelector('textarea')?.focus()
+    }
     problem.value = 'messageRequired'
     return
   }

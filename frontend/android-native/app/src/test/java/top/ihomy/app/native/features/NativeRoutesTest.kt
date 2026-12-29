@@ -27,6 +27,16 @@ class NativeRoutesTest {
     }
 
     @Test
+    fun avoidsFloatingControlsOnlyOnKitchenAndTagPages() {
+        for (path in listOf("/kitchen", "/kitchen/recipe/7/edit", "/kitchen/meal?day=2026-12-29", "/touch?new=1", "/n/Qwerty1234567890_ab-CD")) {
+            assertEquals(path, true, NativeRoutes.isKitchenOrTouch(path))
+        }
+        for (path in listOf("/kitchens", "/touchscreen", "/notification", "/tools?path=/kitchen", "/album")) {
+            assertEquals(path, false, NativeRoutes.isKitchenOrTouch(path))
+        }
+    }
+
+    @Test
     fun touchLinksUseAuthenticatedSiteNotThePublicShareRoute() {
         val path = "/n/Qwerty1234567890_ab-CD"
         assertNull(parsePublicShareLink("${AppConfig.webOrigin}$path"))

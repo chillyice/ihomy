@@ -2,29 +2,25 @@
   <div class="page">
     <Breadcrumb :items="[{ label: $t('kitchen.title') }]" />
 
-    <div v-if="userStore.isLoggedIn && ['OWNER', 'MEMBER', 'CHILD'].includes(userStore.userInfo?.role)" class="meal-entry card">
-      <div>
-        <h2 class="section-label">{{ $t('kitchen.guide.mealTitle') }}</h2>
-        <span>{{ $t('kitchen.guide.mealHint') }}</span>
-      </div>
-      <el-button type="primary" size="large" @click="$router.push('/kitchen/meal')">{{ $t('kitchen.guide.mealGo') }}</el-button>
-    </div>
     <DishTaskList />
-    <KitchenTimer v-if="isNativeApp() && userStore.isLoggedIn" />
-    <PageToolbar>
-      <div class="tb-left">
-        <el-button v-if="userStore.isLoggedIn" @click="$router.push('/kitchen/ingredients')">
-          <el-icon><Bowl /></el-icon>
-          {{ $t('kitchen.ingredients') }}
-        </el-button>
-      </div>
-      <div class="tb-right">
-        <el-button v-if="userStore.isLoggedIn" type="primary" @click="$router.push('/kitchen/recipe/new')">
-          <el-icon><Plus /></el-icon>
-          {{ $t('kitchen.addRecipe') }}
-        </el-button>
+    <PageToolbar v-if="userStore.isLoggedIn">
+      <div class="tb-right kitchen-tools">
+        <button
+          v-if="['OWNER', 'MEMBER', 'CHILD'].includes(userStore.userInfo?.role)"
+          class="meal-entry"
+          @click="$router.push('/kitchen/meal')"
+        >
+          <el-icon><Calendar /></el-icon>{{ $t('kitchen.guide.mealGo') }}
+        </button>
+        <button @click="$router.push('/kitchen/ingredients')">
+          <el-icon><Bowl /></el-icon>{{ $t('kitchen.guide.pantry') }}
+        </button>
+        <button @click="$router.push('/kitchen/recipe/new')">
+          <el-icon><Plus /></el-icon>{{ $t('kitchen.addRecipe') }}
+        </button>
       </div>
     </PageToolbar>
+    <KitchenTimer v-if="isNativeApp() && userStore.isLoggedIn" />
 
     <div v-loading="loading">
       <!-- 今日推荐 -->
@@ -87,7 +83,7 @@ import { isNativeApp } from '@/utils/platform'
 const KitchenTimer = defineAsyncComponent(() => import('./KitchenTimer.vue'))
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Plus, Sunny, Bowl } from '@element-plus/icons-vue'
+import { Plus, Sunny, Bowl, Calendar } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import { kitchenApi } from '@/api'
@@ -101,8 +97,7 @@ const recommend = ref([])
 const loading = ref(false)
 
 const cardHeight = (r) => {
-  const base = r.coverImage ? 260 : 220
-  return base + (r.id % 3) * 20 + 'px'
+  return r.coverImage ? 260 + (r.id % 3) * 20 + 'px' : '164px'
 }
 
 const goDetail = (id) => router.push(`/kitchen/recipe/${id}`)
@@ -122,34 +117,69 @@ onMounted(loadMenu)
 </script>
 
 <style scoped>
-.meal-entry {
-  padding: 16px 18px;
+.mobile-layout.has-tabbar .page-toolbar > .kitchen-tools.tb-right {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  white-space: normal;
+}
+.kitchen-tools.tb-right {
+  display: grid;
+  width: 100%;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.kitchen-tools button {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+  justify-content: center;
+  gap: 7px;
+  min-height: 46px;
+  padding: 8px 4px;
+  border-radius: 12px;
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+  background: var(--el-bg-color);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.meal-entry h2 {
-  margin: 0 0 5px;
+.kitchen-tools .meal-entry {
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary-light-7);
 }
-.meal-entry span {
-  font-size: 14px;
-  color: var(--el-text-color-secondary);
+.kitchen-tools button:hover,
+.kitchen-tools button:focus-visible {
+  border-color: var(--el-color-primary);
 }
-.meal-entry .el-button {
-  min-height: 48px;
-  flex: auto;
-  max-width: 220px;
+.kitchen-tools .el-icon {
+  font-size: 19px;
+  flex: none;
 }
+@media (max-width: 600px) {
+  .kitchen-tools button {
+    flex-direction: column;
+    gap: 4px;
+    font-size: 14px;
+  }
+  .kitchen-tools.tb-right {
+    gap: 6px;
+  }
+}
+
 .section-title {
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 20px;
   font-weight: 600;
-  margin: 32px 0 16px;
+  margin: 20px 0 12px;
   color: var(--color-text);
 }
 
@@ -289,7 +319,17 @@ onMounted(loadMenu)
 }
 @media (max-width: 600px) {
   .menu-grid {
-    columns: 2 150px;
+    columns: 2 130px;
+    column-gap: 12px;
+  }
+  .menu-card {
+    margin-bottom: 12px;
+  }
+  .recommend-row {
+    gap: 12px;
+  }
+  .recommend-img {
+    height: 108px;
   }
   .recommend-card {
     flex: 1 1 140px;

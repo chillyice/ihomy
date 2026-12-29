@@ -1,12 +1,17 @@
 <!-- 回到顶部按钮:滚动超过阈值时显示,点击平滑滚回页首 -->
 <template>
   <transition name="pop">
-    <button v-if="visible" class="back-to-top" @click="scrollTop" :aria-label="$t('common.backToTop')">↑</button>
+    <button v-if="visible && !actionPage" class="back-to-top" @click="scrollTop" :aria-label="$t('common.backToTop')">↑</button>
   </transition>
 </template>
 
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+// 表单和标签页底部有常用操作，悬浮按钮不能盖住保存或计时。
+const route = useRoute()
+const actionPage = computed(() => ['RecipeNew', 'RecipeEdit', 'KitchenMeal', 'Touch', 'TouchOpen'].includes(route.name))
 
 const visible = ref(false)
 // 暖居主题主区内部滚动(.gc-main),光尘走 window 滚动

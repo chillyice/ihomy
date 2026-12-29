@@ -36,15 +36,12 @@ import coil.compose.AsyncImage
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.EmptyState
-import top.ihomy.app.nativeclient.core.design.EpButton
-import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpCard
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
 import top.ihomy.app.nativeclient.core.design.ErrorState
 import top.ihomy.app.nativeclient.core.design.LoadingState
 import top.ihomy.app.nativeclient.core.design.LocalPalette
-import top.ihomy.app.nativeclient.core.design.ToolbarRight
 import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.net.ApiError
@@ -87,16 +84,11 @@ fun KitchenScreen(
         onRefresh = { refreshKey++ },
     ) {
         DishTaskList(onOpenRecipe)
-        if (loggedIn) {
-            KitchenMeals(onOpenWeb)
-            KitchenTimerCard()
-        }
-
         WebToolbar {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 EpTabletToolbarActions(
                     title = "厨房",
@@ -105,23 +97,19 @@ fun KitchenScreen(
                     onRefresh = { refreshKey++ },
                 )
                 if (loggedIn) {
-                    EpButton(
-                        text = "素材",
-                        onClick = onOpenIngredients,
-                        kind = EpButtonKind.Default,
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                ToolbarRight {
-                    if (loggedIn) {
-                        EpButton(
-                            text = "添加菜谱",
-                            onClick = { onOpenEdit(null) },
-                            kind = EpButtonKind.Primary,
-                        )
+                    if (env.session.currentUserSnapshot()?.familyId != null) {
+                        RecipeAction("安排一餐", Modifier.weight(1.2f), selected = true) {
+                            onOpenWeb("/kitchen/meal", "安排一餐")
+                        }
                     }
+                    RecipeAction("食材", Modifier.weight(0.8f), onClick = onOpenIngredients)
+                    RecipeAction("添加菜谱", Modifier.weight(1.2f)) { onOpenEdit(null) }
                 }
             }
+        }
+        if (loggedIn) {
+            KitchenMeals()
+            KitchenTimerCard()
         }
 
         when {
@@ -130,7 +118,7 @@ fun KitchenScreen(
                 message = error.orEmpty(),
                 onRetry = { refreshKey++ },
             )
-            menu.groups.isEmpty() && menu.todayRecommend.isEmpty() -> EmptyState("还没有菜谱，点击右上角添加第一道菜")
+            menu.groups.isEmpty() && menu.todayRecommend.isEmpty() -> EmptyState("暂无菜谱")
             else -> {
                 if (menu.todayRecommend.isNotEmpty()) {
                     RecommendSection(
@@ -299,7 +287,8 @@ private fun MenuSection(
 
 private fun menuCardHeight(item: RecipeBrief): Dp {
     val hasCover = !item.coverImage.isNullOrBlank()
-    val base = if (hasCover) 260 else 220
+    if (!hasCover) return 164.dp
+    val base = 260
     val extra = ((item.id % 3L).toInt().coerceAtLeast(0)) * 20
     return (base + extra).dp
 }

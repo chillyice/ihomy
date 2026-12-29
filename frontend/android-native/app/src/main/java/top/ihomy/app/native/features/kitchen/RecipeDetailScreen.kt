@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -48,8 +50,6 @@ import kotlinx.coroutines.launch
 import top.ihomy.app.nativeclient.LocalEnvironment
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.EpAdaptiveGrid
-import top.ihomy.app.nativeclient.core.design.EpButton
-import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
@@ -198,16 +198,24 @@ fun RecipeDetailScreen(
                 )
                 if (steps.isNotEmpty()) {
                     val resume = saved
-                    Row(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RecipeAction(if (resume == null) "开始做菜" else "继续做菜 · 第${resume.step + 1}步",
-                            Modifier.weight(1f), prominent = true) { begin(FollowStart(resume?.step ?: 0)) }
-                        if (resume != null) RecipeAction("从头开始") { restart = true }
+                    RecipeAction(
+                        if (resume == null) "开始做菜" else "继续做菜 · 第${resume.step + 1}步",
+                        Modifier.fillMaxWidth().padding(top = 12.dp), prominent = true,
+                    ) { begin(FollowStart(resume?.step ?: 0)) }
+                }
+                if (loggedIn || saved != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (loggedIn) top.ihomy.app.nativeclient.features.touch.TouchBind(
+                            "RECIPE", recipeId.toString(), Modifier.weight(1f).heightIn(min = 46.dp),
+                        )
+                        if (steps.isNotEmpty() && saved != null) RecipeAction("从头开始") { restart = true }
                     }
                 }
-                if (loggedIn) {
-                    top.ihomy.app.nativeclient.features.touch.TouchBind("RECIPE", recipeId.toString())
-                    KitchenTimerCard(recipeText = timerText?.takeIf { it.isNotBlank() })
-                }
+                if (loggedIn) KitchenTimerCard(recipeText = timerText?.takeIf { it.isNotBlank() })
                 val hasIngredients = ingredients.isNotEmpty()
                 val hasEquipment = equipment.isNotEmpty()
                 val hasSteps = steps.isNotEmpty()
@@ -285,7 +293,7 @@ private fun RecipeHeader(
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val stacked = maxWidth <= 700.dp
         val coverWidth = if (stacked) 0.dp else 280.dp
-        val coverHeight = if (stacked) 200.dp else 220.dp
+        val coverHeight = if (stacked) 164.dp else 220.dp
         val coverContent: @Composable () -> Unit = {
             Box(
                 modifier = Modifier
@@ -309,17 +317,36 @@ private fun RecipeHeader(
         }
         val infoContent: @Composable () -> Unit = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = recipe.name,
-                    color = palette.text,
-                    fontSize = 28.sp,
-                    lineHeight = 34.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(bottom = 12.dp),
-                )
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        text = recipe.name, modifier = Modifier.weight(1f),
+                        color = palette.text, fontSize = if (stacked) 24.sp else 28.sp,
+                        lineHeight = 32.sp, fontWeight = FontWeight.SemiBold,
+                    )
+                    if (canEdit) {
+                        var showing by remember(recipe.id) { mutableStateOf(false) }
+                        Box {
+                            RecipeAction("更多") { showing = true }
+                            DropdownMenu(expanded = showing, onDismissRequest = { showing = false }) {
+                                DropdownMenuItem(text = { Text("编辑菜谱") }, onClick = {
+                                    showing = false
+                                    onEdit()
+                                })
+                                DropdownMenuItem(text = { Text("删除菜谱", color = palette.danger) }, onClick = {
+                                    showing = false
+                                    onDelete()
+                                })
+                            }
+                        }
+                    }
+                }
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     MetaItem(label = "菜系", value = recipeDictText(RECIPE_CUISINES, recipe.cuisine))
@@ -352,26 +379,7 @@ private fun RecipeHeader(
                         )
                     }
                 }
-                if (canEdit) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        EpButton(
-                            text = "编辑",
-                            onClick = onEdit,
-                            kind = EpButtonKind.Default,
-                            small = true,
-                        )
-                        EpButton(
-                            text = "删除",
-                            onClick = onDelete,
-                            kind = EpButtonKind.Danger,
-                            small = true,
-                            plain = true,
-                        )
-                    }
-                }
+
             }
         }
         Column(
@@ -380,7 +388,9 @@ private fun RecipeHeader(
                 .paperSurface(palette, radius = 14)
                 .padding(16.dp),
         ) {
-            if (stacked) {
+            if (cover == null) {
+                infoContent()
+            } else if (stacked) {
                 coverContent()
                 Spacer(Modifier.height(16.dp))
                 infoContent()

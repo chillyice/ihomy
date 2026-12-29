@@ -29,16 +29,19 @@ struct KitchenTimerView: View {
 
     var body: some View {
         let palette = self.palette
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 6))
         layout {
             HStack(spacing: 5) {
                 Image(systemName: "timer")
                     .font(.system(size: 13, weight: .semibold))
-                Text("厨房计时")
-                    .font(.system(size: 13, weight: .semibold))
+                if !isMobile || typeSize.isAccessibilitySize {
+                    Text("厨房计时").font(.subheadline.weight(.semibold))
+                }
             }
             .foregroundStyle(palette.textSecondary)
-            if !typeSize.isAccessibilitySize { Spacer(minLength: isMobile ? 0 : 10) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("厨房计时")
+            if !typeSize.isAccessibilitySize && (!isMobile || untilMs > 0) { Spacer(minLength: 0) }
             if untilMs > 0 {
                 Text(remainingText)
                     .font(.title3.bold())
@@ -52,10 +55,15 @@ struct KitchenTimerView: View {
                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
             } else {
                 ForEach([3, 5, 10], id: \.self) { m in
-                    Button("\(m) 分钟") {
-                        startTimer(minutes: m)
+                    Button { startTimer(minutes: m) } label: {
+                        Text(isMobile ? "\(m)分" : "\(m) 分钟")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                            .foregroundStyle(palette.text)
+                            .background(palette.backgroundSecondary, in: RoundedRectangle(cornerRadius: 12))
                     }
-                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(m) 分钟")
                 }
             }
             Button {
@@ -65,14 +73,14 @@ struct KitchenTimerView: View {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.textSecondary)
-                    .frame(width: 32, height: 32)
+                    .frame(width: 44, height: 44)
                     .background(palette.backgroundSecondary.opacity(0.55), in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("设置厨房计时或分享菜谱")
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(palette.card, in: RoundedRectangle(cornerRadius: palette.isWarm ? 16 : 20, style: .continuous))
         .overlay(

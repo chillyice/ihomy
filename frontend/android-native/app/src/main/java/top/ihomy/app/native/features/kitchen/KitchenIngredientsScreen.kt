@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,6 +26,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,8 +71,6 @@ import top.ihomy.app.nativeclient.core.design.EpButtonKind
 import top.ihomy.app.nativeclient.core.design.EpConfirmDialog
 import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.EpField
-import top.ihomy.app.nativeclient.core.design.EpGlyph
-import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.EpInput
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
@@ -511,7 +513,7 @@ private fun IngredientsContent(onBack: () -> Unit) {
                     ToolbarRight {
                         if (loggedIn) {
                             EpButton(
-                                text = "添加素材",
+                                text = "添加食材",
                                 onClick = { openAdd() },
                                 kind = EpButtonKind.Primary,
                             )
@@ -534,7 +536,7 @@ private fun IngredientsContent(onBack: () -> Unit) {
                         ToolbarRight {
                             if (loggedIn) {
                                 EpButton(
-                                    text = "添加素材",
+                                    text = "添加食材",
                                     onClick = { openAdd() },
                                     kind = EpButtonKind.Primary,
                                 )
@@ -549,7 +551,7 @@ private fun IngredientsContent(onBack: () -> Unit) {
             loading && items.isEmpty() -> LoadingState()
             !loggedIn -> EmptyState("登录后即可查看和管理食材")
             error != null -> ErrorState(message = error.orEmpty(), onRetry = { refreshKey++ })
-            items.isEmpty() -> EmptyState(if (keyword.isBlank()) "还没有食材，点击右上角添加素材" else "没有符合条件的食材")
+            items.isEmpty() -> EmptyState(if (keyword.isBlank()) "暂无食材" else "没有符合条件的食材")
             else -> {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -576,7 +578,7 @@ private fun IngredientsContent(onBack: () -> Unit) {
     if (editorOpen) {
         val locationText = locationLabel(form.locationPath)
         EpDialog(
-            title = if (form.id != null) "编辑食材" else "添加素材",
+            title = if (form.id != null) "编辑食材" else "添加食材",
             onDismiss = { if (!saving && !uploading) editorOpen = false },
             width = 500.dp,
             footer = {
@@ -967,49 +969,36 @@ private fun IngredientBar(
     val shadowColor = if (palette.isDark) Color(0x66000000) else Color(0x0F000000)
     val quantity = item.quantityValue()
     val warn = ingredientWarnInfo(item)
+    var showActions by remember(item.id) { mutableStateOf(false) }
     val controls: @Composable () -> Unit = {
-            Row(
-                modifier = Modifier.padding(horizontal = if (compact) 0.dp else 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                CircleActionButton(
-                    glyph = null,
-                    text = "−",
-                    tint = if (quantity != null && quantity >= 1.0) palette.text2 else palette.text3,
-                    enabled = quantity != null && quantity >= 1.0 && !takingOne,
-                    onClick = onTakeOne,
-                )
-                CircleActionButton(
-                    glyph = EpGlyph.Edit,
-                    text = null,
-                    tint = palette.text2,
-                    enabled = true,
-                    onClick = onEdit,
-                )
-                CircleActionButton(
-                    glyph = EpGlyph.Delete,
-                    text = null,
-                    tint = palette.danger,
-                    enabled = true,
-                    danger = true,
-                    onClick = onDelete,
-                )
+        val canTake = quantity != null && quantity >= 1.0 && !takingOne
+        CircleActionButton("−", "取出一份", enabled = canTake, onClick = onTakeOne)
+        Box {
+            CircleActionButton("⋯", "更多食材操作") { showActions = true }
+            DropdownMenu(expanded = showActions, onDismissRequest = { showActions = false }) {
+                DropdownMenuItem(text = { Text("编辑食材") }, onClick = {
+                    showActions = false
+                    onEdit()
+                })
+                DropdownMenuItem(text = { Text("删除食材", color = palette.danger) }, onClick = {
+                    showActions = false
+                    onDelete()
+                })
             }
+        }
     }
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compact && warn != null) 158.dp else if (compact || !writable) 128.dp else 98.dp)
             .shadow(4.dp, shape, clip = false, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(shape)
             .background(palette.card, shape)
             .border(1.dp, palette.border, shape)
             .then(if (writable) Modifier.epClickable { onOpenTake() } else Modifier),
     ) {
-        val imageWidth = maxWidth * (if (compact) 0.3f else 0.3333f)
+        val imageWidth = (maxWidth * (if (compact) 0.22f else 0.25f)).coerceAtMost(156.dp)
         Row(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 96.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -1046,7 +1035,7 @@ private fun IngredientBar(
                 modifier = Modifier
                     .weight(1f)
                     .padding(
-                        horizontal = if (compact) 14.dp else 16.dp,
+                        horizontal = if (compact) 10.dp else 16.dp,
                         vertical = if (compact) 10.dp else 8.dp,
                     ),
                 verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
@@ -1114,10 +1103,17 @@ private fun IngredientBar(
                         )
                     }
                 }
-                if (compact && writable) controls()
                 if (!writable) Text("只读", fontSize = 11.sp, color = palette.text2)
             }
-            if (!compact && writable) controls()
+            if (writable) {
+                if (compact) {
+                    Column(Modifier.padding(end = 8.dp, top = 6.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        controls()
+                    }
+                } else {
+                    Row(Modifier.padding(end = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { controls() }
+                }
+            }
         }
     }
 }
@@ -1146,57 +1142,31 @@ private fun WarnBadge(info: WarnInfo) {
             text = info.text,
             color = foreground,
             fontSize = 11.sp,
-            lineHeight = 11.sp,
+            lineHeight = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false,
         )
     }
 }
 
 @Composable
 private fun CircleActionButton(
-    glyph: EpGlyph?,
-    text: String?,
-    tint: Color,
-    enabled: Boolean,
-    danger: Boolean = false,
+    text: String,
+    label: String,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val shape = CircleShape
-    val background = when {
-        danger -> palette.danger.copy(alpha = if (enabled) 0.10f else 0.05f)
-        !enabled -> palette.card2
-        else -> palette.card
-    }
-    val borderColor = if (danger) palette.danger.copy(alpha = if (enabled) 0.35f else 0.20f) else palette.border
     Box(
         modifier = Modifier
-            .size(28.dp)
-            .clip(shape)
-            .background(background, shape)
-            .border(1.dp, borderColor, shape)
-            .semantics {
-                contentDescription = when (glyph) {
-                    EpGlyph.Edit -> "编辑食材"
-                    EpGlyph.Delete -> "删除食材"
-                    else -> "取出一份"
-                }
-            }
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(if (enabled) palette.card else palette.card2)
+            .border(1.dp, palette.border, CircleShape)
+            .semantics { contentDescription = label }
             .epClickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        if (glyph != null) {
-            EpGlyphIcon(glyph = glyph, tint = tint, size = 14.dp)
-        } else {
-            Text(
-                text = text.orEmpty(),
-                color = tint,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+        Text(text = text, color = if (enabled) palette.text2 else palette.text3, fontSize = 18.sp)
     }
 }
 

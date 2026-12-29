@@ -10,10 +10,7 @@
     <!-- 首页路由:三 Tab 模式 -->
     <template v-if="isHomeRoute">
       <!-- KeepAlive 保住三个 Tab 的组件状态(筛选/输入),切换只做轻量过渡,不重新拉数据 -->
-      <div
-        class="mobile-tab-content"
-        :class="{ 'has-island-brand': showIslandBrand }"
-      >
+      <div class="mobile-tab-content" :class="{ 'has-island-brand': showIslandBrand }">
         <span v-if="iphone" ref="insetProbe" class="inset-probe" aria-hidden="true" />
         <div v-if="showIslandBrand" class="island-strip">
           <button type="button" :aria-label="'ihomy · ' + $t('common.backToTop')" @click="scrollHome">
@@ -33,12 +30,12 @@
     <!-- 子页面:顶部标题栏 + router-view(页面切换带方向感的淡入) -->
     <template v-else>
       <!-- 游戏沉浸态:页头与底栏全部收起,整屏交给游戏;返回键由左上角浮动按钮提供 -->
-      <MobileHeader v-if="!isGameRoute && (!windowHost || isMobile)" :title="pageTitle">
+      <MobileHeader v-if="!isGameRoute && !hasMealHeader && (!windowHost || isMobile)" :title="pageTitle">
         <template #right>
           <slot name="header-right" />
         </template>
       </MobileHeader>
-      <div class="mobile-sub-content" :class="{ 'is-game-stage': isGameRoute }">
+      <div class="mobile-sub-content" :class="{ 'is-game-stage': isGameRoute, 'has-meal-header': hasMealHeader }">
         <router-view v-slot="{ Component, route: childRoute }">
           <Transition :name="childRoute.meta.transition || 'mobile-page'" mode="out-in">
             <component :is="Component" :key="childRoute.path" />
@@ -237,6 +234,7 @@ const isHomeRoute = computed(() => isMobileHomePath(route.path))
 const isChatRoute = computed(() => (!props.windowHost || isMobile.value) && route.path === '/chat')
 
 // 游戏沉浸态:进游戏就收起页头/底栏,整屏让给游戏;判据是纯函数(utils/mobileNav.js)
+const hasMealHeader = computed(() => route.name === 'KitchenMeal')
 const isGameRoute = computed(() => (!props.windowHost || isMobile.value) && isMobileGamePath(route.path))
 
 // 沉浸页(阅读器/游戏等)与登录类页面不挂底栏:这些页面需要整屏或本就无站内导航
@@ -445,6 +443,10 @@ onMounted(ensureSynced)
 .mobile-sub-content {
   padding-top: var(--mobile-header-space);
   min-height: 100dvh;
+}
+/* 安排一餐自带返回、标题和同步状态，只保留系统安全区。 */
+.mobile-sub-content.has-meal-header {
+  padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
 }
 /* 游戏沉浸态:撤掉页头占位,整屏交给游戏(安全区由游戏页自身内边距处理) */
 .mobile-sub-content.is-game-stage {

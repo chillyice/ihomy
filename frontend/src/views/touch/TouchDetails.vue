@@ -1,6 +1,9 @@
 <template>
-  <div class="tt-head">
+  <div class="tt-head tt-detail-top">
     <router-link class="tt-link" to="/touch">‹ {{ t('home') }}</router-link>
+    <span v-if="card" class="tt-pill" :class="{ paused: !card.enabled }">{{
+      t(card.enabled ? 'active' : card.targets.length ? 'disabled' : 'unbound')
+    }}</span>
     <button v-if="card" class="tt-btn" @click="edit">
       <el-icon><Edit /></el-icon>{{ t('edit') }}
     </button>
@@ -9,27 +12,29 @@
     {{ t(error) }} <button class="tt-btn" @click="load">{{ t('retry') }}</button>
   </div>
   <div v-else-if="!card" class="card tt-notice">{{ t('loading') }}</div>
-  <div v-else class="tt-split">
+  <div v-else class="tt-split tt-detail">
     <div class="tt-stack">
       <section class="card tt-panel">
         <div :class="['tt-sheet', { 'tt-sticker': sticker }]">
           <TouchCover :card="card" :qr="qr" printed />
         </div>
-        <div class="tt-row tt-center">
-          <button
-            v-for="format in ['card', 'label']"
-            :key="format"
-            class="tt-link"
-            :aria-pressed="sticker === (format === 'label')"
-            @click="sticker = format === 'label'"
-          >
-            {{ t(format) }}
-          </button>
+        <div class="tt-print-actions">
+          <div class="tt-format">
+            <button
+              v-for="format in ['card', 'label']"
+              :key="format"
+              class="tt-link"
+              :aria-pressed="sticker === (format === 'label')"
+              @click="sticker = format === 'label'"
+            >
+              {{ t(format) }}
+            </button>
+          </div>
           <button class="tt-link" :disabled="!qr" @click="print">
             <el-icon><Printer /></el-icon>{{ t('pdf') }}
           </button>
         </div>
-        <p class="tt-muted">{{ t('printHint') }}</p>
+        <p class="tt-muted tt-print-hint">{{ t(sticker ? 'stickerHint' : 'printHint') }}</p>
       </section>
       <teleport to="body">
         <div v-if="qr" class="tt-paper" :class="{ 'tt-sticker': sticker }" aria-hidden="true">
@@ -39,15 +44,10 @@
     </div>
     <div class="tt-stack">
       <section class="card tt-panel">
-        <div class="tt-head tt-small">
-          <h1>{{ card.title }}</h1>
-          <span class="tt-pill" :class="{ paused: !card.enabled }">{{
-            t(card.enabled ? 'active' : card.targets.length ? 'disabled' : 'unbound')
-          }}</span>
-        </div>
-        <p v-if="route.query.saved === '1'" class="tt-feedback" role="status">{{ t('saved') }} · {{ t('savedHelp') }}</p>
+        <h1 v-if="sticker" class="tt-sticker-title">{{ card.title }}</h1>
+        <p v-if="route.query.saved === '1'" class="tt-feedback" role="status">{{ t('saved') }}</p>
         <p v-if="card.note" class="tt-note">{{ card.note }}</p>
-        <ul class="tt-list">
+        <ul v-if="card.targets.length" class="tt-list">
           <li v-for="(row, index) in card.targets" :key="index" class="tt-row">
             <span class="tt-icon" aria-hidden="true">{{ symbols[row.ref.kind] }}</span>
             <span class="tt-grow">{{ row.content ? row.content.title || t(row.ref.kind) : t('missing') }}</span>
@@ -55,9 +55,9 @@
           </li>
         </ul>
         <p v-if="stale" class="tt-feedback">{{ t('stale') }}</p>
-        <div v-if="card.enabled && !stale" class="tt-stack">
+        <div v-if="card.enabled && !stale" class="tt-stack tt-main-actions">
           <TouchScanner :code="code" />
-          <div class="tt-row">
+          <div class="tt-launch-actions">
             <router-link class="tt-btn" :to="'/n/' + code"
               ><el-icon><View /></el-icon>{{ t('open') }}</router-link
             >
@@ -67,21 +67,26 @@
         <button v-else-if="!card.targets.length || stale" class="tt-btn tt-primary" @click="edit">{{ t('change') }}</button>
         <button v-else class="tt-btn tt-primary" :disabled="saving" @click="change('ENABLE')">{{ t('enable') }}</button>
       </section>
-      <section class="card tt-panel">
-        <h2 class="section-label">{{ t('link') }}</h2>
-        <input class="tt-address" readonly :value="url" :aria-label="t('link')" @click="$event.target.select()" />
-        <div class="tt-row">
-          <button class="tt-link" @click="copy">{{ t('copy') }}</button>
-          <button class="tt-link" @click="share">{{ t('share') }}</button>
-          <a v-if="qr && !hosted" class="tt-link" :href="qr" :download="'ihomy-' + code.slice(-6) + '.png'">{{ t('download') }}</a>
-        </div>
-        <p class="tt-muted">{{ t('linkHint') }}</p>
+      <section class="card tt-panel tt-settings">
+        <details>
+          <summary>{{ t('link') }}</summary>
+          <textarea class="tt-address" readonly rows="2" :value="url" :aria-label="t('link')" @click="$event.target.select()" />
+          <div class="tt-manage-buttons">
+            <button class="tt-link" @click="copy">{{ t('copy') }}</button>
+            <button class="tt-link" @click="share">{{ t('share') }}</button>
+            <a v-if="qr && !hosted" class="tt-link" :href="qr" :download="'ihomy-' + code.slice(-6) + '.png'">{{ t('download') }}</a>
+          </div>
+          <p class="tt-muted">{{ t('linkHint') }}</p>
+        </details>
+        <details>
+          <summary>{{ t('manage') }}</summary>
+          <div class="tt-manage-buttons">
+            <button v-if="card.enabled" class="tt-link" :disabled="saving" @click="change('DISABLE')">{{ t('disable') }}</button>
+            <button v-if="card.targets.length" class="tt-link" :disabled="saving" @click="change('UNBIND')">{{ t('unbind') }}</button>
+            <button class="tt-link tt-danger" :disabled="saving" @click="change('DELETE')">{{ t('delete') }}</button>
+          </div>
+        </details>
       </section>
-      <div class="tt-row">
-        <button v-if="card.enabled" class="tt-link" :disabled="saving" @click="change('DISABLE')">{{ t('disable') }}</button>
-        <button v-if="card.targets.length" class="tt-link" :disabled="saving" @click="change('UNBIND')">{{ t('unbind') }}</button>
-        <button class="tt-link tt-danger" :disabled="saving" @click="change('DELETE')">{{ t('delete') }}</button>
-      </div>
     </div>
   </div>
 </template>

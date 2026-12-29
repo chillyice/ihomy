@@ -15,38 +15,41 @@
             <el-input v-model="form.name" maxlength="100" show-word-limit />
           </el-form-item>
 
-          <div class="form-row">
-            <el-form-item :label="$t('kitchen.coverImage')">
-              <el-upload :show-file-list="false" :before-upload="(f) => uploadFile(f, 'coverImage')" accept="image/*">
-                <img v-if="form.coverImage" :src="form.coverImage" class="cover-preview" :alt="form.name || ''" />
-                <el-button v-else size="small"
-                  ><el-icon><Plus /></el-icon> {{ $t('kitchen.coverImage') }}</el-button
-                >
-              </el-upload>
-            </el-form-item>
-          </div>
+          <details class="basic-options">
+            <summary>{{ $t('kitchen.guide.extras') }}</summary>
+            <div class="form-row">
+              <el-form-item :label="$t('kitchen.coverImage')">
+                <el-upload :show-file-list="false" :before-upload="(f) => uploadFile(f, 'coverImage')" accept="image/*">
+                  <img v-if="form.coverImage" :src="form.coverImage" class="cover-preview" :alt="form.name || ''" />
+                  <el-button v-else size="small"
+                    ><el-icon><Plus /></el-icon> {{ $t('kitchen.coverImage') }}</el-button
+                  >
+                </el-upload>
+              </el-form-item>
+            </div>
 
-          <div class="form-row-3">
-            <el-form-item :label="$t('kitchen.cuisine')">
-              <el-select v-model="form.cuisine" placeholder="—" clearable>
-                <el-option v-for="c in cuisines" :key="c" :label="dictText($t, 'recipe_cuisine', c)" :value="c" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="$t('kitchen.category')">
-              <el-select v-model="form.category" placeholder="—">
-                <el-option v-for="c in categories" :key="c" :label="dictText($t, 'recipe_category', c)" :value="c" />
-              </el-select>
-            </el-form-item>
-            <el-form-item :label="$t('kitchen.flavor')">
-              <el-select v-model="form.flavor" placeholder="—" clearable>
-                <el-option v-for="f in flavors" :key="f" :label="dictText($t, 'recipe_flavor', f)" :value="f" />
-              </el-select>
-            </el-form-item>
-          </div>
+            <div class="form-row-3">
+              <el-form-item :label="$t('kitchen.cuisine')">
+                <el-select v-model="form.cuisine" placeholder="—" clearable>
+                  <el-option v-for="c in cuisines" :key="c" :label="dictText($t, 'recipe_cuisine', c)" :value="c" />
+                </el-select>
+              </el-form-item>
+              <el-form-item :label="$t('kitchen.category')">
+                <el-select v-model="form.category" placeholder="—">
+                  <el-option v-for="c in categories" :key="c" :label="dictText($t, 'recipe_category', c)" :value="c" />
+                </el-select>
+              </el-form-item>
+              <el-form-item :label="$t('kitchen.flavor')">
+                <el-select v-model="form.flavor" placeholder="—" clearable>
+                  <el-option v-for="f in flavors" :key="f" :label="dictText($t, 'recipe_flavor', f)" :value="f" />
+                </el-select>
+              </el-form-item>
+            </div>
 
-          <el-form-item :label="$t('kitchen.description')">
-            <el-input v-model="form.description" type="textarea" :rows="2" maxlength="500" show-word-limit />
-          </el-form-item>
+            <el-form-item :label="$t('kitchen.description')">
+              <el-input v-model="form.description" type="textarea" :rows="2" maxlength="500" show-word-limit />
+            </el-form-item>
+          </details>
         </el-form>
       </div>
 
@@ -58,11 +61,17 @@
             <el-icon><Plus /></el-icon> {{ $t('kitchen.addIngredient') }}
           </el-button>
         </div>
-        <div v-for="(ing, i) in form.ingredients" :key="i" class="row-item">
+        <div v-for="(ing, i) in form.ingredients" :key="i" class="row-item food-row">
           <el-input v-model="ing.name" :placeholder="$t('kitchen.ingredientName')" />
           <el-input v-model="ing.quantity" :placeholder="$t('kitchen.ingredientQty')" style="max-width: 120px" />
           <el-input v-model="ing.unit" :placeholder="$t('kitchen.ingredientUnit')" style="max-width: 80px" />
-          <el-button type="danger" circle size="small" @click="form.ingredients.splice(i, 1)">
+          <el-button
+            type="danger"
+            circle
+            size="small"
+            :aria-label="$t('kitchen.guide.removeIngredient', { n: i + 1 })"
+            @click="form.ingredients.splice(i, 1)"
+          >
             <el-icon><Close /></el-icon>
           </el-button>
         </div>
@@ -78,17 +87,24 @@
         </div>
         <div v-for="(eq, i) in form.equipment" :key="i" class="row-item">
           <el-input v-model="eq.name" :placeholder="$t('kitchen.equipmentName')" />
-          <el-button type="danger" circle size="small" @click="form.equipment.splice(i, 1)">
+          <el-button
+            type="danger"
+            circle
+            size="small"
+            :aria-label="$t('kitchen.guide.removeEquipment', { n: i + 1 })"
+            @click="form.equipment.splice(i, 1)"
+          >
             <el-icon><Close /></el-icon>
           </el-button>
         </div>
       </div>
 
-      <section class="form-section">
-        <div class="series">
+      <section class="form-section recording">
+        <h2 class="section-label">{{ $t('kitchen.steps') }}</h2>
+        <div class="series" :class="{ active: series || failedClips.length }">
           <template v-if="!series">
-            <el-button @click="startSeries('video')">{{ $t('kitchen.guide.seriesVideo') }}</el-button>
-            <el-button @click="startSeries('audio')">{{ $t('kitchen.guide.seriesAudio') }}</el-button>
+            <el-button :icon="VideoCamera" @click="startSeries('video')">{{ $t('kitchen.guide.seriesVideo') }}</el-button>
+            <el-button :icon="Microphone" @click="startSeries('audio')">{{ $t('kitchen.guide.seriesAudio') }}</el-button>
           </template>
           <template v-else>
             <p>{{ $t('kitchen.guide.seriesHint') }}</p>
@@ -115,21 +131,20 @@
             $t('kitchen.guide.append')
           }}</el-button>
         </details>
-      </section>
-      <section class="form-section steps">
-        <h2 class="section-label">{{ $t('kitchen.steps') }}</h2>
-        <RecipeStepEditor
-          v-for="(step, i) in form.steps"
-          :key="stepId(step)"
-          v-model="form.steps[i]"
-          :number="i + 1"
-          :ingredients="form.ingredients"
-          @remove="removeStep(step)"
-          @busy="(yes) => trackUpload(step, yes)"
-        />
-        <el-button ref="addButton" class="add-step" plain :disabled="saving" @click="addStep">
-          <el-icon><Plus /></el-icon>{{ $t('kitchen.addStep') }}
-        </el-button>
+        <div class="steps">
+          <RecipeStepEditor
+            v-for="(step, i) in form.steps"
+            :key="stepId(step)"
+            v-model="form.steps[i]"
+            :number="i + 1"
+            :ingredients="form.ingredients"
+            @remove="removeStep(step)"
+            @busy="(yes) => trackUpload(step, yes)"
+          />
+          <el-button ref="addButton" class="add-step" plain :disabled="saving" @click="addStep">
+            <el-icon><Plus /></el-icon>{{ $t('kitchen.addStep') }}
+          </el-button>
+        </div>
       </section>
 
       <!-- 提交 -->
@@ -153,7 +168,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { navigateBack } from '@/utils/appBack'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Close } from '@element-plus/icons-vue'
+import { Plus, Close, VideoCamera, Microphone } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import { useUserStore } from '@/stores/user'
 import { kitchenApi, fileApi, aiApi } from '@/api'
@@ -451,7 +466,48 @@ function appendLines() {
   margin: 12px 0;
   display: grid;
   gap: 8px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.series.active {
+  grid-template-columns: minmax(0, 1fr);
+}
+.form-wrap summary {
+  padding: 10px 0;
+  min-height: 44px;
+  cursor: pointer;
+  font-weight: 550;
+  color: var(--el-color-primary);
+}
+.basic-options {
+  border-top: 1px solid var(--color-border);
+}
+.recording .section-label {
+  margin: 0 0 10px;
+}
+.recording details input[type='file'] {
+  max-width: 100%;
+}
+.form-wrap .series :deep(.el-button),
+.form-wrap .form-actions :deep(.el-button),
+.form-wrap .add-step.el-button {
+  min-height: 46px;
+  height: auto;
+  line-height: 1.35;
+  padding: 9px 8px;
+  white-space: normal;
+}
+.form-wrap :deep(.el-button > span) {
+  gap: 4px;
+}
+.section-header:only-child {
+  margin-bottom: 0;
+}
+.form-wrap .section-header .el-button {
+  min-height: 42px;
+}
+.form-wrap .row-item :deep(.el-input__wrapper),
+.form-wrap :deep(.el-form .el-input__wrapper) {
+  min-height: 42px;
 }
 .series :deep(.capture),
 .series p {
@@ -463,7 +519,7 @@ function appendLines() {
 }
 
 .form-section {
-  margin-bottom: 32px;
+  margin-bottom: 16px;
   padding: 20px;
   border-radius: 16px;
   background: var(--color-card);
@@ -503,8 +559,16 @@ function appendLines() {
 .form-wrap {
   padding-bottom: calc(68px + env(safe-area-inset-bottom));
 }
-.steps .section-label {
-  margin-top: 0;
+.food-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(56px, 22%) minmax(52px, 18%) 44px;
+}
+.food-row :deep(.el-input) {
+  max-width: none !important;
+}
+.row-item :deep(.el-button.is-circle) {
+  width: 44px;
+  height: 44px;
 }
 .form-wrap :deep(.el-textarea__inner) {
   font-size: 16px;
@@ -544,28 +608,35 @@ function appendLines() {
     grid-column: span 2;
   }
   .form-wrap {
-    padding-bottom: 0;
-  }
-  .add-step,
-  .form-actions .el-button {
-    min-height: 36px;
+    padding-bottom: 10px;
   }
   .form-actions {
-    justify-content: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    margin: 8px 0;
   }
   .form-actions .el-button {
-    flex: 1;
     margin: 0;
+    min-width: 0;
   }
   .row-item {
-    gap: 5px;
+    gap: 6px;
   }
-  .row-item :deep(.el-button) {
-    min-height: 36px;
-    min-width: 36px;
+}
+@media (max-width: 360px) {
+  .food-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
   }
-  .row-item :deep(.el-input:first-child) {
-    min-width: 30%;
+  .food-row :deep(.el-input:first-child) {
+    grid-column: 1/3;
+  }
+  .food-row :deep(.el-button) {
+    grid-column: 3;
+    grid-row: 1/3;
+    align-self: center;
+  }
+  .form-wrap .series :deep(.el-button) {
+    padding-inline: 4px;
   }
 }
 </style>

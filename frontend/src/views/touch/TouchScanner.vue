@@ -1,6 +1,6 @@
 <template>
   <div class="tt-scanner">
-    <div class="tt-row">
+    <div class="tt-scan-buttons" :class="{ 'tt-write-buttons': code }">
       <button v-if="code && !checking && !unsupported" class="tt-btn tt-primary" :disabled="busy" @click="run('write')">
         <el-icon><Connection /></el-icon>{{ t('write') }}
       </button>
@@ -10,10 +10,14 @@
       <button v-if="!code" class="tt-btn" :disabled="busy" @click="file.click()">
         <el-icon><Picture /></el-icon>{{ t('qrRead') }}
       </button>
+      <slot v-if="!code" />
       <input v-if="!code" ref="file" type="file" accept="image/*" hidden @change="fromImage" />
     </div>
-    <label v-if="!code" class="tt-forward"><input v-model="send" type="checkbox" />{{ t('sendScan') }}</label>
-    <p v-if="unsupported" class="tt-muted">{{ t('noNfc') }}</p>
+    <div v-if="!code" class="tt-scan-options">
+      <label class="tt-forward"><input v-model="send" type="checkbox" />{{ t('sendScan') }}</label>
+      <span v-if="unsupported" class="tt-muted">{{ t('noNfc') }}</span>
+    </div>
+    <p v-else-if="unsupported" class="tt-muted">{{ t('useQr') }}</p>
     <p v-if="status" role="status" class="tt-feedback">{{ t(status) }}</p>
     <el-dialog
       v-model="busy"

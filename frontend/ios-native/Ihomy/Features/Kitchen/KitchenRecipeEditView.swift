@@ -171,6 +171,17 @@ struct KitchenRecipeEditView: View {
             }
             .padding(.top, -8)
 
+            DisclosureGroup("封面、分类和简介") {
+                recipeDetails(palette)
+            }
+            .font(.subheadline.weight(.medium))
+            .tint(palette.leafInk)
+        }
+        .kitchenEditorSection(palette)
+    }
+
+    private func recipeDetails(_ palette: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
             fieldLabel("封面图", palette: palette)
             PhotosPicker(selection: $coverItem, matching: .images) {
                 if !coverImage.isEmpty {
@@ -296,7 +307,7 @@ struct KitchenRecipeEditView: View {
             }
             .padding(.top, -8)
         }
-        .kitchenEditorSection(palette)
+        .padding(.top, 8)
     }
 
     // MARK: - 用料
@@ -313,10 +324,10 @@ struct KitchenRecipeEditView: View {
                         .frame(maxWidth: .infinity)
                     TextField("用量", text: $ingredients[index].quantity)
                         .kitchenEditorInput(palette)
-                        .frame(width: isMobile ? 68 : 110)
+                        .frame(width: isMobile ? 58 : 110)
                     TextField("单位", text: $ingredients[index].unit)
                         .kitchenEditorInput(palette)
-                        .frame(width: isMobile ? 54 : 78)
+                        .frame(width: isMobile ? 50 : 78)
                     removeRowButton(palette) {
                         if ingredients.indices.contains(index) {
                             ingredients.remove(at: index)
@@ -385,7 +396,7 @@ struct KitchenRecipeEditView: View {
                 .foregroundStyle(palette.textSecondary)
                 .accessibilityLabel("删除第 \(index + 1) 步")
             }
-            TextField("写做法，或直接用下方加号录制", text: $steps[index].content, axis: .vertical)
+            TextField("写做法或点加号录制", text: $steps[index].content, axis: .vertical)
                 .lineLimit(2...8)
                 .kitchenEditorInput(palette)
             KitchenStepNotes(step: step)
@@ -406,7 +417,7 @@ struct KitchenRecipeEditView: View {
                 activeMedia = nil
                 target = StepTarget(id: index)
             } label: {
-                Label("录制或添加内容", systemImage: "plus.circle.fill")
+                Label("添加内容", systemImage: "plus.circle.fill")
                     .frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(WarmGhostButtonStyle(palette: palette))
@@ -427,12 +438,11 @@ struct KitchenRecipeEditView: View {
 
     private func footer(_ palette: ThemePalette) -> some View {
         HStack(spacing: 10) {
-            Spacer(minLength: 0)
-            Button("取消") { cancel() }
+            Button { cancel() } label: { Text("取消").frame(maxWidth: .infinity, minHeight: 34) }
             .buttonStyle(WarmGhostButtonStyle(palette: palette))
             .disabled(saving)
-            Button(saving ? "保存中…" : "保存") {
-                Task { await onSave() }
+            Button { Task { await onSave() } } label: {
+                Text(saving ? "保存中…" : "保存").frame(maxWidth: .infinity, minHeight: 34)
             }
             .buttonStyle(WarmPrimaryButtonStyle(palette: palette))
             .disabled(busy)

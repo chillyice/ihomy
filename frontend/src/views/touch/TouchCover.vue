@@ -4,10 +4,8 @@
     <div class="tt-cover-body">
       <span class="tt-glyph" aria-hidden="true">{{ card.glyph || symbols[card.targets?.[0]?.ref?.kind] || '🏷️' }}</span>
       <div>
-        <h2>{{ card.title || t('new') }}</h2>
-        <p v-if="!printed && card.targets?.length">
-          {{ card.targets.length > 1 ? t('count', { n: card.targets.length }) : t(card.targets[0].ref.kind) }}
-        </p>
+        <component :is="printed ? 'h1' : 'h2'">{{ card.title || t('new') }}</component>
+        <p v-if="!printed && subtitle">{{ subtitle }}</p>
       </div>
     </div>
     <div v-if="printed" class="tt-print-code">
@@ -27,6 +25,12 @@ import { symbols } from './model'
 import { useTouchText } from './messages'
 const { t } = useTouchText()
 const props = defineProps({ card: { type: Object, required: true }, qr: String, printed: Boolean })
+const subtitle = computed(() => {
+  const { targets, title } = props.card
+  if (!targets?.length) return ''
+  const label = targets.length > 1 ? t('count', { n: targets.length }) : t(targets[0].ref.kind)
+  return label === title?.trim() ? '' : label
+})
 const failed = ref('')
 const image = computed(() => {
   const path = props.card.targets?.[props.card.coverIndex]?.content?.cover

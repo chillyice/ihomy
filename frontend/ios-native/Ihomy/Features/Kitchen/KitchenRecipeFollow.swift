@@ -295,26 +295,34 @@ struct KitchenRecipeFollow: View {
                     Label("语音跟做", systemImage: "mic.fill").font(.title2.bold())
                     if !testing { Toggle("嘈杂模式", isOn: $speech.noisy).font(.headline) }
                     if !speech.microphone { trialPanel }
-                    Text(speech.noisy
-                         ? "开启后先读当前步骤。看到「小厨在听」时连着说「小厨，下一步」。每句都带「小厨」，关闭语音除外。"
-                         : "开启后自动朗读。看到「正在听」时直接说口令。油烟机声大或有人聊天时，可开启嘈杂模式。")
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("刚才做到哪一步了？　下一步准备什么？")
-                        Text("盐放多少？　鸡蛋什么时候放？")
-                        Text("下一步怎么做？（只预读）")
-                        Text("上一步　下一步　跳到第三步")
-                        Text("再读一遍　读用料　全部用料")
-                        Text("播放原声　播放视频")
-                        Text("开始计时　计时三分钟　还剩多久")
-                        Text("暂停计时　继续计时　取消计时")
-                        Text("停止朗读　继续朗读　关闭语音")
+                    if !testing {
+                        Text(speech.noisy
+                             ? "听到朗读结束后说“小厨，下一步”。关闭语音不用加“小厨”。"
+                             : "看到“正在听”就能说口令。厨房嘈杂时可开启嘈杂模式。")
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("上一步　下一步　再读一遍")
+                            Text("读用料　计时三分钟　关闭语音")
+                            DisclosureGroup("更多口令") {
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("刚才做到哪一步了？　下一步准备什么？")
+                                    Text("盐放多少？　鸡蛋什么时候放？")
+                                    Text("下一步怎么做？（只预读）　跳到第三步")
+                                    Text("全部用料　播放原声　播放视频")
+                                    Text("开始计时　还剩多久　暂停计时")
+                                    Text("继续计时　取消计时　停止朗读　继续朗读")
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 8)
+                            }
+                        }
+                        .font(.body.weight(.semibold))
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+                        .foregroundStyle(palette.leafInk)
+                        .background(palette.leafWash, in: RoundedRectangle(cornerRadius: 14))
+                        Text("播放时暂停收音，切到后台或 3 分钟无口令后关麦。")
+                            .font(.subheadline).foregroundStyle(palette.textSecondary)
                     }
-                    .font(.body.weight(.semibold))
-                    .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-                    .foregroundStyle(palette.leafInk)
-                    .background(palette.leafWash, in: RoundedRectangle(cornerRadius: 14))
-                    Text("计时满 30 秒，临近结束会提示下一步食材。关闭朗读后只显示备料提示。播放时暂停收音，切到后台或三分钟没有口令会关闭麦克风。")
-                    Text("系统语音服务可能联网处理语音。ihomy 不保存口令。只想听做法，可以直接点「朗读步骤」。")
+                    Text("语音服务可能联网。ihomy 不保存口令，单独朗读无需开麦。")
                         .font(.subheadline).foregroundStyle(palette.textSecondary)
                 }
                 .padding(22)

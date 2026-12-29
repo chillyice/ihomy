@@ -362,6 +362,7 @@ fun MainShell(
     // Vue 的 history.pushState 不会改变 Compose 返回栈，从大厅进入游戏时同步切换外壳。
     var webPath by remember(top) { mutableStateOf<String?>(null) }
     val routePath = webPath ?: top?.let(::routePathOf) ?: "/home"
+    val kitchenOrTouch = NativeRoutes.isKitchenOrTouch(routePath)
     val activeCode = when {
         !device.isPhone -> ""
         top == null -> shellTab
@@ -395,7 +396,7 @@ fun MainShell(
         ChatGlobalHost(
             onOpenWeb = openWeb,
             modifier = Modifier.fillMaxSize(),
-            standalone = editingPlan || top is NativeRoute.RecipeEdit || NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
+            standalone = editingPlan || kitchenOrTouch || NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
             immersive = immersive,
             routePath = routePath,
             routeName = routeName,
@@ -415,7 +416,7 @@ fun MainShell(
                             openWeb = openWeb,
                             onOpenTabEditor = { mobileTabsState.editorOpen = true },
                         )
-                        if (user != null && user.role != "OPS" && !hideTabBar && webPath == null &&
+                        if (!kitchenOrTouch && user != null && user.role != "OPS" && !hideTabBar && webPath == null &&
                             !mobileTabsState.editorOpen && !capturing && !ChatNavState.floatPanelOpen &&
                             LocalChatController.current?.callInCall != true
                         ) {
@@ -1423,7 +1424,7 @@ private fun TabletShell(
         }
         if (user != null && user.role != "OPS" && !immersive && visitorContent == null && studioWidth > 0) {
             val path = stack.lastOrNull()?.let(::routePathOf) ?: "/home"
-            WindowDeskLayer(user, modules, path, studioWidth, openWeb)
+            if (!NativeRoutes.isKitchenOrTouch(path)) WindowDeskLayer(user, modules, path, studioWidth, openWeb)
         }
     }
 }
