@@ -34,11 +34,22 @@ final class ItemLocationInfo {
             }
         }
         Map<Long,Long> inside = new HashMap<>();
+        Map<Long,Integer> facing = new HashMap<>();
         if (!cabinetIds.isEmpty()) for (Furniture f : cabinets.selectByIds(cabinetIds)) {
             FloorPlanShape shape = shapes.get(f.getRoomId());
+            if (f.getRotation() != null && f.getRotation() != 0) facing.put(f.getId(), f.getRotation());
             if (shape != null && shape.fits(f)) inside.put(f.getId(),f.getRoomId());
         }
-        return rows.stream().map(row -> describe(row,shapes,inside)).toList();
+        return rows.stream().map(row -> {
+            var result = describe(row, shapes, inside);
+            Integer angle = facing.get(id(row.get("furniture_id")));
+            if (angle != null) {
+                var point = new ItemLocations.Point(coordinate(row.get("rel_x")), coordinate(row.get("rel_y"))).turn(angle);
+                result.put("rel_x", point.x());
+                result.put("rel_y", point.y());
+            }
+            return result;
+        }).toList();
     }
 
     static boolean editable(Map<String,Object> row) {

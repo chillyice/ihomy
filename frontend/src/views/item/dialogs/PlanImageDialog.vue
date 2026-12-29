@@ -13,17 +13,22 @@
       <strong>{{ name }} · {{ floor }}F</strong><span>{{ fileName }}</span>
     </div>
     <div v-loading="rendering" class="bg-stage">
-      <img v-if="url && !rendering" :alt="$t('windowTools.bgPreview')" :src="url" />
+      <CropPage v-if="url && !rendering" :url="url" v-model="crop" :enabled="cropping && !uploading" />
       <p role="alert" v-if="failed">{{ $t('windowTools.bgInvalid') }}</p>
     </div>
     <div class="bg-tools">
       <label v-if="pages > 1"
         >{{ $t('windowTools.bgPage') }}
-        <el-input-number v-model="page" :disabled="uploading" :min="1" :max="pages" :precision="0" @change="paint" /> / {{ pages }}</label
+        <el-input-number v-model="page" :disabled="uploading" :min="1" :max="pages" :precision="0" @change="changePage" /> /
+        {{ pages }}</label
       >
+      <el-button :disabled="rendering || uploading || failed" :aria-pressed="cropping" @click="toggleCrop">{{
+        $t(cropping ? 'planStudio.restoreCrop' : 'planStudio.crop')
+      }}</el-button>
       <el-button :disabled="rendering || uploading || failed" @click="rotate">{{ $t('windowTools.bgRotate') }}</el-button>
     </div>
-    <p>{{ $t('windowTools.bgResult') }}</p>
+    <p v-if="cropping">{{ $t('planStudio.cropHint') }}</p>
+    <p v-else>{{ $t('windowTools.bgResult') }}</p>
     <template #footer>
       <el-button :disabled="uploading" @click="visible = false">{{ $t('common.cancel') }}</el-button>
       <el-button type="primary" :disabled="!url || failed || rendering" :loading="uploading" @click="save">{{
@@ -37,6 +42,19 @@ import { ref, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { itemApi } from '@/api'
+import CropPage from '../CropPage.vue'
+import { clipPage, fullPage, turnCrop } from '../planCrop'
+const cropping = ref(false),
+  crop = ref(fullPage())
+function toggleCrop() {
+  cropping.value = !cropping.value
+  crop.value = cropping.value ? { x: 0.08, y: 0.08, w: 0.84, h: 0.84 } : fullPage()
+}
+function changePage() {
+  cropping.value = false
+  crop.value = fullPage()
+  void paint()
+}
 const props = defineProps({ name: String, floor: Number })
 const emit = defineEmits(['uploaded'])
 const { t } = useI18n()
@@ -76,6 +94,8 @@ function clean() {
   pages.value = 1
   page.value = 1
   angle = 0
+  cropping.value = false
+  crop.value = fullPage()
   failed.value = false
   rendering.value = false
   uploading.value = false
@@ -124,6 +144,7 @@ async function open(file) {
   }
 }
 function rotate() {
+  crop.value = turnCrop(crop.value)
   angle = (angle + 90) % 360
   paint()
 }
@@ -176,7 +197,9 @@ async function save() {
   const id = paintId
   uploading.value = true
   try {
-    const data = await itemApi.uploadImage(new File([blob], 'floor-plan.png', { type: 'image/png' }))
+    const output = await clipPage(blob, crop.value)
+    if (id !== paintId || level !== props.floor) return
+    const data = await itemApi.uploadImage(new File([output], 'floor-plan.png', { type: 'image/png' }))
     if (id !== paintId || level !== props.floor) return
     if (!data?.url) throw Error('upload')
     emit('uploaded', data.url, (ok) => {
@@ -200,12 +223,7 @@ onBeforeUnmount(clean)
   border: 1px solid var(--color-border);
   border-radius: 12px;
   overflow: hidden;
-  padding: 5px;
-}
-.bg-stage img {
-  width: 100%;
-  height: min(38dvh, 380px);
-  object-fit: contain;
+  padding: 8px;
 }
 .bg-tools,
 .bg-info {

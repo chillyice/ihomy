@@ -43,7 +43,12 @@ public class FamilyAiConfigService {
 
     /** 解析后的生效模型快照(apiKey/secretKey 为原文/ENC 原样,解密延迟到出站前;type=LOCAL 时 base/apiKey/model 为空) */
     public record AiConfig(String baseUrl, String apiKey, String model, Integer timeoutMs, String type,
-                           String provider, String secretKey) {
+                           String provider, String secretKey, Integer chatRounds, Integer chatMaxTokens, Double chatTemperature,
+                           String chatProtocol, String chatThinking, String chatEffort) {
+        public AiConfig(String baseUrl, String apiKey, String model, Integer timeoutMs, String type,
+                        String provider, String secretKey) {
+            this(baseUrl, apiKey, model, timeoutMs, type, provider, secretKey, null, null, null, "CHAT", "DEFAULT", "MEDIUM");
+        }
     }
 
     // ---------- 功能解析 ----------
@@ -91,7 +96,16 @@ public class FamilyAiConfigService {
                 m.getTimeoutMs() != null ? m.getTimeoutMs() : DEFAULT_TIMEOUT_MS,
                 m.getType(),
                 m.getProvider() == null || m.getProvider().isBlank() ? AiConst.PROVIDER_OPENAI : m.getProvider(),
-                m.getSecretKey());
+                m.getSecretKey(), m.getChatRounds(), m.getChatMaxTokens(), m.getChatTemperature(),
+                m.getChatProtocol(), m.getChatThinking(), m.getChatEffort());
+    }
+
+    AiConfig probeConfig(Long familyId, Long id) {
+        var m = requireModel(id, familyId);
+        var config = toConfig(m);
+        if (!AiConst.TYPE_LLM.equals(m.getType()) || !isAvailable(config))
+            throw new BizException(ResultCode.BAD_REQUEST, "请先保存完整的语言模型配置");
+        return config;
     }
 
     private AiConfig empty() {
@@ -144,6 +158,12 @@ public class FamilyAiConfigService {
         o.put("baseUrl", nullToEmpty(m.getBaseUrl()));
         o.put("model", nullToEmpty(m.getModel()));
         o.put("timeoutMs", m.getTimeoutMs());
+        o.put("chatRounds", m.getChatRounds());
+        o.put("chatMaxTokens", m.getChatMaxTokens());
+        o.put("chatTemperature", m.getChatTemperature());
+        o.put("chatProtocol", m.getChatProtocol() == null ? "CHAT" : m.getChatProtocol());
+        o.put("chatThinking", m.getChatThinking() == null ? "DEFAULT" : m.getChatThinking());
+        o.put("chatEffort", m.getChatEffort() == null ? "MEDIUM" : m.getChatEffort());
         o.put("apiKeySet", notBlank(m.getApiKey()));
         o.put("secretKeySet", notBlank(m.getSecretKey()));
         o.put("sortOrder", m.getSortOrder());
@@ -186,8 +206,42 @@ public class FamilyAiConfigService {
         } else {
             m.setProvider(AiConst.PROVIDER_OPENAI);
         }
-        applyField(m::setBaseUrl, body.get("baseUrl"));
+        if (body.containsKey("baseUrl")) applyField(m::setBaseUrl, body.get("baseUrl"));
         if (body.get("timeoutMs") != null) m.setTimeoutMs(parseTimeout(body.get("timeoutMs")));
+        if (AiConst.TYPE_LLM.equals(m.getType())) {
+            if (body.containsKey("chatProtocol")) {
+                String value = body.get("chatProtocol");
+                if (value == null || !Set.of("CHAT", "RESPONSES", "ANTHROPIC", "QWEN", "DEEPSEEK").contains(value))
+                    throw new BizException(ResultCode.BAD_REQUEST, "聊天协议无效");
+                m.setChatProtocol(value);
+            }
+            if (body.containsKey("chatThinking")) {
+                String value = body.get("chatThinking");
+                if (value == null || !Set.of("DEFAULT", "OFF", "ON").contains(value))
+                    throw new BizException(ResultCode.BAD_REQUEST, "思考模式无效");
+                m.setChatThinking(value);
+            }
+            if (body.containsKey("chatEffort")) {
+                String value = body.get("chatEffort");
+                if (value == null || !Set.of("LOW", "MEDIUM", "HIGH").contains(value))
+                    throw new BizException(ResultCode.BAD_REQUEST, "推理等级无效");
+                m.setChatEffort(value);
+            }
+            if (body.containsKey("chatRounds")) m.setChatRounds(
+                    chatOption(body.get("chatRounds"), 0, 12, Integer::valueOf));
+            if (body.containsKey("chatMaxTokens")) m.setChatMaxTokens(
+                    chatOption(body.get("chatMaxTokens"), 1, 32768, Integer::valueOf));
+            if (body.containsKey("chatTemperature")) m.setChatTemperature(
+                    chatOption(body.get("chatTemperature"), 0, 2, Double::valueOf));
+            AiChatProtocol.request(toConfig(m),List.of());
+        } else {
+            m.setChatRounds(null);
+            m.setChatMaxTokens(null);
+            m.setChatTemperature(null);
+            m.setChatProtocol("CHAT");
+            m.setChatThinking("DEFAULT");
+            m.setChatEffort("MEDIUM");
+        }
         if (body.get("sortOrder") != null) m.setSortOrder(parseIntOr(body.get("sortOrder"), 0));
         applySecret(m::setApiKey, body.get("apiKey"));
         applySecret(m::setSecretKey, body.get("secretKey"));
@@ -338,6 +392,17 @@ public class FamilyAiConfigService {
         if (s == null) return null;
         String v = s.trim();
         return v.isEmpty() ? null : v;
+    }
+
+    static <T extends Number> T chatOption(String raw, int min, int max, java.util.function.Function<String,T> parse) {
+        if (raw == null || raw.isBlank()) return null;
+        try {
+            T value = parse.apply(raw.trim());
+            if (value.doubleValue() >= min && value.doubleValue() <= max) return value;
+        } catch (NumberFormatException ignored) {
+            // Use the same validation message for invalid syntax and range.
+        }
+        throw new BizException(ResultCode.BAD_REQUEST, "聊天参数取值范围为 " + min + "–" + max);
     }
 
     private Integer parseTimeout(String t) {

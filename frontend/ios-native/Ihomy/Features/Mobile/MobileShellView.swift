@@ -5,15 +5,18 @@ import UIKit
 /// - 根页只有 home / more / me 三 Tab,保留各自状态(对应 KeepAlive);
 /// - 其余入口统一压入 `router.mobilePath`,固定页头 + 底部五格常驻(游戏沉浸/登录类除外);
 /// - 底栏五格由 `MobileTabsStore` 解析,拍摄键按 `utils/quickCapture.js` 直调系统相机;
-/// - 离开根页时 `activeTab` 回落 home(与 Web 路由 watch 一致),返回后落到首页。
+/// - 详情返回原根页，再点当前根页回到顶部。
 struct MobileShellView: View {
     @Environment(AppEnvironment.self) private var env
 
     @AppStorage(MobileLocale.storageKey) private var storedLocale = ""
-    @State private var activeRoot = "home"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.chatDockInset) private var chatDockInset
+    private var activeRoot: String { env.router.mobileRoot }
     @State private var visitedRoots: Set<String> = ["home"]
     @State private var capturingQuick = false
     @State private var cameraPresented = false
+    @State private var morePull = MobileMorePull()
     @State private var scrollCoordinator = MobileScrollCoordinator()
 
     private var currentRoute: NativeRoute? {
@@ -106,6 +109,7 @@ struct MobileShellView: View {
             VStack(spacing: 0) {
                 NavigationStack(path: $router.mobilePath) {
                     rootWithBrand(palette: palette)
+                        .id(env.session.familyScopeKey)
                         .ihomyRouteDestinations()
                         .toolbar(.hidden, for: .navigationBar)
                 }
@@ -127,6 +131,7 @@ struct MobileShellView: View {
                         items: tabs,
                         activeCode: activeCode,
                         capturing: capturingQuick,
+                        pull: morePull,
                         onPick: handleTabPick,
                         onEdit: { env.mobileTabs.openEditor() }
                     )
@@ -136,7 +141,9 @@ struct MobileShellView: View {
             if showTabBar && !capturingQuick && !cameraPresented && !env.mobileTabs.editorOpen &&
                 env.session.isLoggedIn && env.session.user?.role != "OPS" && env.hostedPath == nil {
                 let page = currentRoute == nil ? "/" + activeRoot : currentWebPath
-                if !WebRouteResolver.isKitchenOrTouch(page) && WindowSeat.allowsMobileShelf(page) {
+                // 从双栏转入单栏时，内嵌相册仍用列表路由。与直接打开详情一样，照片菜单优先。
+                let photoPanel = currentRoute == .album && env.router.albumPanel != nil
+                if !photoPanel && !WebRouteResolver.isKitchenOrTouch(page) && WindowSeat.allowsMobileShelf(page) {
                     MobileWindowDesk(path: page)
                         .padding(.top, 102)
                         .padding(.bottom, MobileChromeMetrics.tabBarHeight + 76)
@@ -157,6 +164,8 @@ struct MobileShellView: View {
                             Circle().strokeBorder(palette.card.opacity(0.55), lineWidth: 1)
                         )
                         .shadow(color: Color.black.opacity(0.16), radius: 10, x: 0, y: 4)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("返回")
@@ -179,8 +188,10 @@ struct MobileShellView: View {
                     MobileBackToTopButton {
                         scrollActiveRootToTop()
                     }
-                    .padding(.trailing, 24)
-                    .padding(.bottom, MobileChromeMetrics.tabBarHeight + MobileChromeMetrics.backToTopBottomGap)
+                    .padding(.trailing, chatDockInset > 0 ? 64 : 24)
+                    .padding(.bottom, chatDockInset > 0
+                        ? ChatDockPosition.mobileBottom - MobileChromeMetrics.backToTopSize + 1
+                        : MobileChromeMetrics.tabBarHeight + MobileChromeMetrics.backToTopBottomGap)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .transition(
                         .asymmetric(
@@ -191,14 +202,16 @@ struct MobileShellView: View {
                     .zIndex(12)
                 }
             }
-            .animation(.easeOut(duration: 0.2), value: showBackToTop)
-
-            // Web InstallPrompt:固定在底部、z-action,高于回顶按钮/提示条。
-            MobileInstallPrompt()
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .zIndex(30)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: showBackToTop)
+            // 原生客户端已安装，添加到主屏幕的引导只留给浏览器。
         }
         .environment(\.locale, Locale(identifier: activeLocaleIdentifier))
+        .overlay {
+            if showTabBar { MobileMorePanel(pull: morePull) }
+        }
+        .onChange(of: currentWebPath) { _, _ in
+            if morePull.phase == .open { morePull.close() }
+        }
         .preference(key: AutomaticDisplayRootKey.self, value: activeRoot)
         .sheet(isPresented: $mobileTabs.editorOpen) {
             MobileTabEditorView()
@@ -222,6 +235,7 @@ struct MobileShellView: View {
             scrollCoordinator.activeRoot = activeRoot
         }
         .onChange(of: activeRoot) { _, next in
+            visitedRoots.insert(next)
             scrollCoordinator.activeRoot = next
         }
         .task {
@@ -229,16 +243,12 @@ struct MobileShellView: View {
         }
         .onChange(of: env.session.familyScopeKey) { oldValue, newValue in
             guard oldValue != newValue else { return }
+            morePull = MobileMorePull()
             env.resetMobileSessionCaches()
             switchRoot("home")
             Task { await loadMobileTabs() }
         }
-        .onChange(of: router.mobilePath) { _, next in
-            // Web: 离开 `/home` 路由时 activeTab 回落 home,返回后显示「家人动态」。
-            if !next.isEmpty {
-                switchRoot("home", keepStack: true)
-            }
-        }
+
     }
 
     // MARK: - 根页三 Tab(保留状态)
@@ -259,17 +269,17 @@ struct MobileShellView: View {
     @ViewBuilder
     private func rootTabs(palette: ThemePalette) -> some View {
         ZStack {
-            if visitedRoots.contains("home") {
+            if activeRoot == "home" || visitedRoots.contains("home") {
                 rootTab(isActive: activeRoot == "home") {
-                    MobileHomeFeedView()
+                    MobileHomeFeedView(onOpenAll: { switchRoot("more") })
                 }
             }
-            if visitedRoots.contains("more") {
+            if activeRoot == "more" || visitedRoots.contains("more") {
                 rootTab(isActive: activeRoot == "more") {
                     MobileMoreGridView()
                 }
             }
-            if visitedRoots.contains("me") {
+            if activeRoot == "me" || visitedRoots.contains("me") {
                 rootTab(isActive: activeRoot == "me") {
                     MobileMeView()
                 }
@@ -297,15 +307,15 @@ struct MobileShellView: View {
             .accessibilityHidden(!isActive)
     }
 
-    private func switchRoot(_ code: String, keepStack: Bool = false) {
-        if !keepStack && !env.router.mobilePath.isEmpty {
+    private func switchRoot(_ code: String) {
+        if !env.router.mobilePath.isEmpty {
             env.router.openMobile(nil)
         }
         visitedRoots.insert(code)
         scrollCoordinator.activeRoot = code
         if activeRoot != code {
-            withAnimation(.easeOut(duration: 0.18)) {
-                activeRoot = code
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                env.router.mobileRoot = code
             }
         }
     }
@@ -325,7 +335,8 @@ struct MobileShellView: View {
             return
         }
         if let shell = item.shellTab {
-            switchRoot(shell)
+            if shell == activeRoot && env.router.mobilePath.isEmpty { scrollActiveRootToTop() }
+            else { switchRoot(shell) }
             return
         }
         guard !item.path.isEmpty else { return }

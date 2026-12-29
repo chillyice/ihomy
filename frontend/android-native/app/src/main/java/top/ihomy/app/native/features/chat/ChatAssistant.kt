@@ -1130,7 +1130,7 @@ private fun assistantInline(text: String, palette: Palette): AnnotatedString {
 }
 
 @Composable
-private fun AssistantMarkdown(content: String, palette: Palette) {
+internal fun AssistantMarkdown(content: String, palette: Palette) {
     val blocks = remember(content) { parseAssistantMarkdown(content) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         blocks.forEach { block ->

@@ -3,18 +3,20 @@
   <div class="page">
     <Breadcrumb :items="[{ label: $t('iot.title') }]" />
 
-    <PageToolbar>
-      <div class="tb-left">
-        <el-input v-model="keyword" size="small" clearable style="width: 220px" :placeholder="$t('iot.search')">
-          <template #prefix
-            ><el-icon><Search /></el-icon
-          ></template>
-        </el-input>
-      </div>
-      <div class="tb-right">
-        <el-button size="small" :loading="loading" @click="load">{{ $t('iot.refresh') }}</el-button>
-        <el-button v-if="canManage" size="small" @click="openManage">{{ $t('iot.manageBtn') }}</el-button>
-        <el-button v-if="canManage" size="small" type="primary" @click="openConfig">{{ $t('iot.setup') }}</el-button>
+    <PageToolbar :min-pin-width="560">
+      <div class="iot-tools">
+        <div class="tb-left">
+          <el-input v-model="keyword" size="small" clearable :aria-label="$t('iot.search')" :placeholder="$t('iot.search')">
+            <template #prefix
+              ><el-icon><Search /></el-icon
+            ></template>
+          </el-input>
+        </div>
+        <div class="tb-right">
+          <el-button size="small" :loading="loading" @click="load">{{ $t('iot.refresh') }}</el-button>
+          <el-button v-if="canManage" size="small" @click="openManage">{{ $t('iot.manageBtn') }}</el-button>
+          <el-button v-if="canManage" size="small" type="primary" @click="openConfig">{{ $t('iot.setup') }}</el-button>
+        </div>
       </div>
     </PageToolbar>
 
@@ -161,38 +163,71 @@
     </el-dialog>
 
     <!-- 管理设备:改名 / 分组 / 是否展示 -->
-    <el-dialog v-model="manage.visible" append-to-body :title="$t('iot.manage.title')" width="680px">
-      <div class="iot-hint">{{ $t('iot.manage.hint') }}</div>
-      <el-table :data="devices" size="small">
-        <el-table-column :label="$t('iot.manage.name')" min-width="160">
-          <template #default="{ row }">
-            <el-input v-model="row.name" size="small" @change="saveDevice(row)" />
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('iot.manage.room')" min-width="130">
-          <template #default="{ row }">
-            <el-input v-model="row.room" size="small" clearable :placeholder="$t('iot.manage.roomPlaceholder')" @change="saveDevice(row)" />
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('iot.manage.visibility')" width="130">
-          <template #default="{ row }">
+    <el-dialog v-model="manage.visible" append-to-body :title="$t('iot.manage.title')" width="min(820px, 96vw)">
+      <div class="iot-hint">{{ $t('iot.manage.hint') }} {{ $t('planStudio.deviceNameReview') }}</div>
+      <el-input
+        v-model="manage.query"
+        class="manage-find"
+        :prefix-icon="Search"
+        clearable
+        :aria-label="$t('planStudio.deviceFilter')"
+        :placeholder="$t('planStudio.deviceFilter')"
+      />
+      <div class="manage-list">
+        <div v-for="row in matchingDevices" :key="row.id" class="manage-row" role="group" :aria-label="row.name + ' · ' + row.entityId">
+          <label class="manage-name">
+            <span>{{ $t('iot.manage.name') }}</span>
+            <el-input
+              v-model="manage.edits[row.id].name"
+              maxlength="100"
+              :aria-label="$t('iot.manage.name') + ' · ' + row.entityId"
+              @change="(v) => saveDevice(row, { name: v })"
+            />
+            <small :title="row.entityId">{{ row.entityId }}</small>
+          </label>
+          <label>
+            <span>{{ $t('iot.manage.room') }}</span>
+            <el-input
+              v-model="manage.edits[row.id].room"
+              maxlength="50"
+              clearable
+              :aria-label="$t('iot.manage.room') + ' · ' + row.name"
+              :placeholder="$t('iot.manage.roomPlaceholder')"
+              @change="(v) => saveDevice(row, { room: v })"
+            />
+          </label>
+          <label>
+            <span>{{ $t('iot.manage.visibility') }}</span>
             <el-select
               :model-value="row.visibility || 'FAMILY'"
-              size="small"
-              style="width: 100%"
+              :aria-label="$t('iot.manage.visibility') + ' · ' + row.name"
               @change="(v) => saveDevice(row, { visibility: v })"
             >
               <el-option value="FAMILY" :label="$t('iot.manage.visibilityFamily')" />
               <el-option value="PRIVATE" :label="$t('iot.manage.visibilityOwner')" />
             </el-select>
-          </template>
-        </el-table-column>
-        <el-table-column :label="$t('iot.manage.show')" width="90">
-          <template #default="{ row }">
-            <el-switch :model-value="row.enabled" @change="(v) => saveDevice(row, { enabled: v })" />
-          </template>
-        </el-table-column>
-      </el-table>
+          </label>
+          <div class="manage-plan">
+            <router-link
+              v-if="row.enabled && row.canPlace && !pending.has(row.id)"
+              :to="{ path: '/item', query: { view: '3d', device: String(row.id) } }"
+              :aria-label="$t('planStudio.deviceLink') + ' · ' + row.name"
+            >
+              <PlanGlyph name="cube" />{{ $t('planStudio.deviceLink') }}
+            </router-link>
+            <small v-else-if="pending.has(row.id)" role="status">{{ $t('common.loading') }}</small>
+          </div>
+          <div class="manage-show">
+            <span>{{ $t('iot.manage.show') }}</span>
+            <el-switch
+              :model-value="row.enabled"
+              :aria-label="$t('iot.manage.show') + ' · ' + row.name"
+              @change="(v) => saveDevice(row, { enabled: v })"
+            />
+          </div>
+        </div>
+        <el-empty v-if="!matchingDevices.length" :description="$t('planStudio.noMatch')" :image-size="60" />
+      </div>
     </el-dialog>
 
     <!-- 接入配置 -->
@@ -230,7 +265,7 @@
 
 <script setup>
 // 智能家居中控:读数/开关来自家里的 Home Assistant(后端每分钟同步),控制由 HA 执行后回写
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -238,6 +273,7 @@ import { iotApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
+import PlanGlyph from '../item/PlanGlyph.vue'
 import { formatDateTime } from '@/utils/datetime'
 
 const { t } = useI18n()
@@ -255,7 +291,19 @@ const devices = ref([])
 const cfg = reactive({ configured: false, baseUrl: '', hasToken: false, enabled: true, lastSyncAt: null, lastError: null, deviceCount: 0 })
 const cfgForm = reactive({ baseUrl: '', token: '', enabled: true })
 const cfgDlg = reactive({ visible: false })
-const manage = reactive({ visible: false })
+const manage = reactive({ visible: false, query: '', edits: {} })
+function resetEdits() {
+  manage.edits = Object.fromEntries(devices.value.map((d) => [d.id, { name: d.name || '', room: d.room || '' }]))
+}
+const pending = reactive(new Map())
+const matchingDevices = computed(() => {
+  const q = manage.query.trim().toLowerCase()
+  return q ? devices.value.filter((d) => [d.name, d.room, d.entityId].some((v) => v?.toLowerCase().includes(q))) : devices.value
+})
+let epoch = 0,
+  listSeq = 0,
+  historySeq = 0,
+  configSeq = 0
 const hist = reactive({ visible: false, device: null, hours: 24, points: [], loading: false })
 
 const SWITCHABLE = new Set(['switch', 'light', 'fan', 'humidifier', 'input_boolean'])
@@ -338,44 +386,61 @@ const shape = computed(() => {
 })
 
 const load = async () => {
+  const turn = ++listSeq
   loading.value = true
   try {
-    devices.value = (await iotApi.devices()) || []
-    if (canManage.value) {
-      try {
-        Object.assign(cfg, await iotApi.config())
-      } catch {
-        /* 配置读不到就按现状渲染,不打断设备列表 */
-      }
-    }
+    const [rows, config] = await Promise.all([iotApi.devices(), canManage.value ? iotApi.config().catch(() => null) : null])
+    if (turn !== listSeq) return
+    devices.value = rows || []
+    resetEdits()
+    if (config && canManage.value) Object.assign(cfg, config)
   } finally {
-    loading.value = false
+    if (turn === listSeq) loading.value = false
   }
 }
 
 // 控制:后端回的是控制后的设备行,原地替换卡片状态(失败由请求层统一提示)
 const control = async (d, service, data) => {
+  const session = epoch
   busyId.value = d.id
   try {
     const fresh = await iotApi.control({ entityId: d.entityId, service, data })
+    if (session !== epoch) return
     const i = devices.value.findIndex((x) => x.id === d.id)
     if (i >= 0) devices.value[i] = fresh
-    else devices.value.push(fresh)
+    else if (!manage.visible) devices.value.push(fresh)
   } finally {
-    busyId.value = null
+    if (session === epoch) busyId.value = null
   }
 }
 
-const saveDevice = async (row, extra) => {
-  try {
-    Object.assign(row, await iotApi.updateDevice(row.id, { name: row.name, room: row.room, ...extra }))
-    ElMessage.success(t('iot.manage.saved'))
-  } catch {
-    await load()
-  }
+// 同一设备按修改顺序提交，每次只写本次改变的字段。账号切换后旧队列不能带着新身份继续。
+const saveDevice = (row, change) => {
+  const session = epoch
+  const task = (pending.get(row.id) || Promise.resolve())
+    .then(async () => {
+      if (session !== epoch || !canManage.value) return
+      try {
+        const updated = await iotApi.updateDevice(row.id, change)
+        if (session !== epoch) return
+        const current = devices.value.find((d) => d.id === row.id)
+        if (current) Object.assign(current, updated)
+        const editor = manage.edits[row.id]
+        if (editor) for (const key of ['name', 'room']) if (key in change && editor[key] === change[key]) editor[key] = updated[key] || ''
+        if (pending.get(row.id) === task) ElMessage.success(t('iot.manage.saved'))
+      } catch {
+        if (session === epoch && pending.get(row.id) === task) await load().catch(() => {})
+      }
+    })
+    .finally(() => {
+      if (pending.get(row.id) === task) pending.delete(row.id)
+    })
+  pending.set(row.id, task)
 }
 
 const openManage = () => {
+  resetEdits()
+  manage.query = keyword.value
   manage.visible = true
 }
 
@@ -388,19 +453,24 @@ const openHistory = (d) => {
 
 const loadHistory = async () => {
   if (!hist.device) return
+  const turn = ++historySeq
+  hist.points = []
   hist.loading = true
   try {
-    hist.points = (await iotApi.history(hist.device.id, hist.hours)) || []
+    const points = await iotApi.history(hist.device.id, hist.hours)
+    if (turn === historySeq) hist.points = points || []
   } finally {
-    hist.loading = false
+    if (turn === historySeq) hist.loading = false
   }
 }
 
 const openConfig = async () => {
+  const turn = ++configSeq
   cfgDlg.visible = true
   cfgForm.token = ''
   try {
     const v = await iotApi.config()
+    if (turn !== configSeq) return
     Object.assign(cfg, v)
     cfgForm.baseUrl = v.baseUrl || ''
     cfgForm.enabled = v.enabled !== false
@@ -410,46 +480,226 @@ const openConfig = async () => {
 }
 
 const onSaveCfg = async () => {
+  const session = epoch
   saving.value = true
   try {
-    Object.assign(cfg, await iotApi.saveConfig({ baseUrl: cfgForm.baseUrl, token: cfgForm.token, enabled: cfgForm.enabled }))
+    const next = await iotApi.saveConfig({ baseUrl: cfgForm.baseUrl, token: cfgForm.token, enabled: cfgForm.enabled })
+    if (session !== epoch) return
+    Object.assign(cfg, next)
     cfgForm.token = ''
     cfgDlg.visible = false
     ElMessage.success(t('common.saveSuccess'))
     await load()
   } finally {
-    saving.value = false
+    if (session === epoch) saving.value = false
   }
 }
 
 // 先测连通再保存:令牌留空表示沿用已保存的那把
 const onTest = async () => {
+  const session = epoch
   testing.value = true
   try {
     const r = await iotApi.test({ baseUrl: cfgForm.baseUrl, token: cfgForm.token })
+    if (session !== epoch) return
     if (r.ok) {
       ElMessage.success(`${t('iot.config.testOk')}${r.locationName ? ': ' + r.locationName : ''}${r.version ? ' (' + r.version + ')' : ''}`)
     } else {
       ElMessage.error(r.message || t('iot.config.testFail'))
     }
   } finally {
-    testing.value = false
+    if (session === epoch) testing.value = false
   }
 }
 
 const onRemoveCfg = async () => {
+  const session = epoch
   await ElMessageBox.confirm(t('iot.config.removeConfirm'), t('iot.config.remove'), { type: 'warning', closeOnClickModal: true })
+  if (session !== epoch || !canManage.value) return
   await iotApi.removeConfig()
+  if (session !== epoch) return
   Object.assign(cfg, { configured: false, baseUrl: '', hasToken: false, lastSyncAt: null, lastError: null, deviceCount: 0 })
   cfgDlg.visible = false
   ElMessage.success(t('common.deleted'))
   await load()
 }
 
-onMounted(load)
+function invalidate() {
+  epoch++
+  listSeq++
+  historySeq++
+  configSeq++
+  pending.clear()
+}
+watch(
+  () => [userStore.isLoggedIn, userStore.userInfo?.id, userStore.userInfo?.familyId, userStore.userInfo?.role, canManage.value].join('/'),
+  () => {
+    invalidate()
+    devices.value = []
+    cfgDlg.visible = manage.visible = hist.visible = false
+    manage.edits = {}
+    keyword.value = manage.query = ''
+    hist.device = busyId.value = null
+    hist.points = []
+    loading.value = testing.value = saving.value = hist.loading = false
+    Object.assign(cfgForm, { baseUrl: '', token: '', enabled: true })
+    Object.assign(cfg, {
+      configured: false,
+      baseUrl: '',
+      hasToken: false,
+      enabled: true,
+      lastSyncAt: null,
+      lastError: null,
+      deviceCount: 0,
+    })
+    if (userStore.isLoggedIn) void load()
+  },
+  { immediate: true },
+)
+onBeforeUnmount(invalidate)
 </script>
 
 <style scoped>
+.iot-tools {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 260px) auto;
+  justify-content: space-between;
+  gap: 10px;
+}
+.iot-tools .tb-left {
+  min-width: 0;
+}
+.iot-tools .tb-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.iot-tools .tb-right .el-button {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .iot-tools .tb-right .el-button,
+  .iot-tools .tb-left :deep(.el-input__wrapper) {
+    height: 44px;
+    min-width: 44px;
+  }
+}
+@media (max-width: 528px) {
+  .iot-tools {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .iot-tools .tb-left,
+  .iot-tools .tb-right {
+    width: 100%;
+  }
+  .iot-tools .tb-right .el-button {
+    flex: 1;
+    padding-inline: 6px;
+  }
+}
+.manage-find {
+  margin: 12px 0 4px;
+}
+.manage-list {
+  max-height: min(57dvh, 590px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.manage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(128px, 1fr) minmax(105px, 0.7fr) 64px;
+  align-items: start;
+  gap: 12px;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.manage-row label,
+.manage-show {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+  color: var(--el-text-color-regular);
+  font-size: 12px;
+}
+.manage-row small {
+  color: var(--el-text-color-secondary);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.manage-show {
+  justify-items: center;
+}
+.manage-plan {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 16px;
+}
+.manage-plan a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  gap: 6px;
+  padding: 0 6px;
+  color: var(--color-brand);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  font-size: 13px;
+  border-radius: 10px;
+}
+.manage-plan a:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--color-brand) 10%, transparent);
+}
+.manage-plan svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+@media (max-width: 760px) {
+  .manage-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding: 14px 1px;
+  }
+  .manage-name {
+    grid-column: 1/-1;
+  }
+  .manage-plan {
+    margin: 0;
+    justify-content: start;
+  }
+  .manage-show {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 44px;
+    gap: 8px;
+  }
+  .manage-row :deep(.el-input__wrapper),
+  .manage-row :deep(.el-select__wrapper),
+  .manage-find :deep(.el-input__wrapper),
+  .manage-show :deep(.el-switch) {
+    min-height: 44px;
+    height: 44px;
+  }
+  .manage-plan a {
+    background: color-mix(in srgb, var(--color-brand) 8%, transparent);
+    padding: 0 9px;
+  }
+}
+@media (max-height: 500px) {
+  .manage-list {
+    max-height: 45dvh;
+  }
+}
 .iot-empty {
   padding: 56px 24px;
   text-align: center;

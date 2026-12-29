@@ -10,6 +10,8 @@
         role="menu"
         :style="{ left: pos.x + 'px', top: pos.y + 'px' }"
         @pointerdown.stop
+        @focusout="onFocusOut"
+        @keydown="moveListFocus($event, '.lpm-item')"
       >
         <button v-for="it in items" :key="it.key" type="button" class="lpm-item" :class="it.type" role="menuitem" @click="pick(it)">
           {{ it.label }}
@@ -22,6 +24,8 @@
 <script setup>
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import { moveListFocus } from '@/utils/listNavigation'
+
 const props = defineProps({
   visible: { type: Boolean, default: false },
   x: { type: Number, default: 0 },
@@ -33,9 +37,14 @@ const emit = defineEmits(['update:visible', 'select'])
 const menuRef = ref(null)
 const pos = ref({ x: 0, y: 0 })
 
+let trigger, triggerRect
 const close = () => emit('update:visible', false)
+const onFocusOut = (event) => {
+  if (event.relatedTarget && !menuRef.value?.contains(event.relatedTarget)) close()
+}
 
 const pick = (it) => {
+  trigger?.focus?.({ preventScroll: true })
   close()
   emit('select', it)
 }
@@ -53,7 +62,9 @@ const place = () => {
 const onKeydown = (e) => {
   if (e.key === 'Escape') {
     e.stopPropagation()
+    e.preventDefault()
     close()
+    trigger?.focus?.({ preventScroll: true })
   }
 }
 
@@ -62,18 +73,29 @@ const onDocPointerDown = (e) => {
   close()
 }
 
-const onScroll = () => close()
+const onScroll = (event) => {
+  if (menuRef.value?.contains(event.target)) return
+  // 键盘聚焦会先移动列表，滚动事件有时在菜单打开后才送达。锚点没动就保留菜单。
+  if (triggerRect && trigger?.isConnected) {
+    const rect = trigger.getBoundingClientRect()
+    if (rect.left === triggerRect.left && rect.top === triggerRect.top) return
+    if (menuRef.value?.contains(document.activeElement)) trigger.focus({ preventScroll: true })
+  }
+  close()
+}
 
 const bind = () => {
   document.addEventListener('keydown', onKeydown, true)
   document.addEventListener('pointerdown', onDocPointerDown, true)
   window.addEventListener('scroll', onScroll, true)
+  window.addEventListener('resize', close)
 }
 
 const unbind = () => {
   document.removeEventListener('keydown', onKeydown, true)
   document.removeEventListener('pointerdown', onDocPointerDown, true)
   window.removeEventListener('scroll', onScroll, true)
+  window.removeEventListener('resize', close)
 }
 
 watch(
@@ -81,11 +103,14 @@ watch(
   (v) => {
     unbind()
     if (!v) return
+    trigger = document.activeElement
+    triggerRect = trigger && trigger !== document.body ? trigger.getBoundingClientRect() : null
     // 先按锚点落位,避免第一帧从 (0,0) 闪到指针处;渲染后再按视口边界夹紧
     pos.value = { x: props.x, y: props.y }
     nextTick(() => {
+      if (!props.visible || !menuRef.value) return
       place()
-      menuRef.value?.querySelector('.lpm-item')?.focus()
+      menuRef.value.querySelector('.lpm-item')?.focus({ preventScroll: true })
       bind()
     })
   },
@@ -99,7 +124,10 @@ onBeforeUnmount(unbind)
   position: fixed;
   z-index: var(--z-toast);
   min-width: 168px;
-  max-width: 240px;
+  max-width: min(260px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px;
   border-radius: 12px;
   background: var(--color-card);
@@ -113,18 +141,19 @@ onBeforeUnmount(unbind)
   display: block;
   width: 100%;
   padding: 9px 12px;
+  flex-shrink: 0;
+  min-height: 44px;
   border: none;
   border-radius: 8px;
   background: transparent;
   color: var(--color-text);
-  font-size: 13.5px;
+  font-size: 0.9375rem;
   text-align: left;
   cursor: pointer;
 }
 .lpm-item:hover,
 .lpm-item:focus-visible {
   background: rgba(var(--color-brand-rgb), 0.12);
-  outline: none;
 }
 .lpm-item.danger {
   color: var(--color-danger, #b96058);
@@ -135,13 +164,11 @@ onBeforeUnmount(unbind)
 }
 .lpm-fade-enter-active,
 .lpm-fade-leave-active {
-  transition:
-    opacity 0.14s ease,
-    transform 0.14s ease;
+  /* 淡入时也保留每行完整的 44px 点击区域，避免快速连点时命中相邻操作。 */
+  transition: opacity 0.14s ease;
 }
 .lpm-fade-enter-from,
 .lpm-fade-leave-to {
   opacity: 0;
-  transform: scale(0.96);
 }
 </style>

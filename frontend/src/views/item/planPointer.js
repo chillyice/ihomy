@@ -71,7 +71,14 @@ export function cornerDrag(d, raw, detach, vertices, threshold) {
   const { poly } = d.room
   const guide = !detach && !axis && threshold > 0 ? snapVertex(a, c, raw.x, raw.y, threshold) : null
   const pos = { x: guide?.x ?? raw.x, y: guide?.y ?? raw.y }
-  const target = detach ? null : snapPoint(pos, vertices, threshold)
+  const held = d.heldVertex
+  const target =
+    detach || threshold <= 0
+      ? null
+      : held && Math.hypot(pos.x - held.x, pos.y - held.y) <= threshold * 1.5
+        ? held
+        : snapPoint(pos, vertices, threshold)
+  d.heldVertex = target
   const point = target || pos
   if (axis) {
     const other = axis === 'x' ? 'y' : 'x'

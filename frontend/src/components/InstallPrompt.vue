@@ -1,6 +1,11 @@
 <!-- PWA 安装引导:Android/Chrome 弹原生安装条;iOS Safari 显示"添加到主屏幕"提示;已安装/已关闭不再出现 -->
 <template>
-  <div v-if="visible && $route.name === 'Home'" class="install-prompt paper-surface">
+  <aside
+    v-if="visible && !paused && $route.name === 'Home'"
+    class="install-prompt paper-surface"
+    :class="{ 'is-inline': inline }"
+    :aria-label="$t('pwa.title')"
+  >
     <div class="install-inner">
       <div class="install-text">
         <div class="install-title">{{ $t(mac ? 'pwa.macTitle' : 'pwa.title') }}</div>
@@ -8,15 +13,17 @@
       </div>
       <el-button v-if="!ios && !mac" type="primary" size="small" round @click="install">{{ $t('pwa.install') }}</el-button>
       <el-button v-else size="small" round @click="dismiss">{{ $t('pwa.gotIt') }}</el-button>
-      <span v-a11y-click class="install-close" @click="dismiss"></span>
+      <button v-if="!ios && !mac" type="button" class="install-close" :aria-label="$t('common.close')" @click="dismiss"></button>
     </div>
-  </div>
+  </aside>
 </template>
 
 <script setup>
 import { ref, onMounted, onUnmounted } from 'vue'
 import { isHostedPage } from '@/native/hostSession'
 import { isIOS, isMacSafari, isNativeApp } from '@/utils/platform'
+
+defineProps({ inline: Boolean, paused: Boolean })
 
 const DISMISS_KEY = 'ihomy-install-dismissed'
 const visible = ref(false)
@@ -76,6 +83,31 @@ onUnmounted(() => {
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.08);
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
 }
+.install-prompt.is-inline {
+  position: static;
+  margin: 0 16px 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+}
+/* 暖居桌面壳用剩余高度分配主区，提示与主区分占行，不覆盖页面。 */
+.gc-wrap > .install-prompt.is-inline {
+  flex: none;
+  margin: 10px 0 0;
+}
+.mobile-tab-content > .install-prompt.is-inline {
+  margin: 12px 16px 0;
+}
+.app-main > .install-prompt.is-inline {
+  margin-bottom: 36px;
+}
+.install-prompt.is-inline .install-desc {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.install-prompt .el-button {
+  min-height: 44px;
+}
 .install-inner {
   max-width: 640px;
   margin: 0 auto;
@@ -101,8 +133,10 @@ onUnmounted(() => {
   white-space: nowrap;
 }
 .install-close {
-  width: 20px;
-  height: 20px;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
   cursor: pointer;
   position: relative;
   flex-shrink: 0;

@@ -1,41 +1,51 @@
 <template>
   <div class="mobile-tabbar">
-    <!-- 滑动指示条:跟着当前 Tab 平移;没命中任何入口(拍摄/详情页)时隐藏 -->
-    <span
-      v-if="activeIndex >= 0"
-      class="tab-indicator"
-      :style="{ width: `${100 / items.length}%`, transform: `translateX(${activeIndex * 100}%)` }"
-      aria-hidden="true"
-    />
-    <div
-      v-for="item in items"
-      :key="item.code"
-      v-a11y-click
-      class="tab-item"
-      :class="{ active: item.code === activeCode, 'is-capture': item.capture }"
-      :aria-label="labelOf(item)"
-      :aria-current="item.code === activeCode ? 'location' : undefined"
-      @pointerdown="startHold"
-      @pointerup="endHold"
-      @pointercancel="endHold"
-      @pointerleave="endHold"
-      @pointermove="cancelHold"
-      @click="onPick(item.code)"
-    >
-      <span v-if="item.capture" class="capture-btn" :class="{ busy: capturing }">
-        <span v-if="capturing" class="capture-spinner" aria-hidden="true" />
-        <el-icon v-else><Camera /></el-icon>
-      </span>
-      <el-icon v-else class="tab-icon"><component :is="iconOf(item)" /></el-icon>
-      <span v-if="!item.capture" class="tab-label">{{ labelOf(item) }}</span>
+    <!-- 指示条与五格共用轨道:栏体左右安全区 padding 不参与百分比宽度计算 -->
+    <div class="tab-track">
+      <!-- 滑动指示条:跟着当前 Tab 平移;没命中任何入口(拍摄/详情页)时隐藏 -->
+      <span
+        v-if="activeIndex >= 0"
+        class="tab-indicator"
+        :style="{ width: `${100 / items.length}%`, transform: `translateX(${activeIndex * 100}%)` }"
+        aria-hidden="true"
+      />
+      <button
+        v-for="item in items"
+        :key="item.code"
+        type="button"
+        :aria-disabled="item.capture && capturing ? true : undefined"
+        class="tab-item"
+        :class="{ active: item.code === activeCode, 'is-capture': item.capture }"
+        :aria-label="labelOf(item)"
+        :aria-current="item.code === activeCode ? 'location' : undefined"
+        :data-home="item.code === 'home'"
+        @keydown.up.prevent="item.code === 'home' && panel?.open()"
+        @touchstart.stop
+        @pointerdown="startHold($event, item.code)"
+        @pointerup="endHold"
+        @pointercancel="cancelPointer"
+        @lostpointercapture="cancelPointer"
+        @pointermove="movePointer"
+        @click="onPick(item.code, $event)"
+      >
+        <span v-if="item.capture" class="capture-btn" :class="{ busy: capturing }">
+          <span v-if="capturing" class="capture-spinner" aria-hidden="true" />
+          <el-icon v-else><Camera /></el-icon>
+        </span>
+        <el-icon v-else class="tab-icon"><component :is="iconOf(item)" /></el-icon>
+        <span v-if="!item.capture" class="tab-label">{{ labelOf(item) }}</span>
+      </button>
     </div>
   </div>
+  <MobileMorePanel ref="panel" />
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { HomeFilled, Grid, User, Camera } from '@element-plus/icons-vue'
+import MobileMorePanel from './MobileMorePanel.vue'
+import { opensMore } from '@/utils/homePull'
 import { iconComp } from '@/utils/navModules'
 
 const props = defineProps({
@@ -63,19 +73,57 @@ const cancelHold = () => {
     holdTimer = null
   }
 }
-const startHold = () => {
+const panel = ref(null)
+let origin = null
+const startHold = (event, code) => {
+  if (!event.isPrimary || event.button !== 0) return
   longPressed = false
   cancelHold()
+  event.currentTarget.setPointerCapture(event.pointerId)
+  origin = { id: event.pointerId, x: event.clientX, y: event.clientY, at: event.timeStamp, home: code === 'home', dragging: false }
   holdTimer = setTimeout(() => {
     holdTimer = null
     longPressed = true
+    origin = null
     emit('edit')
   }, HOLD_MS)
 }
-const endHold = () => cancelHold()
-const onPick = (code) => {
+const movePointer = (event) => {
+  if (!origin || origin.id !== event.pointerId) return
+  const dx = event.clientX - origin.x
+  const up = origin.y - event.clientY
+  if (!origin.dragging) {
+    if (Math.hypot(dx, up) < 9) return
+    cancelHold()
+    longPressed = true
+    if (!origin.home || up <= Math.abs(dx) * 1.25) {
+      origin = null
+      return
+    }
+    origin.dragging = true
+  }
+  panel.value?.pull(Math.max(0, up))
+}
+const endHold = (event) => {
+  if (origin?.id !== event.pointerId) return
   cancelHold()
-  if (longPressed) {
+  const start = origin
+  origin = null
+  if (start.dragging) {
+    if (opensMore(start.y - event.clientY, event.clientX - start.x, event.timeStamp - start.at)) panel.value?.open()
+    else panel.value?.close()
+  }
+}
+const cancelPointer = (event) => {
+  if (origin?.id !== event.pointerId) return
+  cancelHold()
+  if (origin.dragging) panel.value?.close()
+  origin = null
+}
+onBeforeUnmount(cancelHold)
+const onPick = (code, event) => {
+  cancelHold()
+  if (longPressed && event.detail) {
     longPressed = false
     return
   }
@@ -90,12 +138,21 @@ const onPick = (code) => {
   left: 0;
   right: 0;
   height: var(--mobile-tabbar-space);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* 横屏刘海/灵动岛在两侧:padding 落在栏内,五格与指示条仍按轨道均分 */
+  padding: 0 var(--safe-area-inset-right, env(safe-area-inset-right, 0px)) var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px))
+    var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
   display: flex;
   align-items: stretch;
   background: var(--color-card);
   border-top: 1px solid var(--color-border);
   z-index: var(--z-nav);
+}
+.tab-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
 }
 /* 顶部 3px 指示条跟着 Tab 滑动;本身不吃指针事件 */
 .tab-indicator {
@@ -115,7 +172,16 @@ const onPick = (code) => {
   border-radius: 0 0 3px 3px;
   background: var(--leaf-accent);
 }
+.tab-item[data-home='true'] {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 .tab-item {
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
   flex: 1;
   min-width: 0;
   display: flex;

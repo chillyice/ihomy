@@ -125,4 +125,58 @@ final class ItemMapTests: XCTestCase {
         done.tap()
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
     }
+
+    @MainActor
+    func testSceneFinderKeepsTheManualPointOnReturn() {
+        continueAfterFailure = false
+        let device = XCUIDevice.shared
+        let initial = device.orientation
+        defer { device.orientation = initial }
+        device.orientation = .portrait
+
+        let app = XCUIApplication()
+        app.launchArguments += ["--test-item-map", "--sample-item-scene"]
+        app.launch()
+
+        let scene = app.buttons["实景 3D"].firstMatch
+        XCTAssertTrue(scene.waitForExistence(timeout: 25))
+        XCTAssertTrue(scene.isHittable)
+        scene.tap()
+        let find = app.buttons["本层寻物"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 12))
+        let lock = app.buttons["锁定视角"].firstMatch
+        lock.tap()
+        let unlock = app.buttons["解锁视角"].firstMatch
+        XCTAssertTrue(unlock.waitForExistence(timeout: 5))
+        unlock.tap()
+        app.buttons["夜景"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["日景"].firstMatch.waitForExistence(timeout: 5))
+
+        let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.52))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 88, dy: -32)))
+        find.tap()
+        let key = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "备用钥匙")).firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 8))
+        key.tap()
+
+        let path = "备用钥匙 › 厨房 › 测试餐柜 › 第二格 › 手动标点"
+        let detail = app.staticTexts[path].firstMatch
+        XCTAssertTrue(detail.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["清除定位"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["设备标记"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["关联设备"].firstMatch.exists)
+        XCTAssertFalse(app.staticTexts["设备暂不支持立体显示，请返回平面继续定位。"].firstMatch.exists)
+        let back = app.buttons["返回平面"].firstMatch
+        back.tap()
+        XCTAssertTrue(scene.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["显示完整户型"].firstMatch.exists)
+
+        // 重建实景从平面选区读入标点，不复用上一个弹层的局部状态。
+        scene.tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        XCTAssertFalse(find.exists)
+        XCTAssertTrue(app.buttons["夜景"].firstMatch.exists)
+        back.tap()
+        XCTAssertTrue(scene.waitForExistence(timeout: 10))
+    }
 }

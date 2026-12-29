@@ -51,6 +51,12 @@ final class FloorPlanShape {
         validateOutline();
     }
 
+    int edges() { return vertices.size(); }
+
+    double edgeLength(int index) {
+        return vertices.get(index).distance(vertices.get((index + 1) % vertices.size()));
+    }
+
     private static BizException invalid() {
         return new BizException(ResultCode.BAD_REQUEST, "房间轮廓无效，请检查顶点、墙线与面积");
     }
@@ -152,6 +158,11 @@ final class FloorPlanShape {
             if (vertices.get(i).distance(a.x + dx, a.y + dy) > 1e-5) return null;
         }
         return new Point2D.Double(dx, dy);
+    }
+
+    boolean containsRatio(double x, double y) {
+        return x >= 0 && x <= 1 && y >= 0 && y <= 1 && contains(new Point2D.Double(
+                bounds.getMinX() + bounds.getWidth() * x, bounds.getMinY() + bounds.getHeight() * y));
     }
 
     Point2D position(Item item) {

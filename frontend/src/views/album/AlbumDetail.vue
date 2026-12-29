@@ -1,7 +1,7 @@
-<!-- 相册详情页:照片墙 + 分享/上传/备注编辑/删除(悬停显示操作),家长或上传者可管理;?token 分享模式供游客观看公开相册。
+<!-- 相册详情页:照片墙 + 分享/上传/备注编辑/删除(更多菜单与右键共用操作),家长或上传者可管理;?token 分享模式供游客观看公开相册。
      宽屏双栏时由 Album.vue 以 inline 方式嵌入右栏并传 albumId(路由 /album/:id 直链行为不变)。 -->
 <template>
-  <div :class="inline ? 'album-inline' : 'page'">
+  <div ref="sheet" class="album-detail-view" :class="inline ? 'album-inline' : 'page'">
     <Breadcrumb v-if="!inline" :items="breadcrumbItems" />
 
     <div v-if="album.id" class="album-header card">
@@ -45,7 +45,15 @@
         </template>
         <template v-else>
           <div v-if="photos.length" class="view-toggle">
-            <button class="vt-btn" :class="{ active: photoView === 'grid' }" :title="t('common.viewGrid')" @click="photoView = 'grid'">
+            <button
+              type="button"
+              class="vt-btn"
+              :class="{ active: photoView === 'grid' }"
+              :aria-pressed="photoView === 'grid'"
+              :aria-label="t('common.viewGrid')"
+              :title="t('common.viewGrid')"
+              @click="photoView = 'grid'"
+            >
               <svg viewBox="0 0 16 16" width="14" height="14">
                 <rect x="1.5" y="1.5" width="5" height="5" rx="1" fill="currentColor" />
                 <rect x="9.5" y="1.5" width="5" height="5" rx="1" fill="currentColor" />
@@ -53,7 +61,15 @@
                 <rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="currentColor" />
               </svg>
             </button>
-            <button class="vt-btn" :class="{ active: photoView === 'list' }" :title="t('common.viewList')" @click="photoView = 'list'">
+            <button
+              type="button"
+              class="vt-btn"
+              :class="{ active: photoView === 'list' }"
+              :aria-pressed="photoView === 'list'"
+              :aria-label="t('common.viewList')"
+              :title="t('common.viewList')"
+              @click="photoView = 'list'"
+            >
               <svg viewBox="0 0 16 16" width="14" height="14">
                 <rect x="1.5" y="2.5" width="13" height="3" rx="1" fill="currentColor" />
                 <rect x="1.5" y="6.5" width="13" height="3" rx="1" fill="currentColor" />
@@ -62,7 +78,15 @@
             </button>
           </div>
           <div v-if="children.length" class="view-toggle">
-            <button class="vt-btn" :class="{ active: childView === 'grid' }" :title="t('album.gridView')" @click="setChildView('grid')">
+            <button
+              type="button"
+              class="vt-btn"
+              :class="{ active: childView === 'grid' }"
+              :aria-pressed="childView === 'grid'"
+              :aria-label="t('album.gridView')"
+              :title="t('album.gridView')"
+              @click="setChildView('grid')"
+            >
               <svg viewBox="0 0 16 16" width="14" height="14">
                 <rect x="1.5" y="1.5" width="5" height="5" rx="1" fill="currentColor" />
                 <rect x="9.5" y="1.5" width="5" height="5" rx="1" fill="currentColor" />
@@ -70,7 +94,15 @@
                 <rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="currentColor" />
               </svg>
             </button>
-            <button class="vt-btn" :class="{ active: childView === 'list' }" :title="t('album.listView')" @click="setChildView('list')">
+            <button
+              type="button"
+              class="vt-btn"
+              :class="{ active: childView === 'list' }"
+              :aria-pressed="childView === 'list'"
+              :aria-label="t('album.listView')"
+              :title="t('album.listView')"
+              @click="setChildView('list')"
+            >
               <svg viewBox="0 0 16 16" width="14" height="14">
                 <rect x="1.5" y="2.5" width="13" height="3" rx="1" fill="currentColor" />
                 <rect x="1.5" y="6.5" width="13" height="3" rx="1" fill="currentColor" />
@@ -81,39 +113,26 @@
           <el-button v-if="isMapped && !readOnly && userStore.isOwner" class="ghost-btn" :loading="refreshing" @click="onRefresh">{{
             t('album.refreshMap')
           }}</el-button>
-          <template v-if="!isMobile">
+          <template v-if="!compactHeader">
             <el-button v-if="canManageAlbum" class="ghost-btn" @click="pickCover">{{ t('album.setCover') }}</el-button>
-            <el-button v-if="canManageAlbum && ((photos.length && !isMapped) || children.length)" class="ghost-btn" @click="toggleSelect">{{
-              t('album.select')
-            }}</el-button>
-            <el-button v-if="shareBase" class="ghost-btn" @click="copyAlbumShare">{{ t('album.share') }}</el-button>
+            <el-button v-if="canSelectContent" class="ghost-btn" @click="toggleSelect">{{ t('album.select') }}</el-button>
+            <el-button v-if="canCopyLink" class="ghost-btn" @click="copyAlbumShare">{{ t('album.share') }}</el-button>
           </template>
-          <!-- 手机:改名/封面/多选/分享链接收进「更多」,标题行不再被按钮挤成多行 -->
-          <el-dropdown v-else-if="canManageAlbum || shareBase" trigger="click" @command="onHeaderCommand">
-            <el-button class="ghost-btn">{{ t('album.moreActions') }}</el-button>
+          <!-- 按详情栏实际宽度收起次要操作，访客无可用操作时不展示空菜单。 -->
+          <el-dropdown v-else-if="canManageAlbum || canCopyLink || cameraInMenu" trigger="click" @command="onHeaderCommand">
+            <el-button class="ghost-btn album-header-more" :aria-label="t('album.moreActions')">{{ t('common.more') }}</el-button>
             <template #dropdown>
               <el-dropdown-menu>
+                <el-dropdown-item v-if="cameraInMenu" command="camera" :disabled="capturing">{{ t('album.takePhoto') }}</el-dropdown-item>
                 <el-dropdown-item v-if="canManageAlbum" command="cover">{{ t('album.setCover') }}</el-dropdown-item>
-                <el-dropdown-item v-if="canManageAlbum && ((photos.length && !isMapped) || children.length)" command="select">{{
-                  t('album.select')
-                }}</el-dropdown-item>
-                <el-dropdown-item v-if="shareBase" command="share">{{ t('album.share') }}</el-dropdown-item>
+                <el-dropdown-item v-if="canSelectContent" command="select">{{ t('album.select') }}</el-dropdown-item>
+                <el-dropdown-item v-if="canCopyLink" command="share">{{ t('album.share') }}</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button
-            v-if="userStore.isLoggedIn && !currentShareToken && !isMapped && !readOnly"
-            type="primary"
-            :loading="uploading"
-            @click="pickPhotos"
-            >{{ t('album.uploadPhotos') }}</el-button
-          >
+          <el-button v-if="canUpload" type="primary" :loading="uploading" @click="pickPhotos">{{ t('album.uploadPhotos') }}</el-button>
           <!-- 相机直传:只在原生壳里出现(系统相机拍完直接进当前相册) -->
-          <el-button
-            v-if="canCapture && userStore.isLoggedIn && !currentShareToken && !isMapped && !readOnly"
-            :loading="capturing"
-            @click="onCapture"
-          >
+          <el-button v-if="canCapture && canUpload && !cameraInMenu" :loading="capturing" @click="onCapture">
             {{ t('album.takePhoto') }}
           </el-button>
           <!-- 宽屏右栏嵌入时由外壳(Album.vue)补改名/删除/收起入口 -->
@@ -121,13 +140,14 @@
         </template>
       </div>
     </div>
+    <LongPressMenu v-model:visible="photoMenu.visible" :items="photoActions" :x="photoMenu.x" :y="photoMenu.y" @select="actOnPhoto" />
     <input ref="coverInput" type="file" accept="image/*" class="hidden-input" @change="onCoverPicked" />
     <input ref="photoInput" type="file" accept="image/*,video/quicktime,.mov" multiple class="hidden-input" @change="onPhotosPicked" />
 
     <!-- 子相册(设备目录映射层级):方块/列表两种展示模式,支持多选删除 -->
     <div v-if="children.length" class="child-section">
       <!-- 方块模式:大封面卡片 -->
-      <div v-if="childView === 'grid'" class="child-grid">
+      <div v-if="childView === 'grid'" class="child-grid" @keydown="moveListFocus($event, '.child-tile', true)">
         <div
           v-a11y-click
           v-for="c in children"
@@ -162,7 +182,7 @@
         </div>
       </div>
       <!-- 列表模式:横条(单个占一整行) -->
-      <div v-else class="child-list">
+      <div v-else class="child-list" @keydown="moveListFocus($event, '.child-card')">
         <div
           v-a11y-click
           v-for="c in children"
@@ -209,19 +229,20 @@
     >
       <div v-if="dropActive" class="drop-hint" aria-hidden="true">{{ t('album.dropHere') }}</div>
       <!-- 列表模式:缩略图行 + 多选,照片多时比瀑布好翻 -->
-      <div v-if="photos.length && photoView === 'list'" class="resource-list">
+      <div v-if="photos.length && photoView === 'list'" class="resource-list" @keydown="moveListFocus($event, '.rl-row')">
         <div
           v-a11y-click
           v-for="p in photos"
           :key="p.id"
           class="rl-row card"
+          :data-photo="p.id"
           :class="{ selected: selectMode && selectedIds.includes(p.id) }"
           @click="onPhotoClick(p)"
-          @pointerdown="onPhotoPointerDown(p)"
+          @pointerdown="onPhotoPointerDown($event, p)"
           @pointerup="cancelPress"
           @pointercancel="cancelPress"
           @pointerleave="cancelPress"
-          @contextmenu.prevent
+          @contextmenu.prevent="showPhotoMenu($event, p)"
         >
           <span v-if="selectMode" class="pick-badge" :class="{ on: selectedIds.includes(p.id) }" @click.stop="togglePick(p.id)">
             <svg viewBox="0 0 16 16" width="11" height="11">
@@ -245,26 +266,38 @@
               <template v-if="p.uploaderName">{{ p.uploaderName }} · </template>{{ formatDateTime(p.takenAt) || p.location }}
             </span>
           </div>
-          <div v-if="!selectMode && canManagePhoto(p)" class="rl-actions" @click.stop>
-            <el-tooltip :content="t('common.delete')" placement="top" :show-after="300">
-              <el-button size="small" text type="danger" @click="onDelPhoto(p)"
-                ><el-icon><Delete /></el-icon
-              ></el-button>
-            </el-tooltip>
-          </div>
+          <button
+            v-if="!selectMode && canManagePhoto(p)"
+            type="button"
+            class="photo-more"
+            aria-haspopup="menu"
+            :aria-expanded="photoMenu.visible && photoMenu.photo?.id === p.id"
+            :aria-label="t('album.moreActions') + ' · ' + (p.title || p.description || t('album.photoFallbackName'))"
+            @pointerdown.stop
+            @click.stop="showPhotoMenu($event, p)"
+            @contextmenu.stop.prevent="showPhotoMenu($event, p)"
+          >
+            <el-icon><MoreFilled /></el-icon>
+          </button>
         </div>
       </div>
-      <div v-else-if="photos.length" class="photo-wall">
-        <div v-for="p in photos" :key="p.id" class="photo-card" :class="{ selected: selectMode && selectedIds.includes(p.id) }">
+      <div v-else-if="photos.length" class="photo-wall" @keydown="moveListFocus($event, '.photo-wrap', true)">
+        <div
+          v-for="p in photos"
+          :key="p.id"
+          class="photo-card"
+          :data-photo="p.id"
+          :class="{ selected: selectMode && selectedIds.includes(p.id) }"
+        >
           <div
             v-a11y-click
             class="photo-wrap"
             @click="onPhotoClick(p)"
-            @pointerdown="onPhotoPointerDown(p)"
+            @pointerdown="onPhotoPointerDown($event, p)"
             @pointerup="cancelPress"
             @pointercancel="cancelPress"
             @pointerleave="cancelPress"
-            @contextmenu.prevent
+            @contextmenu.prevent="showPhotoMenu($event, p)"
           >
             <AlbumThumbnail :url="p.url" :alt="p.title || p.description || album.name" />
             <span v-if="p.liveVideoUrl" class="live-badge">LIVE</span>
@@ -280,21 +313,20 @@
                 />
               </svg>
             </span>
-            <div v-if="!selectMode" class="photo-hover" @pointerdown.stop>
-              <span v-a11y-click v-if="canManagePhoto(p)" @click.stop="openDesc(p)"
-                ><el-icon><Edit /></el-icon>{{ t('album.editNote') }}</span
-              >
-              <span v-a11y-click v-if="canManagePhoto(p) && aiCaption.available" @click.stop="openAiCaption(p)"
-                ><el-icon><MagicStick /></el-icon>{{ t('album.aiCaption') }}</span
-              >
-              <span v-a11y-click v-if="canEditPhotoAudience(p)" @click.stop="openPhotoAudience(p)"
-                ><el-icon><Share /></el-icon>{{ t('album.share') }}</span
-              >
-              <span v-a11y-click v-if="canManagePhoto(p)" class="danger" @click.stop="onDelPhoto(p)"
-                ><el-icon><Delete /></el-icon>{{ t('common.delete') }}</span
-              >
-            </div>
           </div>
+          <button
+            v-if="!selectMode && canManagePhoto(p)"
+            type="button"
+            class="photo-more"
+            aria-haspopup="menu"
+            :aria-expanded="photoMenu.visible && photoMenu.photo?.id === p.id"
+            :aria-label="t('album.moreActions') + ' · ' + (p.title || p.description || t('album.photoFallbackName'))"
+            @pointerdown.stop
+            @click.stop="showPhotoMenu($event, p)"
+            @contextmenu.stop.prevent="showPhotoMenu($event, p)"
+          >
+            <el-icon><MoreFilled /></el-icon>
+          </button>
           <div v-if="p.title" class="photo-title">{{ p.title }}</div>
           <div v-if="p.description" class="photo-desc">{{ p.description }}</div>
           <div v-if="p.location || p.takenAt" class="photo-meta">
@@ -373,6 +405,9 @@
 
 <script setup>
 import TouchBind from '@/components/TouchBind.vue'
+import LongPressMenu from '@/components/ui/LongPressMenu.vue'
+import { moveListFocus } from '@/utils/listNavigation'
+import { usePhotoPosition } from './useAlbumBrowse'
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { albumApi, photoApi, audienceApi } from '@/api'
@@ -381,7 +416,7 @@ import { usePickSelect } from '@/composables/usePickSelect'
 import { useViewMode } from '@/composables/useViewMode'
 import { useUserStore } from '@/stores/user'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Delete, Location, Clock, Share, MagicStick } from '@element-plus/icons-vue'
+import { MoreFilled, Location, Clock, MagicStick } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PhotoViewer from '@/components/PhotoViewer.vue'
@@ -407,9 +442,12 @@ const emit = defineEmits(['open-album', 'close'])
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
+const { hasPointer, isMobile } = useDevice()
 const { t } = useI18n()
 const currentShareToken = computed(() => props.shareToken || route.params.token || '')
 const currentAlbumId = computed(() => props.albumId ?? route.params.id)
+const sheet = ref(null)
+const { restorePosition, sheetWidth } = usePhotoPosition(userStore.userInfo, sheet, currentAlbumId, currentShareToken)
 const album = ref({})
 const photos = ref([])
 const children = ref([])
@@ -458,6 +496,33 @@ const timeAgo = (d) => formatRelativeTime(t, d)
 const canManagePhoto = (p) =>
   !isMapped.value && !readOnly.value && userStore.isLoggedIn && (userStore.isOwner || p.authorId === userStore.userInfo?.id)
 
+// 右键、键盘菜单键和可见按钮共用权限与二次确认，长按仍然进入多选。
+const photoMenu = reactive({ visible: false, photo: null, x: 0, y: 0 })
+const photoActions = computed(() => [
+  { key: 'edit', label: t('album.editNote') },
+  ...(aiCaption.available ? [{ key: 'caption', label: t('album.aiCaption') }] : []),
+  ...(photoMenu.photo && canEditPhotoAudience(photoMenu.photo) ? [{ key: 'share', label: t('album.share') }] : []),
+  { key: 'delete', type: 'danger', label: t('common.delete') },
+])
+function showPhotoMenu(event, photo) {
+  if (selectMode.value || !canManagePhoto(photo) || currentShareToken.value) return
+  if (event.type === 'contextmenu' && event.pointerType === 'touch') return
+  cancelPress()
+  const anchor = event.currentTarget
+  anchor.focus({ preventScroll: true })
+  const rect = anchor.getBoundingClientRect()
+  const pointer = event.type === 'contextmenu' && (event.clientX || event.clientY)
+  Object.assign(photoMenu, { visible: true, photo, x: pointer ? event.clientX : rect.left, y: pointer ? event.clientY : rect.bottom })
+}
+function actOnPhoto({ key }) {
+  const photo = photoMenu.photo
+  if (!photo || !canManagePhoto(photo) || selectMode.value || currentShareToken.value) return
+  if (key === 'edit') openDesc(photo)
+  if (key === 'caption' && aiCaption.available) openAiCaption(photo)
+  if (key === 'share' && canEditPhotoAudience(photo)) openPhotoAudience(photo)
+  if (key === 'delete') return onDelPhoto(photo)
+}
+
 // 相册分享链接基准(公开相册才有):游客凭链接查看,家庭需已公开
 const shareBase = computed(() => {
   const path = publicAlbumPath(album.value)
@@ -489,6 +554,7 @@ watch(
 
 // 拉取相册详情与照片列表:分享模式走令牌接口(游客可访问),普通模式走详情接口
 const load = async () => {
+  const firstLoad = !album.value.id
   const sequence = ++loadSequence
   loading.value = true
   loadError.value = false
@@ -505,6 +571,7 @@ const load = async () => {
     // 分享链接带 ?p= 混淆照片ID时,定位到该照片并打开播放页(仅整页分享模式;右栏嵌入不受 URL 旧参数影响)
     openPhotoQuery()
     ensureAiCaptionState()
+    if (firstLoad) restorePosition()
   } catch {
     if (sequence === loadSequence) loadError.value = true
   } finally {
@@ -775,6 +842,11 @@ const canManageAlbum = computed(
     userStore.isLoggedIn &&
     (userStore.isOwner || album.value.createdBy === userStore.userInfo?.id),
 )
+const canSelectContent = computed(() => canManageAlbum.value && ((!isMapped.value && photos.value.length > 0) || children.value.length > 0))
+const canCopyLink = computed(() => !!shareBase.value)
+const canUpload = computed(() => userStore.isLoggedIn && !currentShareToken.value && !isMapped.value && !readOnly.value)
+const compactHeader = computed(() => isMobile.value || sheetWidth.value < (children.value.length ? 800 : 680))
+const cameraInMenu = computed(() => canCapture.value && canUpload.value && sheetWidth.value < (props.inline ? 540 : 360))
 let coverTarget = ''
 const pickCover = () => {
   coverTarget = uploadTarget.value
@@ -816,14 +888,13 @@ const {
   swallowClick,
   dispose,
 } = usePickSelect({
-  enabled: () => isMobile.value && !isMapped.value && !readOnly.value,
+  enabled: () => userStore.isLoggedIn && !currentShareToken.value && !isMapped.value && !readOnly.value,
   onLongPress: () => {
     selectedChildIds.value = []
   },
 })
 
 // ---------- 拖拽上传(T7):鼠标把系统文件拖进照片墙,松手即上传 ----------
-const { hasPointer, isMobile } = useDevice()
 const dropActive = ref(false)
 // 进入计数:照片卡等子元素间移动会连续触发 enter/leave,计数归零才算真正离开
 let dragDepth = 0
@@ -954,6 +1025,8 @@ watch(
 
 // 受控 id 变化(右栏换相册 / 路由参数变化)时重拉,并清掉上一本的选中与播放器状态
 watch([currentAlbumId, currentShareToken], () => {
+  photoMenu.visible = false
+  photoMenu.photo = null
   album.value = {}
   photos.value = []
   children.value = []
@@ -975,7 +1048,9 @@ onMounted(() => {
 })
 // ---------- 手机长按多选:长按照片直接进入选择模式并选中,删除不必再精确点小按钮 ----------
 // 计时/吞 click/选择集都在 usePickSelect;这里只做模板事件转发
-const onPhotoPointerDown = (p) => pressStart(p)
+const onPhotoPointerDown = (event, p) => {
+  if (event.button === 0 && (event.pointerType === 'touch' || isMobile.value)) pressStart(p)
+}
 const onPhotoClick = (p) => {
   // 长按已经选中了这张:吞掉松手后的 click,避免又弹出播放页
   if (swallowClick()) return
@@ -983,11 +1058,12 @@ const onPhotoClick = (p) => {
   else openViewer(p)
 }
 
-// 手机标题行「更多」:封面/多选/分享链接
+// 更多菜单与直接显示的按钮共用权限，打开菜单后切换相册也不能执行旧操作。
 const onHeaderCommand = (cmd) => {
-  if (cmd === 'cover') pickCover()
-  else if (cmd === 'select') toggleSelect()
-  else if (cmd === 'share') copyAlbumShare()
+  if (cmd === 'camera' && cameraInMenu.value) onCapture()
+  else if (cmd === 'cover' && canManageAlbum.value) pickCover()
+  else if (cmd === 'select' && canSelectContent.value) toggleSelect()
+  else if (cmd === 'share' && canCopyLink.value) copyAlbumShare()
 }
 
 onBeforeUnmount(() => {
@@ -1009,6 +1085,7 @@ onBeforeUnmount(() => {
 }
 .album-header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
   gap: 16px;
@@ -1021,6 +1098,8 @@ onBeforeUnmount(() => {
 }
 .album-head-info {
   display: flex;
+  min-width: 0;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
@@ -1228,8 +1307,13 @@ onBeforeUnmount(() => {
   color: var(--color-text-secondary);
   font-size: 13px;
 }
+.album-head-actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
 .album-head-actions {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   flex-direction: row;
   align-items: center;
   gap: 8px;
@@ -1288,35 +1372,36 @@ onBeforeUnmount(() => {
 .photo-wrap:hover img {
   transform: scale(1.05);
 }
-.photo-hover {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 6px;
-  padding: 6px;
-  background: rgba(0, 0, 0, 0.45);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-.photo-wrap:hover .photo-hover {
-  opacity: 1;
-}
-.photo-hover span {
-  color: #fff;
-  font-size: 12px;
-  padding: 4px 10px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.18);
+.photo-more {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
   cursor: pointer;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+  color: var(--color-text-secondary);
 }
-.photo-hover span.danger:hover {
-  background: rgba(214, 48, 49, 0.7);
+.photo-more .el-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 17px;
+}
+.photo-card .photo-more {
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+.photo-card .photo-more .el-icon {
+  color: white;
+  background: rgb(37 29 22 / 65%);
+}
+.photo-more:is(:active, :hover, [aria-expanded='true']) .el-icon {
+  color: var(--color-card);
+  background: var(--color-primary);
 }
 .photo-title {
   margin-top: 6px;

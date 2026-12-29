@@ -26,6 +26,10 @@ public class IotDevice {
     private String unit;
     private String room;
     private String state;
+    private String stateAttrs;
+    private Long stateMicros;
+    private String planAnchor;
+    private Long anchorVersion;
     private Integer enabled;
     /** 可见范围:PRIVATE 仅家长 / FAMILY 家庭成员(设备无作者,不跨家庭) */
     private String visibility;

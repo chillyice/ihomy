@@ -48,7 +48,7 @@ router.push(window.qaPath||'/item').then(()=>app.mount('#app'))
 
 TRANSPORT = """
 export const useThemeStore=()=>({theme:'warm'})
-export const useUserStore=()=>({isLoggedIn:!window.qaGuest,isGuest:!!window.qaGuest,userId:2,familyId:3,
+export const useUserStore=()=>window.qaUser||({isLoggedIn:!window.qaGuest,isGuest:!!window.qaGuest,userId:2,familyId:3,
   userInfo:window.qaGuest?null:{id:2,familyId:3},hasPerm:()=>true})
 export const navigateBack=r=>r.back()
 const room={id:11,houseId:1,floor:1,name:'书房',note:'原始备注',geometry:null}
@@ -58,7 +58,7 @@ const houses=[{id:1,familyId:3,name:'我的家',planVersion:0,floorPlans:JSON.st
 const find=(list,id)=>list.find(r=>r.id===Number(id))
 const qa=window.qa={houses,rooms,furnitures,items:[],log:[],reject:null,failRead:false,receipts:{},previews:[]}
 window.qaSetup?.(qa)
-const reject=()=>{throw Object.assign(Error('rejected'),{code:400})}
+const reject=()=>{throw Object.assign(Error('rejected'),{code:qa.rejectCode||400})}
 function saved(body,id){
  const planVersion=++houses[0].planVersion
  qa.receipts[body.requestId]={requestId:body.requestId,status:'SAVED',resultId:id,planVersion}
@@ -70,8 +70,26 @@ function saved(body,id){
 }
 const copy=data=>JSON.parse(JSON.stringify(data))
 export default {
-  async get(path,{params}={}){
+  async get(path,{params,signal}={}){
+    if(window.qaRequest)return window.qaRequest("GET",path,params,signal)
     qa.gets?.push(path)
+    if(path==='/iot/plan/watch')return new Promise(resolve=>{
+      qa.activeWatch=(qa.activeWatch||0)+1
+      qa.maxWatch=Math.max(qa.activeWatch,qa.maxWatch||0)
+      function done(){
+        clearTimeout(timer)
+        signal?.removeEventListener('abort',done)
+        qa.activeWatch--
+        resolve(false)
+      }
+      const timer=setTimeout(done,10000)
+      signal?.addEventListener('abort',done,{once:true})
+    })
+    if(path==='/iot/plan'&&qa.unreachable)throw Error('QA_NETWORK_UNREACHABLE')
+    if(path==='/iot/plan')return copy({
+      planVersion:houses[0].planVersion,link:qa.devices?'live':'disabled',stamp:'qa',devices:qa.devices||[],
+      manage:false,control:!!qa.devices,scenes:qa.scenes||[]
+    })
     if(window.qaGuest)qa.log.push({path,method:"GET"})
     if(path.startsWith('/item/operations/'))return copy(qa.receipts[path.split('/').pop()]||{})
     if(path==='/item/house/list')return copy(houses)
@@ -83,13 +101,24 @@ export default {
     if(path==='/item/furniture/list')return copy(furnitures)
     if(path==='/item/floor-plan'){
       if(qa.failRead)throw Error('offline')
+      if(qa.readPlan)return copy(await qa.readPlan(params))
       const layer=rooms.filter(r=>r.floor===params.floor)
       return copy({houseId:params.houseId,floor:params.floor,planVersion:houses[0].planVersion,
-           capabilities:['ITEM_REQUEST_V1'],rooms:layer,furnitures:furnitures.filter(f=>layer.some(r=>r.id===f.roomId)),items:qa.items,scale:100,imageUrl:null})
+           capabilities:qa.capabilities||['ITEM_REQUEST_V1'],rooms:layer,furnitures:furnitures.filter(f=>layer.some(r=>r.id===f.roomId)),items:qa.items,scale:100,imageUrl:null})
     }
     return []
   },
-  async post(path,body) {
+  async post(path,body,options) {
+    if(window.qaRequest)return window.qaRequest("POST",path,body,options?.signal)
+    if(path.startsWith('/iot/plan/')){
+      const row=find(qa.devices,path.split('/')[3])
+      qa.log.push(copy({path,body}))
+      if(path.endsWith('/command')){
+        await new Promise(resolve=>setTimeout(resolve,qa.ackDelay ?? 200))
+        row.state=body.service==='turn_on'?'on':'off'
+      }
+      return copy({...row,confirmed:true})
+    }
     if(path==='/item/ai/put-preview'){
      qa.previews.push(copy(body))
      return {requiresConfirmation:true,plan:{name:"钥匙",furnitureId:21},matches:copy(qa.matches)}
@@ -109,6 +138,7 @@ export default {
     return copy(created)
   },
   async put(path,body){
+    if(window.qaRequest)return window.qaRequest("PUT",path,body)
     qa.log.push(copy({path,body}))
     if(qa.reject===path)reject()
     if(path==='/item/floor-plan/geometry'){
@@ -131,6 +161,8 @@ export default {
       Object.assign(find(furnitures,path.split('/')[3]),body)
     }else if(path.endsWith('/geometry')){
       find(rooms,path.split('/')[3]).geometry=body.geometry
+    }else if(path.startsWith('/item/room/')){
+      Object.assign(find(rooms,path.split('/')[3]),body)
     }else if(path.endsWith('/levels')){
       const config=JSON.parse(houses[0].floorPlans)
       if(body.action==='ADD')config[body.targetFloor]={scale:100}
@@ -151,6 +183,15 @@ def build_page(root, frontend=FRONTEND):
     return root / "dist"
 
 
+def offline_page(page, html):
+    # A non-opaque origin exercises the actual per-account storage path.
+    # Fulfil the document in memory. All subresource traffic stays blocked.
+    url = "https://plan-qa.invalid/"
+    page.route("**/*", lambda route: route.fulfill(body=html, content_type="text/html; charset=utf-8")
+               if route.request.url == url and route.request.resource_type == "document" else route.abort())
+    page.goto(url)
+
+
 def load_assets(page, dist, frontend=FRONTEND):
     for name in ("vue/dist/vue.global.prod.js", "element-plus/dist/index.full.min.js"):
         page.add_script_tag(path=frontend / "node_modules" / name)
@@ -165,9 +206,8 @@ def mount(browser, dist, width, dark, lang, *, guest=False):
     page = browser.new_page(viewport={"width": width, "height": 780}, has_touch=True)
     page.set_default_timeout(9000)
     page.on("pageerror",lambda e: print("Browser error",str(e)[:800],flush=True))
-    page.route("**/*", lambda route: route.abort())
     mode = "mobile-sub-content" if width < 769 else "gc-main"
-    page.set_content(f'<html class="theme-warm {"dark" if dark else ""}"><body>'
+    offline_page(page, f'<html class="theme-warm {"dark" if dark else ""}"><body>'
                      f'<main id="app" class="{mode}" style="height:760px"></main></body></html>')
     page.evaluate("lang=>{window.qaLang=lang;window.process={env:{NODE_ENV:'production'}}}", lang)
     if guest:
@@ -187,7 +227,7 @@ def save_view(page, output, label):
 
 def draw_room(page, output):
     tap = page.touchscreen.tap if page.viewport_size["width"] < 769 else page.mouse.click
-    page.locator(".edit-actions button").nth(2).click()
+    page.locator('.draw-action[aria-keyshortcuts="P"]:visible').click()
     expect(page.locator(".fp-floors")).to_have_count(0)
     canvas = page.locator(".fp-svg").bounding_box()
     for x, y in ((.12, .2), (.86, .2), (.86, .73), (.12, .73)):
@@ -226,7 +266,7 @@ def draw_room(page, output):
     calls = page.evaluate("qa.log")
     assert len(calls)==2 and all(r["path"]=="/item/room" for r in calls),calls
     assert len(json.loads(calls[-1]["body"]["geometry"])) == 4
-    page.locator(".edit-actions button").nth(1).click()
+    page.locator('.draw-action[aria-keyshortcuts="R"]:visible').click()
     bounds = page.locator(".fp-svg").bounding_box()
     page.mouse.move(bounds["x"]+40,bounds["y"]+40)
     page.mouse.down()

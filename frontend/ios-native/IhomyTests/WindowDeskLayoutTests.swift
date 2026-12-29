@@ -11,6 +11,19 @@ final class WindowDeskLayoutTests: XCTestCase {
         XCTAssertTrue(plan.allSatisfy { abs($0.angle) <= 30 })
     }
 
+    func testAlbumEdgesLeavePhotosAndTitlesClear() {
+        let bounds = CGSize(width: 820, height: 980)
+        let items = ["cup", "journal"].map { WindowObject(id: $0, art: $0, label: $0, path: "/home") }
+        let plan = WindowSlot.sample(draw: { 0.93 })
+        let seats = WindowSeat.arrange(items, plan: plan, bounds: bounds, margin: 44, withinMargin: true)
+        XCTAssertFalse(seats.isEmpty)
+        for seat in seats {
+            XCTAssertGreaterThanOrEqual(seat.hitWidth, 44)
+            XCTAssertTrue(seat.center.x + seat.hitWidth / 2 <= 44 || seat.center.x - seat.hitWidth / 2 >= 776)
+        }
+        XCTAssertTrue(WindowSeat.arrange(items, plan: plan, bounds: bounds, margin: 20, withinMargin: true).isEmpty)
+    }
+
     func testPhoneLeavesControlsClearAndNeverCoversEditors() throws {
         let items = ["bookmark", "phone"].map { WindowObject(id: $0, art: $0, label: $0, path: "/home") }
         let plan = WindowSlot.sample(draw: { 0.93 })

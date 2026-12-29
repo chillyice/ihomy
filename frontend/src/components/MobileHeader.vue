@@ -22,8 +22,8 @@ defineProps({ title: { type: String, default: '' } })
   display: flex;
   align-items: center;
   gap: 4px;
-  padding-left: 16px;
-  padding-right: 12px;
+  padding-left: calc(16px + var(--safe-area-inset-left, env(safe-area-inset-left, 0px)));
+  padding-right: calc(12px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
   background: var(--color-card);
   border-bottom: 1px solid var(--color-border);
   z-index: var(--z-nav);

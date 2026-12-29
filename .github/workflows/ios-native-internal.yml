@@ -1,0 +1,49 @@
+name: iOS TestFlight internal access
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Marketing version of this checkout without V
+        required: true
+        type: string
+      build_number:
+        description: Existing iOS build number in App Store Connect
+        required: true
+        type: string
+      assign:
+        description: Link only this build to the original account-holder-only group after validation
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-internal-access
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'chillyice/ihomy' && github.ref == 'refs/heads/main' &&
+      github.actor == 'chillyice' && github.triggering_actor == 'chillyice' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test release and group checks without credentials
+        run: node --test scripts/ios-release/testflight-internal.test.mjs
+      - name: Verify iOS processing and the existing internal group
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          CONFIRM_INTERNAL: ${{ inputs.assign }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: node scripts/ios-release/testflight-internal.mjs

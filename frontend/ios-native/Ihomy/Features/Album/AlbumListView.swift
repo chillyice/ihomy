@@ -15,6 +15,8 @@ struct AlbumListView: View {
     @State private var sourceFilter = ""
     @State private var visibilityFilter = ""
     @State private var viewMode: AlbumViewMode
+    @Environment(\.chatDockInset) private var chatDockInset
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var selectMode = false
     @State private var selectedIds: [Int64] = []
@@ -44,6 +46,9 @@ struct AlbumListView: View {
     private var user: AuthUser? { env.session.user }
     private var mobile: Bool { env.layout.isMobileLayout }
     private var wideList: Bool { env.layout.isWide && !selectMode }
+    private var narrowDetail: Bool {
+        !wideList && !selectMode && activeAlbumId != nil && env.router.albumPanel == activeAlbumId
+    }
     private var backupAvailable: Bool { loggedIn } // 原生壳恒为真:与 Web `isNativeApp() && isLoggedIn` 一致
 
     private var topAlbums: [AlbumSummary] {
@@ -104,7 +109,7 @@ struct AlbumListView: View {
     var body: some View {
         let palette = env.theme.palette
         ZStack(alignment: .top) {
-            if wideList {
+            if wideList || narrowDetail {
                 wideLayout(palette: palette)
             } else {
                 nonWideLayout(palette: palette)
@@ -127,8 +132,11 @@ struct AlbumListView: View {
         .onChange(of: wideList) { _, wide in
             if wide { syncWideSelection() }
         }
-        .onChange(of: env.layout.isWide) { _, wide in
-            if !wide { activeAlbumId = nil }
+        .onChange(of: activeAlbumId) { old, next in
+            if old != nil, old != next {
+                env.router.albumPhotoAnchor = nil
+                if env.router.albumPanel != nil { env.router.albumPanel = next }
+            }
         }
         .onChange(of: topAlbums.map(\.id)) { _, _ in
             if wideList { syncWideSelection() }
@@ -174,37 +182,53 @@ struct AlbumListView: View {
     // MARK: - 宽屏双栏
 
     private func wideLayout(palette: ThemePalette) -> some View {
-        VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                if !palette.isWarm {
-                    breadcrumb(palette: palette)
+        @Bindable var router = env.router
+        return VStack(spacing: 0) {
+            if wideList {
+                VStack(alignment: .leading, spacing: 12) {
+                    if !palette.isWarm {
+                        breadcrumb(palette: palette)
+                    }
+                    toolbarContainer(palette: palette)
                 }
-                toolbarContainer(palette: palette)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .frame(maxWidth: 1560)
+                .frame(maxWidth: .infinity)
+            } else {
+                Button(action: clearActive) {
+                    Label("全部相册", systemImage: "chevron.left")
+                        .font(.subheadline)
+                        .foregroundStyle(palette.brand)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .frame(maxWidth: 1100)
-            .frame(maxWidth: .infinity)
 
             GeometryReader { geo in
                 HStack(alignment: .top, spacing: 16) {
-                    ScrollView {
-                        widePane(palette: palette)
+                    if wideList {
+                        ScrollView {
+                            widePane(palette: palette)
+                        }
+                        .frame(width: min(280, max(196, geo.size.width * 0.26)))
+                        .frame(maxHeight: .infinity)
+                        .scrollIndicators(.hidden)
                     }
-                    .frame(width: 280)
-                    .frame(maxHeight: .infinity)
-                    .scrollIndicators(.hidden)
 
                     ScrollView {
                         wideDetailPane(palette: palette)
                     }
+                    .scrollPosition(id: $router.albumPhotoAnchor, anchor: .top)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .scrollIndicators(.hidden)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
                 .padding(.bottom, 12)
-                .frame(maxWidth: 1100)
+                .frame(maxWidth: 1560)
                 .frame(maxWidth: .infinity)
                 .frame(width: geo.size.width, height: geo.size.height)
             }
@@ -392,11 +416,16 @@ struct AlbumListView: View {
                 GridItem(.flexible(), spacing: spacing, alignment: .top)
             ]
             : [GridItem(.adaptive(minimum: 220, maximum: .infinity), spacing: spacing, alignment: .top)]
+        let items = topAlbums
+        // 手机双列右下角的删除按钮需能完整滚到浮标上方。
+        let clearDock = mobile && !selectMode && items.count.isMultiple(of: 2)
+            && items.last.map { canManage($0) } == true
         return LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
-            ForEach(topAlbums) { album in
+            ForEach(items) { album in
                 albumGridCell(album, palette: palette)
             }
         }
+        .padding(.bottom, clearDock ? max(0, chatDockInset - 28) : 0)
     }
 
     // MARK: - 网格卡片
@@ -413,18 +442,18 @@ struct AlbumListView: View {
                 albumCover(album, selected: selected, palette: palette)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(album.name)
-                        .font(.system(size: mobile ? 14 : 15, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(palette.text)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .truncationMode(.tail)
                     Text(AlbumDate.shortDate(album.createdAt))
-                        .font(.system(size: 12))
+                        .font(.caption)
                         .foregroundStyle(palette.textSecondary)
                         .padding(.top, 4)
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
+                .padding(.horizontal, palette.isWarm ? 4 : 14)
                 .padding(.top, 14)
                 .padding(.bottom, 6)
             }
@@ -439,14 +468,13 @@ struct AlbumListView: View {
 
             if !selectMode && manageable {
                 HStack(spacing: 4) {
-                    Spacer(minLength: 0)
                     Button {
                         openEditor(album)
                     } label: {
                         Image(systemName: "pencil")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.textSecondary)
-                            .frame(width: 28, height: 26)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -457,18 +485,18 @@ struct AlbumListView: View {
                         Image(systemName: "trash")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.danger)
-                            .frame(width: 28, height: 26)
+                            .frame(width: 44, height: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("删除")
                 }
-                .padding(.horizontal, 8)
-                .padding(.top, 6)
-                .padding(.bottom, 8)
+                .frame(maxWidth: .infinity, alignment: mobile ? .center : .trailing)
+                .padding(.horizontal, palette.isWarm ? 0 : 8)
+                .padding(.vertical, 2)
             }
         }
-        .padding(palette.isWarm ? 20 : 0)
+        .padding(palette.isWarm ? (mobile ? 12 : 20) : 0)
         .background {
             if selected {
                 shape.fill(palette.leafWash)
@@ -490,8 +518,8 @@ struct AlbumListView: View {
                     .strokeBorder(palette.leaf, lineWidth: 2)
             }
         }
-        .offset(y: hovered && !selectMode ? -3 : 0)
-        .animation(.easeOut(duration: 0.15), value: hovered)
+        .offset(y: hovered && !selectMode && !reduceMotion ? -3 : 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: hovered)
         .onHover { inside in
             if inside {
                 hoveredAlbumId = album.id
@@ -606,12 +634,12 @@ struct AlbumListView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(album.name)
-                    .font(.system(size: 14))
+                    .font(.subheadline)
                     .foregroundStyle(palette.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(meta)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -770,16 +798,17 @@ struct AlbumListView: View {
                     palette: palette
                 )
             }
-            HStack(spacing: 6) {
-                Spacer(minLength: 0)
-                moreMenu(palette: palette)
-                if loggedIn {
-                    actionButton("分享到家庭", palette: palette) {
-                        openShareInbox()
-                    }
-                    actionButton("新建相册", kind: .primary, palette: palette) {
-                        openEditor(nil)
-                    }
+            compactActions(palette: palette)
+        }
+    }
+
+    private func compactActions(palette: ThemePalette) -> some View {
+        HStack(spacing: 8) {
+            Spacer(minLength: 0)
+            moreMenu(palette: palette)
+            if loggedIn {
+                actionButton("新建相册", kind: .primary, palette: palette) {
+                    openEditor(nil)
                 }
             }
         }
@@ -792,14 +821,9 @@ struct AlbumListView: View {
                 Spacer(minLength: 8)
                 desktopActions(palette: palette)
             }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 10) {
-                    desktopFilters(palette: palette)
-                }
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    desktopActions(palette: palette)
-                }
+            HStack(spacing: 10) {
+                desktopFilters(palette: palette)
+                compactActions(palette: palette)
             }
             // 平板窄分屏和带侧栏的竖屏按卡片实际可用宽度回退，保留「更多」里的完整操作。
             mobileToolbar(palette: palette)
@@ -881,9 +905,12 @@ struct AlbumListView: View {
 
     private func moreMenu(palette: ThemePalette) -> some View {
         IhomyMenu("相册操作") {
-            IhomyMenuButton("照片瀑布") { showCascade = true }
-            if !topAlbums.isEmpty {
-                IhomyMenuButton("选择") { toggleSelect() }
+            if loggedIn {
+                IhomyMenuButton("照片瀑布") { showCascade = true }
+                if !topAlbums.isEmpty {
+                    IhomyMenuButton("选择") { toggleSelect() }
+                }
+                IhomyMenuButton("分享到家庭") { openShareInbox() }
             }
             if !wideList {
                 IhomyMenuButton(viewMode == .grid ? "列表视图" : "网格视图") {
@@ -919,7 +946,8 @@ struct AlbumListView: View {
                 .foregroundStyle(palette.textSecondary)
             TextField("搜索相册", text: $searchKeyword)
                 .textFieldStyle(.plain)
-                .font(.system(size: 13))
+                .font(.body)
+                .frame(minHeight: 44)
                 .foregroundStyle(palette.text)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
@@ -929,14 +957,16 @@ struct AlbumListView: View {
                 } label: {
                     Image(systemName: "xmark.circle.fill")
                         .font(.system(size: 13))
-                        .foregroundStyle(palette.textTertiary)
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("清除搜索")
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: 32)
+        .frame(minHeight: 44)
         .background(
             palette.backgroundSecondary.opacity(palette.isWarm ? 0.55 : 1),
             in: RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -977,7 +1007,7 @@ struct AlbumListView: View {
         } label: {
             HStack(spacing: 4) {
                 Text(currentLabel)
-                    .font(.system(size: 13))
+                    .font(.subheadline)
                     .foregroundStyle(palette.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -987,7 +1017,7 @@ struct AlbumListView: View {
                     .foregroundStyle(palette.textSecondary)
             }
             .padding(.horizontal, 10)
-            .frame(height: 32)
+            .frame(minHeight: 44)
             .background(
                 palette.backgroundSecondary.opacity(palette.isWarm ? 0.55 : 1),
                 in: RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -1076,6 +1106,8 @@ struct AlbumListView: View {
         do {
             let list: [AlbumSummary] = try await env.api.get("/album/list")
             albums = list
+            if activeAlbumId == nil, !panelClosed, let saved = env.router.albumPanel,
+               list.contains(where: { $0.id == saved }) { activeAlbumId = saved }
         } catch {
             loadError = true
         }
@@ -1093,12 +1125,15 @@ struct AlbumListView: View {
 
     private func selectAlbum(_ id: Int64) {
         panelClosed = false
+        env.router.albumPanel = id
         if activeAlbumId == id { return }
         activeAlbumId = id
     }
 
     private func clearActive() {
         panelClosed = true
+        env.router.albumPanel = nil
+        env.router.albumPhotoAnchor = nil
         activeAlbumId = nil
     }
 

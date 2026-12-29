@@ -82,7 +82,7 @@ struct AppleHealthSyncCard: View {
         busy = true
         Task { @MainActor in
             defer { busy = false }
-            func current() -> Bool {
+            @MainActor func current() -> Bool {
                 env.session.user?.id == id && generation == env.session.sessionGeneration && env.session.isLoggedIn
             }
             do {

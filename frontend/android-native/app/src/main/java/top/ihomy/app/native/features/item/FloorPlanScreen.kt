@@ -39,6 +39,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -48,6 +49,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
@@ -187,6 +190,7 @@ private data class FpFurnSnap(
     val w: Double,
     val h: Double,
     val roomId: Long?,
+    val rotation: Int,
 )
 
 /** 一次可撤销的编辑操作:房间几何与家具几何可同时记录(拖房间时家具级联平移合为一步)。 */
@@ -765,6 +769,7 @@ fun FloorPlanScreen(
     val commands = LocalItemCommands.current
     val loggedIn = env.session.isLoggedIn
     val isTablet = device.isTablet
+    var planLayers by rememberPlanLayers()
 
     var houses by remember { mutableStateOf<List<House>>(emptyList()) }
     var allRooms by remember { mutableStateOf<List<Room>>(emptyList()) }
@@ -791,6 +796,7 @@ fun FloorPlanScreen(
     var imageTransform by remember { mutableStateOf(ImageTransform()) }
     var fitKey by remember { mutableIntStateOf(0) }
     var loadedPlan by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    var showScene by remember(currentHouseId, currentFloor, editMode) { mutableStateOf(false) }
     val planReady = currentHouseId != null && loadedPlan == (currentHouseId to currentFloor)
     var focusItemId by remember { mutableStateOf<Long?>(null) }
     var focusRulerId by remember { mutableStateOf<String?>(null) }
@@ -805,6 +811,7 @@ fun FloorPlanScreen(
     var reshape by remember { mutableStateOf<ReshapeChoice?>(null) }
     var drawTarget by remember { mutableStateOf<Room?>(null) }
     var selectedRoom by remember { mutableStateOf<Room?>(null) }
+    var designRoom by remember(currentHouseId,currentFloor,editMode) { mutableStateOf<Room?>(null) }
     var drawnRoom by remember(currentHouseId, currentFloor, editMode) { mutableStateOf<Long?>(null) }
     var chooseMove by remember { mutableStateOf(false) }
     var selectedRoomIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -1010,6 +1017,7 @@ fun FloorPlanScreen(
         w = f.w ?: 0.0,
         h = f.h ?: 0.0,
         roomId = f.roomId,
+        rotation = f.rotation ?: 0,
     )
 
     fun pushHistory(entry: FpHistoryEntry) {
@@ -1122,9 +1130,38 @@ fun FloorPlanScreen(
         } else context.itemToast(if (redo) "没有可重做的操作" else "没有可撤销的操作")
     }
 
-    fun applyOutline(id: Long, poly: List<Pt>, movedFurn: List<Furniture>? = null, isolated: Boolean = false) {
+    fun applyOutline(id: Long, poly: List<Pt>, movedFurn: List<Furniture>? = null, isolated: Boolean = false,
+                     normalOnly: Boolean = false, approved: PlanChange? = null) {
         val originals = floorPlan.rooms.associate { it.id to parsePoly(it.geometry) }
-        val result = planChange(originals, id, poly, isolated || movedFurn != null)
+        val result = approved ?: planChange(originals, id, poly, isolated || movedFurn != null, normalOnly = normalOnly)
+        if (approved == null && movedFurn == null && originals[id]?.size == poly.size &&
+            result.review.isNotEmpty() && !historyBusy && !commands.active) {
+            val linked = planChange(originals, id, poly, normalOnly = normalOnly, connectSections = true)
+            if (linked.changes.size > 1 || !linked.valid) {
+                val alone = planChange(originals, id, poly, isolated = true, normalOnly = normalOnly)
+                val options = PlanWallReview(floorPlan, id, originals, linked, alone, isolated)
+                val hid = currentHouseId
+                val level = currentFloor
+                val versions = commands.snapshot()
+                val epoch = commands.epoch
+                historyBusy = true
+                scope.launch {
+                    val choice = try {
+                        commands.decide("核对相邻房间", "", options)
+                    } finally {
+                        historyBusy = false
+                    }
+                    if (choice == ItemDecision.Cancel) return@launch
+                    if (hid != currentHouseId || level != currentFloor || commands.epoch != epoch ||
+                        versions != commands.snapshot() || !planReady) {
+                        context.itemToast("户型刚刚更新，请按最新状态核对")
+                        return@launch
+                    }
+                    applyOutline(id, poly, approved = if (choice == ItemDecision.Apply) linked else alone)
+                }
+                return
+            }
+        }
         if (!result.valid) {
             context.itemToast("轮廓自交、反向或边长过短，请调整后再试")
             return
@@ -1134,14 +1171,19 @@ fun FloorPlanScreen(
         val old = movedFurn.orEmpty().mapNotNull { currentFurnOf(it.id)?.let(::furnSnapOf) }
         val next = movedFurn.orEmpty().map(::furnSnapOf)
         val affected = result.review + result.overlaps
-        val outside = floorPlan.furnitures.count { f ->
+        val outside = floorPlan.furnitures.filter { f ->
             val shape = diff[f.roomId]
-            shape != null && f.placed() && !fitFurniture(movedFurn?.find { it.id == f.id } ?: f, shape)
+            shape != null && f.placed() && fitFurniture(f, originals[f.roomId].orEmpty()) &&
+                !fitFurniture(movedFurn?.find { it.id == f.id } ?: f, shape)
         }
-        val review = if (affected.isEmpty() && outside == 0) null else buildString {
+        if (outside.isNotEmpty()) {
+            context.itemToast("请先移动越界家具 · " + outside.take(3).joinToString("、") { it.name })
+            selectedFurnitureId = outside.first().id
+            return
+        }
+        val review = if (affected.isEmpty() || approved != null) null else buildString {
             if (result.review.isNotEmpty()) append("共边分段、断开或涉及多间房，仅同步明确的完整共墙。\n")
             if (result.overlaps.isNotEmpty()) append("调整后房间存在重叠。\n")
-            if (outside > 0) append("有 $outside 件家具超出边界，可在家具列表重新摆放。\n")
             append(floorPlan.rooms.filter { it.id in affected || it.id in diff }.joinToString("、") { it.name })
         }
         geometry(FpHistoryEntry(
@@ -1151,17 +1193,23 @@ fun FloorPlanScreen(
         ), review = review)
     }
 
-    fun applyFurnitureGeometry(id: Long, x: Float, y: Float, w: Float, h: Float, roomIdOpt: Long?, onSaved: () -> Unit = {}) {
+    fun applyFurnitureGeometry(id: Long, x: Float, y: Float, w: Float, h: Float, roomIdOpt: Long?, rotation: Int? = null,
+                               reviewed: Boolean = false, onSaved: () -> Unit = {}) {
         val f = currentFurnOf(id) ?: return
         val target = roomIdOpt ?: f.roomId ?: return
         val room = floorPlan.rooms.find { it.id == target } ?: return
-        val next = f.copy(x=x.toDouble(), y=y.toDouble(), w=w.toDouble(), h=h.toDouble(), roomId=target)
+        val next = f.copy(x=x.toDouble(), y=y.toDouble(), w=w.toDouble(), h=h.toDouble(), roomId=target, rotation=rotation ?: f.rotation)
         if (!fitFurniture(next, parsePoly(room.geometry))) {
             context.itemToast("家具需完整放在房间内")
             return
         }
         if (id in lockedFurniture) return
         if (next == f) { onSaved(); return }
+        if (!reviewed && furnitureOverlaps(next, floorPlan.furnitures).isNotEmpty()) {
+            manageFurniture = null
+            previewFurn = next
+            return
+        }
         geometry(FpHistoryEntry(
             beforeFurn = listOf(furnSnapOf(f)), afterFurn = listOf(furnSnapOf(next))
         ), review = if (target != f.roomId) "将 ${f.name} 和柜内物品移至 ${room.name}" else null, onSaved = onSaved)
@@ -1314,7 +1362,7 @@ fun FloorPlanScreen(
                 rows = rows.orderItems(query, searchHouse)
                 searchResults = rows
                 searched = true
-                if (rows.isNotEmpty() && !focusedSearch) {
+                if (rows.size == 1 && !focusedSearch) {
                     autoSwitchToHits(rows)
                     if (seq != searchSeq) return@launch
                     focusFirstHit(rows)
@@ -1803,13 +1851,13 @@ fun FloorPlanScreen(
     }
 
     imageSource?.let { source ->
-        PlanImageReview(source, currentHouse?.let(::houseDisplayName).orEmpty(), uploading, { imageSource = null }) { page, degrees ->
+        PlanImageReview(source, currentHouse?.let(::houseDisplayName).orEmpty(), uploading, { imageSource = null }) { page, degrees, crop ->
             if (!uploading && source.houseId == currentHouseId && source.floor == currentFloor) {
                 uploading = true
                 scope.launch {
                     val rendered = File(context.cacheDir, source.file.name + ".png")
                     try {
-                        withContext(Dispatchers.IO) { source.render(page, degrees, rendered) }
+                        withContext(Dispatchers.IO) { source.render(page, degrees, rendered, crop) }
                         val part = MultipartBody.Part.createFormData("file", "floor-plan.png",
                             rendered.asRequestBody("image/png".toMediaTypeOrNull()))
                         val file = env.api.postMultipart<UploadResult>("/item/media", listOf(part))
@@ -2202,7 +2250,12 @@ fun FloorPlanScreen(
                                 }
                             }
                             else -> {
-                                val displayFurnitures = if (floorDesigned) floorPlan.furnitures else emptyList()
+                                // 先绘制软装，保证床、沙发等处于地毯上方；命中沿用相同叠放次序。
+                                val orderedFurniture = remember(floorPlan.furnitures) {
+                                    floorPlan.furnitures.sortedBy { if (it.type == "地毯") 0 else 1 }
+                                }
+                                val displayFurnitures = if (floorDesigned && (editMode || planLayers.furniture ||
+                                    focusItemId != null || searched || focusedSearch)) orderedFurniture else emptyList()
                                 val displayItems = if (floorDesigned) floorPlan.items else emptyList()
                                 val highlightIds = setOfNotNull(focusItemId)
                                 val callbacks = FpCanvasCallbacks(
@@ -2245,9 +2298,10 @@ fun FloorPlanScreen(
                                     onPlace = { world, _ -> handlePlace(world) },
                                     onToast = { msg -> context.itemToast(msg) },
                                 )
-                                val canvasBlock: @Composable () -> Unit = {
+                                val canvasBlock: @Composable BoxScope.() -> Unit = {
                                     FpCanvas(
                                         edit = editMode,
+                                        layers = planLayers,
                                         tool = tool,
                                         rooms = floorPlan.rooms,
                                         drawnRoom = drawnRoom,
@@ -2320,6 +2374,10 @@ fun FloorPlanScreen(
                                         ),
                                         callbacks = callbacks,
                                     )
+                                    if (floorDesigned && (!editMode || tool == FpTool.Select && placement == null)) {
+                                        PlanViewSwitch(editMode,loggedIn && !editMode && floorPlan.rooms.any { !it.geometry.isNullOrBlank() },
+                                            planLayers, { planLayers = it }, { showScene = true })
+                                    }
                                 }
                                 val sidebarBlock: @Composable (Modifier) -> Unit = { modifier ->
                                     FpSidebar(
@@ -2426,6 +2484,18 @@ fun FloorPlanScreen(
         }
     }
 
+    if (showScene && planReady && !editMode && loggedIn) {
+        PlanSceneDialog(
+            floorPlan, focusItemId, searching = focusedSearch || searched || searchBusy || searchFailure,
+            shared = currentHouse?.shared != false,
+            onDismiss = { showScene = false },
+            onChanged = { showScene = false; refreshKey++ },
+            onPosition = { id ->
+                if (planReady && floorPlan.items.any { it.id == id }) requestFocusItem(id)
+            },
+        )
+    }
+
     manageFurniture?.let { f ->
         val locked = f.id in lockedFurniture
         PlanFurnitureActions(f, floorPlan, floors, locked,
@@ -2437,6 +2507,12 @@ fun FloorPlanScreen(
             onEdit = { manageFurniture = null; openEditFurniture(f) },
             onContents = { manageFurniture = null; nearbyIds = emptySet(); furnItemsId = f.id },
             onAdjust = { manageFurniture = null; previewFurn = f },
+            onRotate = {
+                val rotated = turnFurniture(f)
+                applyFurnitureGeometry(f.id, rotated.fx(), rotated.fy(), rotated.fw(), rotated.fh(), f.roomId, rotated.rotation) {
+                    manageFurniture = null
+                }
+            },
             onMove = { floor -> manageFurniture = null; armFurniture(f, floor) },
             onShelve = { manageFurniture = null; removeFurniture(f, false) },
             onDelete = { manageFurniture = null; removeFurniture(f, true) },
@@ -2450,7 +2526,7 @@ fun FloorPlanScreen(
             placement = FpPlacement(furniture = next, sourceScale = floorPlan.scale)
             previewFurn = null
         }, onAdjust = { draft ->
-            applyFurnitureGeometry(draft.id, draft.fx(), draft.fy(), draft.fw(), draft.fh(), draft.roomId) {
+            applyFurnitureGeometry(draft.id, draft.fx(), draft.fy(), draft.fw(), draft.fh(), draft.roomId, draft.rotation, reviewed = true) {
                 previewFurn = null
                 placement = null
             }
@@ -2461,11 +2537,38 @@ fun FloorPlanScreen(
             scope.launch { reloadData(true, true, true) }
         }
     }
+    designRoom?.let { room ->
+        RoomFinishDialog(room, floorPlan.scale, { designRoom = null }) {
+            designRoom = null
+            clearHistory()
+            scope.launch { reloadData(true, true) }
+        }
+    }
     selectedRoom?.let { room ->
-        val points = parsePoly(room.geometry)
+        val outlines = remember(floorPlan.rooms) { floorPlan.rooms.associate { it.id to parsePoly(it.geometry) } }
+        val points = outlines[room.id].orEmpty()
+        val frame = remember(outlines, room.id, floorPlan.scale) {
+            roomRectangle(outlines, room.id, floorPlan.scale.toFloat())
+        }
+        var adjusting by remember(room.id, room.geometry) { mutableStateOf(false) }
+        if (adjusting && frame != null) {
+            PlanRectangleDialog(floorPlan, room, frame, outlines, dismiss = { adjusting = false }) { shape, detached ->
+                selectedRoom = null
+                applyOutline(room.id, shape, isolated = detached, normalOnly = true)
+            }
+            return@let
+        }
         EpDialog(title = room.name, onDismiss = { selectedRoom = null }, width = 428.dp) {
             PlanSketch(listOf(points))
             PlanNote("${room.floor}F · ${fmtArea((polyArea(points)/floorPlan.scale/floorPlan.scale).toFloat())} m² · 家具 ${floorPlan.furnitures.count { it.roomId == room.id }} 件")
+            if (frame != null) {
+                EpButton("宽 ${fmtMeters(frame.width)} × 深 ${fmtMeters(frame.depth)} m · 调整",
+                    { adjusting = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), kind = EpButtonKind.Primary)
+                Spacer(Modifier.height(8.dp))
+            }
+            if (points.size >= 3) EpButton(
+                if (room.finish().review == true) "门窗需核对 · 调整材质" else "门窗与材质",
+                { selectedRoom = null; designRoom = room }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
             PlanRoomMove(points, floorPlan.scale.toFloat()) { dx, dy ->
                 selectedRoom = null
                 val contents = floorPlan.furnitures.asSequence().filter { it.roomId == room.id && it.placed() }
@@ -3186,6 +3289,7 @@ private fun PlanCamera.Restore(
 @Composable
 private fun FpCanvas(
     edit: Boolean,
+    layers: PlanLayers,
     tool: FpTool,
     rooms: List<Room>,
     drawnRoom: Long?,
@@ -3220,9 +3324,11 @@ private fun FpCanvas(
     var imgLocal by remember { mutableStateOf(imageTransform) }
     var handledFocusSeq by remember { mutableIntStateOf(0) }
     var roomDragPolys by remember { mutableStateOf<Map<Long, List<Pt>>>(emptyMap()) }
+    var moveGuide by remember { mutableStateOf<Pair<List<Pt>, List<PlanGap>>?>(null) }
     var furnDragMap by remember { mutableStateOf<Map<Long, Furniture>>(emptyMap()) }
     var drawRect by remember { mutableStateOf<Pair<Pt, Pt>?>(null) }
     val drawPoly = sketch.poly
+    var precision by remember(edit, tool, floorKey) { mutableStateOf<Pt?>(null) }
     var mouseWorld by remember { mutableStateOf<Pt?>(null) }
     var cutStart by remember { mutableStateOf<BoundaryHit?>(null) }
     var glueStart by remember { mutableStateOf<GlueStart?>(null) }
@@ -3255,6 +3361,16 @@ private fun FpCanvas(
         if (edit || focusItemId == null) null
         else items.firstOrNull { it.id == focusItemId }?.let { itemAnchor(it, furnitures, rooms) }
     }
+    val focusLabel = remember(focusAnchor, focusItemId, items, rooms, furnitures) {
+        focusAnchor?.let { anchor ->
+            val item = items.firstOrNull { it.id == focusItemId }
+            listOfNotNull(
+                item?.name, rooms.find { it.id == anchor.room }?.name,
+                anchor.furniture?.let { id -> furnitures.find { it.id == id }?.name },
+                item?.position, anchor.precision,
+            ).filter { it.isNotBlank() }.joinToString("，")
+        }
+    }
     val visibleItems = remember(items, furnitures, rooms, edit, highlightIds, selectedFurnitureId) {
         if (edit) {
             emptyList()
@@ -3282,6 +3398,7 @@ private fun FpCanvas(
     )
     val outlines = remember(rooms) { rooms.associate { it.id to parsePoly(it.geometry) } }
     val latestOutlines = rememberUpdatedState(outlines)
+    val finishes = remember(rooms) { rooms.associate { it.id to it.finish() } }
     val existingOverlaps = remember(outlines) { roomIntersections(outlines) }
     val latestPins = rememberUpdatedState(visibleItems)
     val latestData = rememberUpdatedState(data)
@@ -3315,6 +3432,7 @@ private fun FpCanvas(
     LaunchedEffect(imageTransform) { imgLocal = imageTransform }
     LaunchedEffect(floorKey) {
         roomDragPolys = emptyMap()
+        moveGuide = null
         furnDragMap = emptyMap()
         drawRect = null
         mouseWorld = null
@@ -3377,12 +3495,20 @@ private fun FpCanvas(
     }
 
     // 有底图时保持图纸基色，文字加反色描边。无底图时跟随主题，避免深色模式突然亮屏。
-    val nightPaper = palette.isDark && imageUrl.isNullOrBlank()
-    val paper = if (nightPaper) palette.card else Color(0xFFF6EFE4)
+    val showBase = layers.background || (edit && (tool == FpTool.Calibrate || tool == FpTool.Image))
+    val nightPaper = palette.isDark && (!showBase || imageUrl.isNullOrBlank())
+    val natural = layers.style == 0 || (layers.style == 2 && edit)
+    val naturalFloor = natural && (!showBase || imageUrl.isNullOrBlank())
+    val paper = when {
+        nightPaper && natural -> Color(0xFF282F2C)
+        nightPaper -> palette.card
+        layers.style == 1 -> Color(0xFFF4F6F6)
+        else -> Color(0xFFF6F5F0)
+    }
     val pencil = if (nightPaper) palette.text else Color(0xFF493A2D)
     val secondary = if (nightPaper) palette.text2 else Color(0xFF675648)
     val outline = if (nightPaper) paper else Color(0xF5FFFDF8)
-    val wall = if (nightPaper) Color(0xFFD8B493) else Color(0xFF926746)
+    val wall = if (nightPaper) Color(0xFFCBCEC6) else if (layers.style == 2 && !edit) Color(0xFF926746) else Color(0xFF464E49)
     val cabinetLine = if (nightPaper) Color(0xFFA9D7C2) else Color(0xFF407463)
     val cabinetText = if (nightPaper) Color(0xFFE0FFED) else Color(0xFF193D33)
     val accent = if (nightPaper) Color(0xFFFFCB73) else Color(0xFFAD5A14)
@@ -3397,14 +3523,18 @@ private fun FpCanvas(
             .semantics {
                 val viewport = FloorPlanViewport(viewK, viewTx, viewTy)
                 val label = "户型图，已绘制 ${measured.drawnRooms} 个房间"
-                contentDescription = if (imageReady && viewport.isCentered(canvasSize.width, canvasSize.height, bounds)) {
-                    "$label，已居中适配"
-                } else label
+                contentDescription = when {
+                    focusLabel != null -> "$label，$focusLabel"
+                    imageReady && viewport.isCentered(canvasSize.width, canvasSize.height, bounds) -> "$label，已居中适配"
+                    else -> label
+                }
             },
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                // Canvas 不会自动裁掉缩放后的图元，放大定位也要保留上方导航和下方编辑区。
+                .clipToBounds()
                 .pointerInput(edit, tool, floorKey) {
                     val slop = viewConfiguration.touchSlop
                     var lastTapAt = 0L
@@ -3522,9 +3652,27 @@ private fun FpCanvas(
                         return info.point
                     }
 
+                    fun snapSketch(world: Pt, d: FpCanvasData, polys: Map<Long, List<Pt>>): Pt {
+                        if (!sketch.snap) return world
+                        val threshold = 18.dp.toPx() / viewK
+                        val info = fpSnapAddPoint(world, d.rooms, d.furnitures, polys, threshold)
+                        snapLine = info.line
+                        snapHint = info.label?.let { "吸附至 $it" }
+                        val last = sketch.poly.lastOrNull()
+                        val p = info.point
+                        if (d.tool != FpTool.DrawPoly || last == null || info.label != null) return p
+                        return when {
+                            abs(last.x-p.x) < threshold -> Pt(last.x, p.y)
+                            abs(last.y-p.y) < threshold -> Pt(p.x, last.y)
+                            else -> p
+                        }
+                    }
+
                     fun startRoomBody(roomId: Long, startWorld: Pt, polys: Map<Long, List<Pt>>): FpDrag {
                         val poly = polys[roomId] ?: emptyList()
-                        return FpDrag.RoomBody(roomId, poly, startWorld, latestData.value.furnitures.filter { it.placed() && it.roomId == roomId })
+                        return FpDrag.RoomBody(roomId, poly, startWorld,
+                            latestData.value.furnitures.filter { it.placed() && it.roomId == roomId },
+                            PlanRoomMove(roomId, polys))
                     }
                     fun startRoomVertex(roomId: Long, idx: Int, startWorld: Pt, polys: Map<Long, List<Pt>>): FpDrag {
                         val startPoint = polys[roomId]?.getOrNull(idx) ?: startWorld
@@ -3616,12 +3764,8 @@ private fun FpCanvas(
                                     }
                                     return FpDrag.Pan(viewTx, viewTy, downScreen)
                                 }
-                                FpTool.DrawRect -> {
-                                    val info = fpSnapAddPoint(world, d.rooms, d.furnitures, polys, 8.dp.toPx() / viewK)
-                                    snapLine = info.line
-                                    snapHint = info.label?.let { "吸附：$it" }
-                                    return FpDrag.DrawRect(info.point)
-                                }
+                                FpTool.DrawRect -> return FpDrag.DrawRect(sketch.first ?: snapSketch(world, d, polys))
+                                FpTool.DrawPoly, FpTool.Ruler -> return FpDrag.Trace
                                 FpTool.Calibrate -> {
                                     val line = calibLine
                                     if (line != null) {
@@ -3633,7 +3777,7 @@ private fun FpCanvas(
                                         val proj = projectToSegment(world, line.first, line.second)
                                         if (proj.dist <= 16.dp.toPx() / viewK) return FpDrag.CalibDrag("line", line, world)
                                     }
-                                    return FpDrag.Pan(viewTx, viewTy, downScreen)
+                                    return if (line == null) FpDrag.Trace else FpDrag.Pan(viewTx, viewTy, downScreen)
                                 }
                                 else -> return FpDrag.Pan(viewTx, viewTy, downScreen)
                             }
@@ -3647,6 +3791,7 @@ private fun FpCanvas(
                         val source = map.entries.first()
                         cb.onSaveRoom(source.key, source.value)
                         roomDragPolys = emptyMap()
+                        moveGuide = null
                     }
 
                     fun commitDrag(drag: FpDrag?, cb: FpCanvasCallbacks) {
@@ -3660,6 +3805,7 @@ private fun FpCanvas(
                                     cb.onSaveRoomMove(drag.roomId, poly, moved)
                                 }
                                 roomDragPolys = emptyMap()
+                                moveGuide = null
                                 furnDragMap = emptyMap()
                             }
                             is FpDrag.RoomVertex, is FpDrag.RoomEdge -> commitRoomPreview(cb)
@@ -3715,7 +3861,7 @@ private fun FpCanvas(
                             if (hits.size < 2) return false
                             chooseCabinet = hits.map { f ->
                                 val room = d.rooms.firstOrNull { it.id == f.roomId }
-                                f.id to listOfNotNull(f.name, room?.name, f.note?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                                f.id to listOfNotNull(f.name, room?.name, f.note?.takeIf { it.isNotBlank() }, "#${f.id}").joinToString(" · ")
                             }
                             return true
                         }
@@ -3778,7 +3924,7 @@ private fun FpCanvas(
                                             val hits = d.rooms.filter { pointInPoly(world, polys[it.id].orEmpty()) }
                                             preferredRoom = hits.singleOrNull()?.id
                                             when {
-                                                hits.size > 1 -> chooseBody = hits.map { it.id to it.name }
+                                                hits.size > 1 -> chooseBody = hits.map { it.id to "${it.name} · #${it.id}" }
                                                 hits.size == 1 -> cb.onRenameRoom(hits.first().id)
                                             }
                                         }
@@ -3828,19 +3974,7 @@ private fun FpCanvas(
                                     }
                                     return
                                 }
-                                val info = fpSnapAddPoint(world, d.rooms, d.furnitures, polys, threshold)
-                                var p = info.point
-                                if (d.tool == FpTool.DrawPoly && pts.isNotEmpty() && info.label == null) {
-                                    val last = pts.last()
-                                    p = when {
-                                        abs(last.x-p.x) < threshold -> Pt(last.x, p.y)
-                                        abs(last.y-p.y) < threshold -> Pt(p.x, last.y)
-                                        else -> p
-                                    }
-                                }
-                                snapLine = info.line
-                                snapHint = info.label?.let { "吸附至 $it" }
-                                accept(p)
+                                accept(snapSketch(world, d, polys))
                                 return
                             }
                             FpTool.Cut -> {
@@ -3953,7 +4087,8 @@ private fun FpCanvas(
                         snapLine = null
                         snapHint = null
                         placeDragWorld = null
-                        var drag: FpDrag? = resolveDrag(downPos, downWorld)
+                        val initialLine = calibLine
+                        val drag = resolveDrag(downPos, downWorld)
                         var moved = false
                         var multi = false
                         var active = true
@@ -3982,9 +4117,13 @@ private fun FpCanvas(
                             }
                             if (pressedCount >= 2) {
                                 multi = true
+                                calibLine = initialLine
+                                mouseWorld = null
+                                precision = null
                                 lastTapAt = 0L
                                 imgLocal = imageTransform
                                 roomDragPolys = emptyMap()
+                                moveGuide = null
                                 furnDragMap = emptyMap()
                                 drawRect = null
                                 snapLine = null
@@ -4021,45 +4160,30 @@ private fun FpCanvas(
                                 if (moved) {
                                     val d = latestData.value
                                     when (val dr = drag) {
+                                        FpDrag.Trace -> {
+                                            val p = if (d.tool == FpTool.DrawPoly) snapSketch(world, d, currentPolys())
+                                                else snapMeasure(world, d, currentPolys())
+                                            mouseWorld = p
+                                            precision = p
+                                        }
                                         is FpDrag.Pan -> {
                                             viewTx = dr.startTx + dx
                                             viewTy = dr.startTy + dy
                                         }
                                         is FpDrag.RoomBody -> {
-                                            var dx = world.x - dr.startWorld.x
-                                            var dy = world.y - dr.startWorld.y
-                                            var label: String? = null
-                                            var line: FpSnapLine? = null
-                                            val basePolys = latestOutlines.value
-                                            val others = mutableListOf<Pt>()
-                                            d.rooms.forEach { r ->
-                                                if (r.id != dr.roomId) (basePolys[r.id] ?: emptyList()).forEach { others.add(it) }
+                                            val raw = Pt(world.x - dr.startWorld.x, world.y - dr.startWorld.y)
+                                            val delta = dr.motion.offset(raw, if (sketch.snap) 12.dp.toPx() / viewK else 0f)
+                                            snapLine = dr.motion.snap?.let {
+                                                FpSnapLine(Pt(it.vertex.x + raw.x, it.vertex.y + raw.y), it.target)
                                             }
-                                            if (others.isNotEmpty()) {
-                                                val th = 8.dp.toPx() / viewK
-                                                for (p in dr.startPoly) {
-                                                    val moved = Pt(p.x + dx, p.y + dy)
-                                                    var best: Pt? = null
-                                                    var bd = th
-                                                    for (v in others) {
-                                                        val dd = hypot((moved.x - v.x).toDouble(), (moved.y - v.y).toDouble()).toFloat()
-                                                        if (dd < bd) {
-                                                            bd = dd
-                                                            best = v
-                                                        }
-                                                    }
-                                                    if (best != null) {
-                                                        line = FpSnapLine(moved, best)
-                                                        label = "房间顶点"
-                                                        dx += best.x - moved.x
-                                                        dy += best.y - moved.y
-                                                        break
-                                                    }
-                                                }
-                                            }
-                                            snapLine = line
-                                            snapHint = label?.let { "吸附：$it" }
-                                            val delta = Pt(dx, dy)
+                                            val gaps = dr.motion.gaps(delta)
+                                            moveGuide = if (delta.x == 0f && delta.y == 0f) null else dr.startPoly to gaps
+                                            snapHint = if (gaps.isNotEmpty()) {
+                                                val first = gaps.first()
+                                                val name = d.rooms.find { it.id == first.neighbor }?.name.orEmpty()
+                                                val suffix = if (gaps.size > 1) " · +${gaps.size-1}" else ""
+                                                "距${name.take(10)} ${fmtMeters(first.width / d.scale.toFloat())} m$suffix"
+                                            } else if (dr.motion.snap != null) "对齐房间顶点" else null
                                             val np = dr.startPoly.map { Pt(it.x + delta.x, it.y + delta.y) }
                                             roomDragPolys = mapOf(dr.roomId to np)
                                             furnDragMap = dr.origFurn.associate { f ->
@@ -4109,6 +4233,7 @@ private fun FpCanvas(
                                             snapHint = label?.let { "吸附：$it" }
                                             val np = Pt(vx, vy)
                                             val source = moveCorner(dr.origPolys.getValue(dr.roomId), dr.index, np)
+                                            precision = source.getOrNull(dr.index)
                                             roomDragPolys = planChange(dr.origPolys, dr.roomId, source, dragging = true).changes
                                         }
                                         is FpDrag.RoomEdge -> {
@@ -4186,6 +4311,7 @@ private fun FpCanvas(
                                                 nb = Pt(dr.startB.x+nx*distance, dr.startB.y+ny*distance)
                                             }
                                             val source = dr.origPolys.getValue(dr.roomId).toMutableList()
+                                            precision = projectToSegment(world, na, nb).point
                                             source[dr.startIdx] = na
                                             source[dr.endIdx] = nb
                                             roomDragPolys = planChange(dr.origPolys, dr.roomId, source, dragging = true).changes
@@ -4258,10 +4384,10 @@ private fun FpCanvas(
                                             placeDragWorld = world
                                         }
                                         is FpDrag.DrawRect -> {
-                                            val info = fpSnapAddPoint(world, d.rooms, d.furnitures, currentPolys(), 8.dp.toPx() / viewK)
-                                            snapLine = info.line
-                                            snapHint = info.label?.let { "吸附：$it" }
-                                            drawRect = dr.startWorld to info.point
+                                            val p = snapSketch(world, d, currentPolys())
+                                            mouseWorld = p
+                                            precision = p
+                                            drawRect = dr.startWorld to p
                                         }
                                         is FpDrag.CalibDrag -> {
                                             when (dr.mode) {
@@ -4275,8 +4401,12 @@ private fun FpCanvas(
                                                     calibLine = na to nb
                                                 }
                                             }
+                                            precision = when (dr.mode) {
+                                                "endpoint0" -> calibLine?.first
+                                                "endpoint1" -> calibLine?.second
+                                                else -> null
+                                            }
                                         }
-                                        null -> Unit
                                     }
                                 }
                                 change.consume()
@@ -4284,7 +4414,8 @@ private fun FpCanvas(
                                 val upPos = change.position
                                 if (moved) {
                                     // 双指缩放会取消拖拽预览;摆放拖拽此时不落点,保留待摆放状态
-                                    if (!(multi && drag is FpDrag.Place)) commitDrag(drag, latestCb.value)
+                                    if (!multi && drag == FpDrag.Trace) handleTap(upPos, false)
+                                    else if (!multi) commitDrag(drag, latestCb.value)
                                     snapLine = null
                                     snapHint = null
                                     placeDragWorld = null
@@ -4303,6 +4434,7 @@ private fun FpCanvas(
                                 active = false
                             }
                         }
+                        precision = null
                         if (multi || moved && drag is FpDrag.Pan) keepView()
                         mouseWorld = null
                     }
@@ -4333,6 +4465,9 @@ private fun FpCanvas(
                     pinTitleY(pt.y, top, bottom, 13.dp.toPx(), titleFont, size.height))
             }
             val occupied = effFurns.filter(Furniture::placed).toMutableList()
+            for ((id, finish) in finishes) if (finish.openings.isNotEmpty()) {
+                occupied.addAll(finish.doorBlocks(effPolys[id].orEmpty(), scale.toFloat()))
+            }
             if (titleCenter != null && focusAnchor != null) {
                 val left = (titleCenter.x - tx - titleWidth / 2) / k
                 val top = (titleCenter.y - ty - titleFont) / k
@@ -4346,8 +4481,11 @@ private fun FpCanvas(
             if (edit) for (poly in effPolys.values) for (i in poly.indices) {
                 val a = poly[i]
                 val b = poly[(i + 1) % poly.size]
-                val width = 46.dp.toPx()/k
-                val height = 37.dp.toPx()/k
+                val width = max(28.dp.toPx(), 7.sp.toPx() * edgeLenM(scale, a, b).length + 4.dp.toPx()) / k
+                val height = 34.dp.toPx() / k
+                val inset = 9.dp.toPx() / k
+                occupied.add(Furniture(x = (a.x - inset).toDouble(), y = (a.y - inset).toDouble(),
+                    w = inset * 2.0, h = inset * 2.0))
                 occupied.add(Furniture(x = ((a.x + b.x - width)/2).toDouble(),
                     y = ((a.y+b.y)/2 - height*.75f).toDouble(), w = width.toDouble(), h = height.toDouble()))
             }
@@ -4373,26 +4511,29 @@ private fun FpCanvas(
                 }
             }
 
-            // 2. 底图
-            if (imgSize != null && imageUrl != null && painterState is AsyncImagePainter.State.Success) {
-                val iw = imgSize.width.toFloat()
-                val ih = imgSize.height.toFloat()
-                val sx = imgLocal.k * k
-                val destW = iw * sx
-                val destH = ih * sx
-                if (destW > 0f && destH > 0f) {
-                    val left = imgLocal.x * k + tx
-                    val top = imgLocal.y * k + ty
-                    withTransform({
-                        translate(left, top)
-                        scale(sx, sx, pivot = Offset.Zero)
-                    }) {
-                        with(painter) {
-                            draw(size = Size(iw, ih), alpha = opacity.coerceIn(0f, 1f))
+            // 底图与指尖放大镜共用同一变换，放大时只重绘裁剪区内的底图和边界。
+            fun DrawScope.drawUnderlay() {
+                if (showBase && imgSize != null && imageUrl != null && painterState is AsyncImagePainter.State.Success) {
+                    val iw = imgSize.width.toFloat()
+                    val ih = imgSize.height.toFloat()
+                    val sx = imgLocal.k * k
+                    val destW = iw * sx
+                    val destH = ih * sx
+                    if (destW > 0f && destH > 0f) {
+                        val left = imgLocal.x * k + tx
+                        val top = imgLocal.y * k + ty
+                        withTransform({
+                            translate(left, top)
+                            scale(sx, sx, pivot = Offset.Zero)
+                        }) {
+                            with(painter) {
+                                draw(size = Size(iw, ih), alpha = opacity.coerceIn(0f, 1f))
+                            }
                         }
                     }
                 }
             }
+            drawUnderlay()
 
             // 3. 房间
             val highlightedRoomIds = setOfNotNull(focusAnchor?.takeIf { it.level == "room" }?.room)
@@ -4412,7 +4553,9 @@ private fun FpCanvas(
                     val fill = when {
                         overlap -> danger.copy(alpha = .14f)
                         focused -> accent.copy(alpha = .19f)
-                        else -> wall.copy(alpha = if (nightPaper) .09f else .065f)
+                        layers.style == 1 -> wall.copy(alpha=.045f)
+                        layers.style == 2 && !edit -> wall.copy(alpha=.07f)
+                        else -> (finishes[room.id]?.tone ?: wall).copy(alpha = if (nightPaper) .16f else .22f)
                     }
                     val colour = when {
                         overlap -> danger
@@ -4422,11 +4565,15 @@ private fun FpCanvas(
                     val weight = when {
                         focused || overlap -> 2.5.dp
                         edit -> 1.8.dp
+                        naturalFloor -> 2.5.dp
                         else -> 1.25.dp
                     }
-                    drawPath(path, fill)
+                    if (naturalFloor && !overlap) {
+                        planFloor(path, finishes[room.id]?.floor ?: "wood", k*scale.toFloat(), nightPaper)
+                        if (focused) drawPath(path, fill)
+                    } else drawPath(path, fill)
                     drawPath(path, colour, style = Stroke(width = weight.toPx()))
-                    if (room.name.isNotBlank()) {
+                    if ((layers.labels || focused || focusAnchor?.room == room.id) && room.name.isNotBlank()) {
                         val bb = polyBBox(poly)
                         val blocks = occupied.filter { it.fx() < bb.maxX && it.fx()+it.fw() > bb.minX &&
                             it.fy() < bb.maxY && it.fy()+it.fh() > bb.minY }
@@ -4437,7 +4584,8 @@ private fun FpCanvas(
                         val area = fmtArea(polyArea(poly) / (sc * sc)) + " m²"
                         val width = font * name.codePointCount(0, name.length) + 10.dp.toPx()
                         val fullWidth = max(width, area.length * sub * .65f + 10.dp.toPx())
-                        val both = captionPoint(poly, blocks, fullWidth / k, (font + sub + 12.dp.toPx()) / k)
+                        val both = if (layers.measurements || edit) captionPoint(poly, blocks, fullWidth / k,
+                            (font + sub + 12.dp.toPx()) / k) else null
                         val label = both ?: captionPoint(poly, blocks, width / k, (font + 8.dp.toPx()) / k)
                         if (label != null && name.isNotEmpty()) {
                             val dx = (if (both == null) width else fullWidth) / k
@@ -4445,6 +4593,11 @@ private fun FpCanvas(
                             occupied.add(Furniture(x = (label.x-dx/2).toDouble(), y = (label.y-dy/2).toDouble(),
                                 w = dx.toDouble(), h = dy.toDouble()))
                             val c = w2s(label)
+                            if (naturalFloor) {
+                                val labelSize = Size(dx*k,dy*k)
+                                drawRoundRect(paper.copy(alpha=.88f),c-Offset(labelSize.width/2,labelSize.height/2),
+                                    labelSize, CornerRadius(5.dp.toPx()))
+                            }
                             val baseline = c.y + if (both == null) font * .35f else -2.dp.toPx()
                             drawFpText(name, c.x, baseline, pencil, font, bold = true,
                                 strokeColor = outline, strokeWidth = 2.dp.toPx())
@@ -4455,6 +4608,29 @@ private fun FpCanvas(
                 }
             }
 
+            moveGuide?.let { (original, gaps) ->
+                fun outline(poly: List<Pt>) = Path().apply {
+                    poly.forEachIndexed { index, p ->
+                        val q = w2s(p)
+                        if (index == 0) moveTo(q.x, q.y) else lineTo(q.x, q.y)
+                    }
+                    close()
+                }
+                drawPath(outline(original), accent, style = Stroke(width = 1.5.dp.toPx(), pathEffect = dash5))
+                for (gap in gaps) {
+                    val band = outline(gap.band)
+                    drawPath(band, accent.copy(alpha = .28f))
+                    drawPath(band, accent, style = Stroke(width = 1.25.dp.toPx()))
+                }
+            }
+
+            // 共边绘制完成后再描门窗，避免邻房边线盖回缺口。
+            for (room in rooms) {
+                val finish = finishes[room.id] ?: continue
+                val points = effPolys[room.id] ?: continue
+                if (finish.openings.isNotEmpty() && finish.review != true && points.size >= 3)
+                    planOpenings(finish, points.map { w2s(it) }, k * scale.toFloat(), wall, paper)
+            }
             // 4. 家具
             effFurns.forEach { f ->
                 if (!f.placed()) return@forEach
@@ -4469,20 +4645,27 @@ private fun FpCanvas(
                 val selected = edit && selectedFurnitureId == f.id
                 val located = f.id in highlightedFurnitureIds
                 val colour = if (located) accent else cabinetLine
-                drawRoundRect(colour.copy(alpha = if (located) .24f else .16f), topLeft = tl, size = sz, cornerRadius = cr)
+                val detailed = natural && planNaturalArt(f,tl,sz)
+                if (!detailed) drawRoundRect(colour.copy(alpha = if (located) .24f else .16f), topLeft = tl, size = sz, cornerRadius = cr)
                 val width = when {
                     located || selected -> 2.4.dp
                     edit -> 1.5.dp
                     else -> .85.dp
                 }
-                drawRoundRect(colour, topLeft = tl, size = sz, cornerRadius = cr, style = Stroke(width = width.toPx()))
+                if (!detailed || located || selected) {
+                    drawRoundRect(if (located || selected) accent else colour, topLeft = tl, size = sz,
+                        cornerRadius = cr, style = Stroke(width = width.toPx()))
+                }
+                if (!detailed) planFurnitureArt(f,tl,sz,colour)
                 val fontPx = 10.sp.toPx()
-                if (sz.height >= fontPx + 4.dp.toPx() && f.name.isNotBlank()) {
+                if ((layers.captions || selected || located || layers.style == 2 && !edit || !detailed && f.type !in FURNITURE_TYPES || f.type == "其他")
+                    && sz.height >= fontPx + 4.dp.toPx() && f.name.isNotBlank()) {
                     val text = fitCaption(f.name, sz.width - 6.dp.toPx(), fontPx)
                     val rows = pinsByFurniture[f.id].orEmpty().map { (it.point.y - y) * k }
                     val row = cabinetCaptionY(sz.height, fontPx, rows, 13.dp.toPx())
                     if (text.isNotEmpty() && row != null) {
-                        drawFpText(text, tl.x + sz.width / 2, tl.y + row + fontPx * .35f, cabinetText, fontPx)
+                        drawFpText(text, tl.x + sz.width / 2, tl.y + row + fontPx * .35f, cabinetText, fontPx,
+                            strokeColor = outline, strokeWidth = 2.dp.toPx())
                     }
                 }
                 if (selected && f.id !in lockedFurniture) {
@@ -4804,6 +4987,35 @@ private fun FpCanvas(
                 drawCircle(snapColor.copy(alpha = 0.22f), radius = 6.dp.toPx(), center = sb)
                 drawCircle(snapColor, radius = 3.dp.toPx(), center = sb)
             }
+            if (edit) precision?.let { point ->
+                val origin = when (tool) {
+                    FpTool.DrawRect -> drawRect?.first
+                    FpTool.DrawPoly -> drawPoly.lastOrNull()
+                    FpTool.Calibrate -> calibFirst
+                    FpTool.Ruler -> rulerFirst
+                    else -> null
+                }
+                val label = origin?.let { start ->
+                    val dx = abs(start.x - point.x) / scale.toFloat().coerceAtLeast(1f)
+                    val dy = abs(start.y - point.y) / scale.toFloat().coerceAtLeast(1f)
+                    if (tool == FpTool.DrawRect) "${fmtMeters(dx)} × ${fmtMeters(dy)} m"
+                    else "${fmtMeters(hypot(dx, dy))} m"
+                }
+                drawPlanLoupe(w2s(point), paper, wall, cabinetLine, label) {
+                    drawUnderlay()
+                    for (poly in effPolys.values) {
+                        if (poly.size < 3) continue
+                        val line = Path()
+                        poly.forEachIndexed { index, p ->
+                            val at = w2s(p)
+                            if (index == 0) line.moveTo(at.x, at.y) else line.lineTo(at.x, at.y)
+                        }
+                        line.close()
+                        drawPath(line, wall, style = Stroke(width = 1.dp.toPx()))
+                    }
+                    origin?.let { drawLine(cabinetLine, w2s(it), w2s(point), 1.dp.toPx()) }
+                }
+            }
         }
 
         // 空户型引导
@@ -4871,7 +5083,7 @@ private fun FpCanvas(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xE66B9B6B))
+                            .background(Color(0xF02D5F4F))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                     ) {
                         Text(
@@ -4886,7 +5098,7 @@ private fun FpCanvas(
         }
 
         // 缩略图 (右上)
-        if (floorDesigned && !edit && !navigation.searched && highlightIds.isEmpty()) FpThumb(
+        if (floorDesigned && layers.overview && !edit && !navigation.searched && highlightIds.isEmpty()) FpThumb(
             rooms = rooms,
             furnitures = furnitures.filter { it.placed() },
             visibleItems = visibleItems,
@@ -5163,6 +5375,38 @@ private fun DrawScope.drawFpText(
     canvas.drawText(text, x, y, p)
 }
 
+private fun DrawScope.drawPlanLoupe(
+    point: Offset, paper: Color, ink: Color, accent: Color, label: String?,
+    detail: DrawScope.() -> Unit,
+) {
+    val r = min(45.dp.toPx(), min(size.width, size.height) / 4f)
+    if (r < 25.dp.toPx()) return
+    val margin = r + 4.dp.toPx()
+    val gap = r + 36.dp.toPx()
+    val top = point.y >= gap + margin
+    val at = Offset(point.x.coerceIn(margin, size.width - margin),
+        (point.y + if (top) -gap else gap).coerceIn(margin, size.height - margin))
+    drawCircle(ink.copy(alpha = .14f), r + 3.dp.toPx(), at)
+    drawCircle(paper, r, at)
+    clipPath(Path().apply { addOval(Rect(at, r)) }) {
+        withTransform({
+            translate(at.x-point.x, at.y-point.y)
+            scale(2.2f, 2.2f, pivot = point)
+        }) { detail() }
+    }
+    drawCircle(accent, r, at, style = Stroke(width = 2.dp.toPx()))
+    val d = 10.dp.toPx()
+    for (axis in listOf(Offset(d, 0f), Offset(0f, d))) {
+        drawLine(paper, at - axis, at + axis, 4.dp.toPx())
+        drawLine(accent, at - axis, at + axis, 2.dp.toPx())
+    }
+    if (label != null) {
+        val pad = min(size.width / 2f, 60.dp.toPx())
+        drawFpText(label, at.x.coerceIn(pad, size.width - pad), at.y + if (top) r + 15.dp.toPx() else -r - 12.dp.toPx(),
+            ink, 11.sp.toPx(), bold = true, strokeColor = paper, strokeWidth = 4.dp.toPx())
+    }
+}
+
 private sealed interface FpDrag {
     data class Pan(val startTx: Float, val startTy: Float, val downScreen: Offset) : FpDrag
     data class RoomBody(
@@ -5170,6 +5414,7 @@ private sealed interface FpDrag {
         val startPoly: List<Pt>,
         val startWorld: Pt,
         val origFurn: List<Furniture>,
+        val motion: PlanRoomMove,
     ) : FpDrag
     data class RoomVertex(
         val roomId: Long,
@@ -5199,6 +5444,7 @@ private sealed interface FpDrag {
         val anchorLocal: Offset,
         val startLen: Float,
     ) : FpDrag
+    data object Trace : FpDrag
     data class DrawRect(val startWorld: Pt) : FpDrag
     data class CalibDrag(val mode: String, val startLine: Pair<Pt, Pt>, val startWorld: Pt) : FpDrag
     data class Place(val startWorld: Pt) : FpDrag

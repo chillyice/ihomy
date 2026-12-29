@@ -80,27 +80,54 @@ internal fun furnitureDimensions(
     return (width * scale).toFloat() to (depth * scale).toFloat()
 }
 
-internal data class WallPlacement(val box: Furniture, val distance: Float)
+/** 包围框随朝向交换宽深，柜内手动点由服务端按原始局部坐标投影。 */
+internal fun turnFurniture(f: Furniture): Furniture {
+    if (!f.placed()) return f
+    val dx = (requireNotNull(f.w) - requireNotNull(f.h)) / 2.0
+    return f.copy(x = requireNotNull(f.x) + dx, y = requireNotNull(f.y) - dx,
+        w = f.h, h = f.w, rotation = ((f.rotation ?: 0) + 90) % 360)
+}
 
-internal fun nearestFurnitureWall(f: Furniture, poly: List<Pt>): WallPlacement? {
-    if (!f.placed() || poly.size < 3) return null
-    var best: WallPlacement? = null
-    fun consider(box: Furniture, distance: Float) {
-        if (distance < (best?.distance ?: Float.POSITIVE_INFINITY) && fitFurniture(box, poly)) {
-            best = WallPlacement(box, distance)
-        }
-    }
+internal data class WallPlacement(val box: Furniture, val distance: Float, val side: String)
+
+/** 两个轴各取最近且能放下完整外框的墙面。凹口另一侧的墙不能作为吸附目标。 */
+internal fun nearbyFurnitureWalls(f: Furniture, poly: List<Pt>): List<WallPlacement> {
+    if (!f.placed() || poly.size < 3) return emptyList()
+    var horizontal: WallPlacement? = null
+    var vertical: WallPlacement? = null
     for (i in poly.indices) {
         val a = poly[i]
         val b = poly[(i + 1) % poly.size]
         if (abs(a.x-b.x) < .001f && max(a.y,b.y) > f.fy() && min(a.y,b.y) < f.fy()+f.fh()) {
-            for (x in listOf(a.x, a.x-f.fw())) consider(f.copy(x = x.toDouble()), abs(f.fx()-x))
+            for (x in listOf(a.x, a.x-f.fw())) {
+                val gap = abs(f.fx()-x)
+                if (gap >= (horizontal?.distance ?: Float.POSITIVE_INFINITY)) continue
+                val next = f.copy(x=x.toDouble())
+                if (fitFurniture(next, poly)) horizontal = WallPlacement(next, gap, if (x==a.x) "左" else "右")
+            }
         }
         if (abs(a.y-b.y) < .001f && max(a.x,b.x) > f.fx() && min(a.x,b.x) < f.fx()+f.fw()) {
-            for (y in listOf(a.y, a.y-f.fh())) consider(f.copy(y = y.toDouble()), abs(f.fy()-y))
+            for (y in listOf(a.y, a.y-f.fh())) {
+                val gap = abs(f.fy()-y)
+                if (gap >= (vertical?.distance ?: Float.POSITIVE_INFINITY)) continue
+                val next = f.copy(y=y.toDouble())
+                if (fitFurniture(next, poly)) vertical = WallPlacement(next, gap, if (y==a.y) "上" else "下")
+            }
         }
     }
-    return best
+    return listOfNotNull(horizontal, vertical).sortedBy { it.distance }
+}
+
+internal fun nearestFurnitureWall(f: Furniture, poly: List<Pt>): WallPlacement? =
+    nearbyFurnitureWalls(f, poly).firstOrNull()
+
+internal fun furnitureOverlaps(f: Furniture, others: List<Furniture>): List<Furniture> {
+    if (!f.placed() || f.type == "地毯") return emptyList()
+    return others.filter { o ->
+        o.id != f.id && o.roomId == f.roomId && o.type != "地毯" && o.placed() &&
+            min(o.fx()+o.fw(),f.fx()+f.fw()) - max(o.fx(),f.fx()) > .001f &&
+            min(o.fy()+o.fh(),f.fy()+f.fh()) - max(o.fy(),f.fy()) > .001f
+    }
 }
 
 internal fun resizeWall(poly: List<Pt>, index: Int, pixels: Float, fixedEnd: Boolean = false): List<Pt> {
@@ -149,6 +176,73 @@ internal fun segmentVector(length: Float, angle: Double): Pt {
     return Pt((cos(r) * length).toFloat(), (sin(r) * length).toFloat())
 }
 
+internal data class PlanGap(val neighbor: Long, val width: Float, val band: List<Pt>)
+internal data class PlanSnapOffset(val delta: Pt, val vertex: Pt, val target: Pt)
+
+/** 只在按下时寻找共用的墙段。斜墙沿法线测距，沿切线滑动不扩大间距。 */
+internal class PlanRoomMove(val room: Long, outlines: Map<Long, List<Pt>>) {
+    private data class Contact(
+        val id: Long, val a: Pt, val u: Pt, val n: Pt, val length: Float,
+        val start: Float, val end: Float,
+    )
+    val original = outlines[room].orEmpty()
+    private val neighbors = outlines.filterKeys { it != room }
+    private val vertices = neighbors.values.flatten()
+    private val contacts: List<Contact> = buildList {
+        val sign = kotlin.math.sign(signedPlanArea(original)).toFloat()
+        for ((id, p) in neighbors) {
+            val side = sign * kotlin.math.sign(signedPlanArea(p)).toFloat()
+            for (i in original.indices) {
+                val a = original[i]
+                val b = original[(i+1) % original.size]
+                val length = hypot(b.x-a.x,b.y-a.y)
+                if (length <= .001f) continue
+                val u = Pt((b.x-a.x)/length, (b.y-a.y)/length)
+                for (j in p.indices) {
+                    val c = p[j]
+                    val d = p[(j+1) % p.size]
+                    if (((d.x-c.x)*u.x+(d.y-c.y)*u.y)*side >= 0 || segOverlap(a,b,c,d) == null) continue
+                    val s = (c.x-a.x)*u.x + (c.y-a.y)*u.y
+                    val t = (d.x-a.x)*u.x + (d.y-a.y)*u.y
+                    add(Contact(id, a, u, Pt(-sign*u.y,sign*u.x), length, min(s,t), max(s,t)))
+                }
+            }
+        }
+    }
+    var snap: PlanSnapOffset? = null
+        private set
+
+    fun offset(raw: Pt, radius: Float): Pt {
+        if (radius > 0) snap?.delta?.let {
+            if (hypot(raw.x-it.x,raw.y-it.y) <= radius*1.5f) return it
+        }
+        snap = null
+        if (radius <= 0) return raw
+        var distance = radius
+        for (p in original) for (other in vertices) {
+            val dx = other.x-p.x
+            val dy = other.y-p.y
+            val next = hypot(raw.x-dx,raw.y-dy)
+            if (next < distance) {
+                distance = next
+                snap = PlanSnapOffset(Pt(dx,dy),p,other)
+            }
+        }
+        return snap?.delta ?: raw
+    }
+    fun gaps(delta: Pt): List<PlanGap> = contacts.mapNotNull { edge ->
+        val (id,a,u,n,length,start,end) = edge
+        val width = delta.x*n.x + delta.y*n.y
+        if (width <= .001f) return@mapNotNull null
+        val tangent = delta.x*u.x + delta.y*u.y
+        val lo = max(tangent,start)
+        val hi = min(tangent+length,end)
+        if (hi-lo <= .001f) return@mapNotNull null
+        fun point(t: Float, depth: Float) = Pt(a.x+t*u.x+depth*n.x, a.y+t*u.y+depth*n.y)
+        PlanGap(id,width,listOf(point(lo,0f),point(hi,0f),point(hi,width),point(lo,width)))
+    }
+}
+
 internal data class PlanChange(
     val changes: Map<Long, List<Pt>>,
     val review: Set<Long>,
@@ -156,15 +250,57 @@ internal data class PlanChange(
     val valid: Boolean,
 )
 
-/** Only a whole matched edge links rooms. A point or partial edge cannot choose a neighbour. */
+// Only the common part of a longer wall follows the source. Keep the two outside segments in place.
+private fun sharedSections(before: List<Pt>, after: List<Pt>, other: List<Pt>): List<Pt>? {
+    if (before.size != after.size) return null
+    val pins = mutableMapOf<Int, Pt>()
+    val slots = mutableMapOf<Int, List<Pt>>()
+    fun pin(i: Int, point: Pt): Boolean {
+        val existing = pins[i]
+        if (existing != null && !samePt(existing, point, .001f)) return false
+        pins[i] = point
+        return true
+    }
+    fun distance(a: Pt, b: Pt) = hypot(a.x-b.x, a.y-b.y)
+    for (i in before.indices) {
+        val j = (i+1) % before.size
+        val a = before[i]; val b = before[j]; val u = after[i]; val v = after[j]
+        fun normal(p: Pt) = (b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x)
+        if (abs(normal(u))+abs(normal(v)) < .000001f) continue
+        fun project(p: Pt): Pt {
+            val t = distance(p,a)/distance(a,b)
+            return Pt(u.x+(v.x-u.x)*t,u.y+(v.y-u.y)*t)
+        }
+        for (k in other.indices) {
+            val l = (k+1)%other.size
+            val c = other[k]; val d = other[l]
+            val segment = segOverlap(a,b,c,d) ?: continue
+            if (k in slots) return null
+            val (left,right) = if (distance(segment.s,c) < distance(segment.t,c)) segment.s to segment.t else segment.t to segment.s
+            val start = project(left); val end = project(right)
+            val added = mutableListOf<Pt>()
+            if (samePt(left,c,.001f)) {
+                if (!pin(k,start)) return null
+            } else if (!samePt(left,start,.001f)) added.addAll(listOf(left,start))
+            if (samePt(right,d,.001f)) {
+                if (!pin(l,end)) return null
+            } else if (!samePt(right,end,.001f)) added.addAll(listOf(end,right))
+            slots[k] = added
+        }
+    }
+    return other.flatMapIndexed { i,p -> listOf(pins[i] ?: p) + slots[i].orEmpty() }
+}
+
+/** 分段墙只有在核对联动选项时才计算相邻房间的新轮廓。 */
 internal fun planChange(
     originals: Map<Long, List<Pt>>, room: Long, after: List<Pt>, isolated: Boolean = false,
-    dragging: Boolean = false,
+    dragging: Boolean = false, normalOnly: Boolean = false, connectSections: Boolean = false,
 ): PlanChange {
     val before = originals[room] ?: return PlanChange(emptyMap(), emptySet(), emptySet(), false)
     val review = mutableSetOf<Long>()
+    val partial = mutableSetOf<Long>()
     val changes = linkedMapOf(room to after)
-    val pending = mutableMapOf<Long, MutableMap<Int, Int>>()
+    val pending = mutableMapOf<Long, MutableMap<Int, Pt>>()
     fun equal(a: Pt, b: Pt) = samePt(a, b, .001f)
     fun moved(i: Int) = before.size != after.size || before[i] != after[i]
     for (i in before.indices) {
@@ -172,6 +308,8 @@ internal fun planChange(
         if (!moved(i) && !moved(j)) continue
         val a = before[i]
         val b = before[j]
+        if (normalOnly && before.size == after.size &&
+            abs((b.x-a.x)*(after[i].y-a.y)-(b.y-a.y)*(after[i].x-a.x)) < .000001f) continue
         val matches = mutableListOf<Triple<Long, Int, Int>>()
         for ((id, p) in originals) {
             if (id == room) continue
@@ -180,19 +318,40 @@ internal fun planChange(
                 when {
                     equal(a, p[k]) && equal(b, p[l]) -> matches.add(Triple(id, k, l))
                     equal(a, p[l]) && equal(b, p[k]) -> matches.add(Triple(id, l, k))
-                    segOverlap(a, b, p[k], p[l]) != null -> review.add(id)
+                    segOverlap(a, b, p[k], p[l]) != null -> {
+                        partial.add(id)
+                        review.add(id)
+                    }
                 }
             }
         }
         if (isolated || before.size != after.size || matches.size > 1) review.addAll(matches.map { it.first })
         else matches.firstOrNull()?.let { (id, x, y) ->
             val links = pending.getOrPut(id) { mutableMapOf() }
-            if (moved(i)) links[x] = i
-            if (moved(j)) links[y] = j
+            fun link(k: Int, index: Int) {
+                if (!moved(index)) return
+                val point = after[index]
+                val prior = links[k] ?: originals.getValue(id)[k]
+                links[k] = when {
+                    !normalOnly -> point
+                    a.x == b.x -> Pt(point.x, prior.y)
+                    else -> Pt(prior.x,point.y)
+                }
+            }
+            link(x,i)
+            link(y,j)
         }
     }
     for ((id, links) in pending) if (id !in review) {
-        changes[id] = originals.getValue(id).mapIndexed { i, p -> links[i]?.let { after[it] } ?: p }
+        changes[id] = originals.getValue(id).mapIndexed { i, p -> links[i] ?: p }
+    }
+    if (connectSections && !isolated && !dragging && before.size == after.size) {
+        for (id in partial) {
+            val shape = originals.getValue(id)
+            val next = sharedSections(before, after, shape)
+                ?: return PlanChange(changes, review, emptySet(), false)
+            if (next != shape) changes[id] = next
+        }
     }
     if (changes.size > 2) review.addAll(changes.keys - room)
     if (dragging) return PlanChange(changes, review, emptySet(), true)
@@ -254,8 +413,8 @@ internal fun captionPoint(poly: List<Pt>, blocks: List<Furniture>, w: Float, h: 
     return null
 }
 
-private val captionOffsets = (-2..2).flatMap { x ->
-    (-2..2).map { y -> x * .22f to y * .22f }
+private val captionOffsets = (-4..4).flatMap { x ->
+    (-4..4).map { y -> x * .115f to y * .115f }
 }.sortedBy { (x, y) -> x*x + y*y }
 
 internal fun fitCaption(name: String, available: Float, font: Float): String {
@@ -265,7 +424,14 @@ internal fun fitCaption(name: String, available: Float, font: Float): String {
     return if (capacity < 2) "" else name.take(name.offsetByCodePoints(0, capacity - 1)) + "…"
 }
 
-internal data class PlanAnchor(val point: Pt, val level: String, val room: Long, val furniture: Long? = null)
+internal data class PlanAnchor(val point: Pt, val level: String, val room: Long, val furniture: Long? = null) {
+    val precision: String get() = when (level) {
+        "point" -> "手动标点"
+        "room" -> "定位到房间"
+        "furniture" -> "定位到家具"
+        else -> "暂无可用位置"
+    }
+}
 
 internal fun itemAnchor(item: FloorItem, furniture: List<Furniture>, rooms: List<Room>): PlanAnchor? {
     val f = item.furnitureId?.let { id -> furniture.firstOrNull { it.id == id } ?: return null }

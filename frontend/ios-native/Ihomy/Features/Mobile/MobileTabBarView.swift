@@ -9,6 +9,7 @@ struct MobileTabBarView: View {
     let items: [ResolvedMobileTab]
     let activeCode: String
     let capturing: Bool
+    let pull: MobileMorePull
     let onPick: (ResolvedMobileTab) -> Void
     let onEdit: () -> Void
 
@@ -45,6 +46,7 @@ struct MobileTabBarView: View {
                     capturing: capturing,
                     locale: locale,
                     palette: palette,
+                    pull: pull,
                     onPick: { onPick(item) },
                     onEdit: onEdit
                 )
@@ -110,6 +112,7 @@ private struct MobileTabSlotView: View {
     let capturing: Bool
     let locale: Locale
     let palette: ThemePalette
+    let pull: MobileMorePull
     let onPick: () -> Void
     let onEdit: () -> Void
 
@@ -142,24 +145,32 @@ private struct MobileTabSlotView: View {
     var body: some View {
         if item.capture {
             captureSlot
+        } else if item.code == "home" {
+            HomePullTarget(pull: pull, pick: onPick, edit: onEdit) { regularLabel }
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(isActive ? .isSelected : [])
         } else {
             regularSlot
         }
     }
 
+    private var regularLabel: some View {
+        VStack(spacing: 2) {
+            MobileTabIcon(symbol: symbol, tint: tint, isActive: isActive)
+            Text(label)
+                .font(.system(size: 11, weight: palette.isLiquid && isActive ? .semibold : .regular))
+                .foregroundStyle(tint)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .padding(.horizontal, 2)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+    }
+
     private var regularSlot: some View {
         Button(action: onPick) {
-            VStack(spacing: 2) {
-                MobileTabIcon(symbol: symbol, tint: tint, isActive: isActive)
-                Text(label)
-                    .font(.system(size: 11, weight: palette.isLiquid && isActive ? .semibold : .regular))
-                    .foregroundStyle(tint)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.horizontal, 2)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .contentShape(Rectangle())
+            regularLabel
         }
         .buttonStyle(ExclusivePressButtonStyle(
             duration: 0.55, holdLabel: Text(MobileLocale.t("编辑底栏", "Edit tabs", locale: locale)), hold: onEdit

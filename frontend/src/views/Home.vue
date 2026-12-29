@@ -2,15 +2,15 @@
 <template>
   <!-- 老人模式:不渲染自由布局仪表盘,只给大字常用入口与今日安排 -->
   <ElderHome v-if="isElder" />
-  <div v-else ref="root" class="home-page" :class="{ 'edit-mode': editMode }">
+  <div v-else ref="root" class="home-page" :class="{ 'edit-mode': editMode, 'compact-dashboard': compact }">
     <PhotoViewer v-model:visible="viewerVisible" :photos="sevenDayPhotos" :initial-index="viewerIdx" />
 
     <!-- 分享落地:被分享家庭的封面门脸(自己家不挂),卡片区整体下移让位 -->
     <FamilyCoverBanner v-if="showDoorSign" :family="family" :height="doorSignH" class="door-sign" :style="doorSignStyle" />
 
-    <!-- 编辑模式工具栏(hover隐藏) -->
+    <!-- 编辑模式工具栏 -->
     <Transition name="fade">
-      <div v-if="editMode" class="edit-toolbar edit-toolbar-hover">
+      <div v-if="editMode" class="edit-toolbar">
         <span class="edit-label">{{ $t('home.dashboard.editHint') }}</span>
         <el-button size="small" @click="resetLayout">{{ $t('home.dashboard.resetLayout') }}</el-button>
         <el-button size="small" type="primary" @click="finishEdit">{{ $t('home.dashboard.done') }}</el-button>
@@ -18,7 +18,7 @@
     </Transition>
 
     <!-- 组件 -->
-    <template v-for="w in visibleWidgets" :key="w.uid">
+    <template v-for="w in displayedWidgets" :key="w.uid">
       <div
         v-a11y-click
         class="dash-card"
@@ -30,9 +30,11 @@
         @pointerdown="onCardPointerDown($event, w)"
         @click="bringToFront(w)"
       >
-        <div class="drag-bar" @pointerdown="onDragStart($event, w)"><span class="grip"></span></div>
-        <button v-if="editMode" class="del-btn" @click.stop="removeWidget(w)">✕</button>
-        <div class="resize-corner" @pointerdown.stop="onResizeStart($event, w)"></div>
+        <div v-if="!compact" class="drag-bar" @pointerdown="onDragStart($event, w)"><span class="grip"></span></div>
+        <button v-if="editMode" :aria-label="$t('common.delete') + ' ' + widgetLabel(w.id)" class="del-btn" @click.stop="removeWidget(w)">
+          ✕
+        </button>
+        <div v-if="!compact" class="resize-corner" @pointerdown.stop="onResizeStart($event, w)"></div>
 
         <div class="card-inner">
           <!-- 家人动态 -->
@@ -487,6 +489,7 @@ import { useDisplayMode } from '@/composables/useDisplayMode'
 import albumCoverUrl from '@/assets/album-cover.jpg'
 const FloorPlanCanvas = defineAsyncComponent(() => import('@/views/item/FloorPlanCanvas.vue'))
 import { SUN_LIGHT_KEY } from '@/utils/useSunLight'
+import { compactDashboard, dashboardOrder } from '@/utils/adaptiveLayout'
 import { useWidgetDrag } from '@/utils/useWidgetDrag'
 import { feedPath, feedTypeLabel as feedTypeLabelOf, feedSummary as feedSummaryOf } from '@/utils/feed'
 import { useHomeFeed } from '@/composables/useHomeFeed'
@@ -526,30 +529,54 @@ watch(editMode, (on) => {
 // COLS/ROWS 仅作「等效栅格」参考:用于四档面积推导、天气主角放大、拖入默认尺寸折算
 const COLS = 12
 const ROWS = 9
-const SIDEBAR_W = 220
-const MARGIN = { top: 32, right: 40, bottom: 40, left: SIDEBAR_W + 40 }
-
-const winW = ref(window.innerWidth)
+// 折叠以及不同主题的侧栏宽度都由外壳决定，画布跟随主区的真实边界。
+const bounds = ref({ left: 0, width: 0 })
 const winH = ref(window.innerHeight)
-const onWinResize = () => {
-  winW.value = window.innerWidth
+const measureCanvas = () => {
+  const box = root.value?.getBoundingClientRect()
+  if (!box) return
+  if (bounds.value.left !== box.left || bounds.value.width !== box.width) bounds.value = { left: box.left, width: box.width }
   winH.value = window.innerHeight
 }
-window.addEventListener('resize', onWinResize)
-onUnmounted(() => window.removeEventListener('resize', onWinResize))
+let canvasObserver
+onMounted(() => {
+  measureCanvas()
+  if (window.ResizeObserver && root.value) {
+    canvasObserver = new ResizeObserver(measureCanvas)
+    canvasObserver.observe(root.value)
+  }
+  window.addEventListener('resize', measureCanvas)
+})
+onUnmounted(() => {
+  canvasObserver?.disconnect()
+  window.removeEventListener('resize', measureCanvas)
+})
+const compact = computed(() => compactDashboard(bounds.value.width, winH.value))
+const MARGIN = {
+  top: 32,
+  right: 40,
+  bottom: 40,
+  get left() {
+    return bounds.value.left + 40
+  },
+}
 
 // 自由布局画布:组件以画布内的比例坐标 x/y/w/h(0~1)存储,渲染时换算成 px,窗口缩放等比例自适应。
 // x/y 为左上角相对画布左上角的比例,w/h 为相对画布宽高的比例。
-const canvasW = computed(() => Math.max(0, winW.value - MARGIN.left - MARGIN.right))
+const canvasW = computed(() => Math.max(1, bounds.value.width - 40 - MARGIN.right))
 // 分享落地的封面门脸:只在看别人家的分享链接时出现,自己家不挂(见 utils/shareLanding)
 const showDoorSign = computed(() => showCoverBanner(family.value, userStore.userInfo?.familyId))
 // 低矮横条:按画布宽度取比例并夹在 96~150px,占一条「门牌」的高度,不挤掉卡片区
 const doorSignH = computed(() => (showDoorSign.value ? Math.round(Math.min(150, Math.max(96, canvasW.value * 0.11))) : 0))
 // 横幅与卡片共用画布坐标系:卡片是 fixed 定位,横幅同样 fixed 贴在画布左上角
-const doorSignStyle = computed(() => ({ left: MARGIN.left + 'px', top: MARGIN.top + 'px', width: canvasW.value + 'px' }))
+const doorSignStyle = computed(() =>
+  compact.value ? { height: doorSignH.value + 'px' } : { left: MARGIN.left + 'px', top: MARGIN.top + 'px', width: canvasW.value + 'px' },
+)
 const canvasH = computed(() => Math.max(0, winH.value - MARGIN.top - MARGIN.bottom - doorSignH.value))
 
+const compactHeight = (w) => ({ S: 196, M: 244, L: 284, XL: 324 })[displayTier(w)]
 const cardStyle = (w) => {
+  if (compact.value) return { height: compactHeight(w) + 'px' }
   const s = {
     left: MARGIN.left + w.x * canvasW.value + 'px',
     top: MARGIN.top + doorSignH.value + w.y * canvasH.value + 'px',
@@ -563,8 +590,8 @@ const cardStyle = (w) => {
 // 相册内容尺寸:按组件实际像素的宽高双向预算取 min——宽页面(列宽远大于行高)时受高度约束,
 // 不再随组件宽度撑大;cardStyle 同源的画布比例数学
 const albumBox = (w) => ({
-  W: w.w * canvasW.value,
-  H: w.h * canvasH.value,
+  W: compact.value ? (bounds.value.width < 630 ? bounds.value.width - 32 : (bounds.value.width - 48) / 2) : w.w * canvasW.value,
+  H: compact.value ? compactHeight(w) : w.h * canvasH.value,
 })
 // 拍立得宽:全高≈0.75P+22(4:3 图+白框+手写条),高向不超组件高 55%,宽向不超组件宽 42%
 const polaroidW = (w) => {
@@ -856,7 +883,7 @@ function displayTier(w) {
 }
 
 // 卡片高度过小时隐藏标题行(原栅格 h===1 的语义,自由布局按实际像素判断)
-const tinyCard = (w) => w.h * canvasH.value < 120
+const tinyCard = (w) => !compact.value && w.h * canvasH.value < 120
 
 // 自由缩放最小尺寸(px):避免组件缩到不可见/不可操作
 const MIN_W = 150
@@ -931,6 +958,7 @@ const applyRemoteLayout = async () => {
   } catch (e) {}
 }
 
+const displayedWidgets = computed(() => (compact.value ? dashboardOrder(visibleWidgets.value) : visibleWidgets.value))
 const visibleWidgets = computed(() =>
   widgets.value.filter((w) => {
     if (['today', 'task', 'search'].includes(w.id)) return userStore.isLoggedIn
@@ -1280,7 +1308,7 @@ function onLongPressMove(e) {
 }
 
 const onCardPointerDown = (e, w) => {
-  if (!editMode.value || e.pointerType === 'mouse') return
+  if (compact.value || !editMode.value || e.pointerType === 'mouse') return
   // 拖拽小条 / 缩放手柄 / 删除按钮有各自的手势,不重复接管
   if (e.target.closest?.('.drag-bar, .resize-corner, .del-btn')) return
   clearLongPress()
@@ -1414,15 +1442,19 @@ onDrop((type, x, y) => {
   const size = WIDGET_DEFAULT_SIZE[type] || { w: 3, h: 3 }
   const wf = size.w / COLS
   const hf = size.h / ROWS
-  const wx = Math.max(0, Math.min(1 - wf, (x - MARGIN.left) / canvasW.value))
-  const wy = Math.max(0, Math.min(1 - hf, (y - MARGIN.top - doorSignH.value) / canvasH.value))
+  // 键盘或轻点添加时自动选择位置，窄屏仅改变投放展示，桌面坐标仍以比例保存。
+  const wx = x == null ? (1 - wf) / 2 : Math.max(0, Math.min(1 - wf, (x - MARGIN.left) / canvasW.value))
+  const wy = y == null ? (1 - hf) / 2 : Math.max(0, Math.min(1 - hf, (y - MARGIN.top - doorSignH.value) / Math.max(1, canvasH.value)))
   const widget = makeWidget({ id: type, x: wx, y: wy, w: wf, h: hf })
   widgets.value.push(widget)
+  bringToFront(widget)
   saveLayout()
   // 从侧栏拖入的组件轻轻「落下」,而不是凭空出现
   nextTick(() => {
     const el = root.value?.querySelector(`[data-widget-uid="${widget.uid}"]`)
-    if (el) gsap.from(el, { scale: 0.92, autoAlpha: 0, duration: 0.36, ease: 'back.out(1.5)' })
+    if (el && compact.value) el.scrollIntoView({ block: 'nearest' })
+    if (el && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      gsap.from(el, { scale: 0.92, autoAlpha: 0, duration: 0.36, ease: 'back.out(1.5)' })
   })
   ElMessage.success(t('warm.addedToast', { label: widgetLabel(type) }))
 })
@@ -1456,7 +1488,7 @@ onMounted(async () => {
   // 账号里的布局对齐一次(游客/拉取失败都直接返回,不影响首屏)
   applyRemoteLayout()
   nextTick(() => {
-    if (!root.value) return
+    if (!root.value || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     ctx = gsap.context(() => {
       gsap.from('.dash-card', { y: 16, autoAlpha: 0, duration: 0.4, stagger: 0.04, ease: 'power2.out' })
     }, root.value)
@@ -1481,7 +1513,7 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 
-/* 编辑模式工具栏(hover时隐藏,不挡操作) */
+/* 工具栏在编辑时持续可操作 */
 .edit-toolbar {
   position: fixed;
   top: 32px;
@@ -1499,11 +1531,6 @@ onBeforeUnmount(() => {
   transition:
     opacity 0.3s ease,
     transform 0.3s ease;
-}
-.edit-toolbar-hover:hover {
-  opacity: 0;
-  transform: translateY(-10px);
-  pointer-events: none;
 }
 html.dark .edit-toolbar {
   background: rgba(var(--color-card-rgb), 0.6);
@@ -3135,19 +3162,35 @@ html.dark .daily-add-fab {
   opacity: 0;
 }
 
-@media (max-width: 960px) {
-  .dash-card,
-  .daily-add-fab {
-    display: none;
-  }
-  .home-page::before {
-    content: '请使用电脑或平板访问首页仪表盘';
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    font-size: 14px;
-    opacity: 0.4;
-  }
+/* 窄窗/短窗用独立的文档流布局，不把重排结果写回桌面偏好。 */
+.compact-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  align-content: start;
+  gap: 16px;
+  padding: 16px 16px 96px;
+}
+.compact-dashboard .dash-card,
+.compact-dashboard .door-sign {
+  position: relative;
+  min-width: 0;
+  touch-action: auto;
+}
+.compact-dashboard .door-sign,
+.compact-dashboard .edit-toolbar {
+  grid-column: 1 / -1;
+}
+.compact-dashboard .edit-toolbar {
+  position: sticky;
+  top: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  background: var(--color-card);
+}
+.compact-dashboard .daily-add-fab {
+  position: relative;
+  inset: auto;
+  justify-self: center;
+  align-self: center;
 }
 </style>

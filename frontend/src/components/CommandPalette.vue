@@ -1,4 +1,4 @@
-<!-- 命令面板:Ctrl/⌘+K 唤起;触屏可经快捷方式/深链显式打开(键盘快捷键仍只对键鼠生效)。
+<!-- 命令面板:Ctrl/⌘+K 唤起;触屏可经快捷方式/深链显式打开。
      由 App.vue 懒加载,独立页(咔哒/比特口袋/壁纸)与沉浸页不挂载。
      键盘:↑↓ 循环移动高亮、Enter 执行、Esc 关闭;Escape/方向键在 capture 阶段截住,
      避免底下的照片查看器 / 阅读器 / 游戏同时响应。
@@ -6,23 +6,27 @@
 <template>
   <Teleport to="body">
     <Transition name="cmd-fade">
-      <div v-if="paletteOpen" class="cmd-scrim" @pointerdown.self="closePalette">
+      <div v-if="paletteOpen" class="cmd-scrim" :style="keyboardViewport" @pointerdown.self="closePalette">
         <div class="cmd-panel" role="dialog" aria-modal="true" :aria-label="t('command.title')">
-          <input
-            ref="inputEl"
-            v-model="query"
-            class="cmd-input"
-            type="text"
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded="true"
-            aria-controls="cmd-list"
-            :aria-activedescendant="activeId"
-            :placeholder="t('command.placeholder')"
-            @input="onInput"
-            @compositionstart="onCompositionStart"
-            @compositionend="onCompositionEnd"
-          />
+          <div class="cmd-head">
+            <input
+              ref="inputEl"
+              v-model="query"
+              class="cmd-input"
+              type="text"
+              :aria-label="t('command.placeholder')"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded="true"
+              aria-controls="cmd-list"
+              :aria-activedescendant="activeId"
+              :placeholder="t('command.placeholder')"
+              @input="onInput"
+              @compositionstart="onCompositionStart"
+              @compositionend="onCompositionEnd"
+            />
+            <button ref="cancelEl" type="button" class="cmd-cancel" @click="closePalette">{{ t('common.cancel') }}</button>
+          </div>
           <ul id="cmd-list" class="cmd-list" role="listbox">
             <template v-for="row in rows" :key="row.key">
               <li v-if="row.kind === 'header'" class="cmd-group-head" role="presentation">{{ row.label }}</li>
@@ -75,6 +79,17 @@ const search = useGlobalSearch()
 const { groups, fileContext, loading: searchLoading } = search
 
 const inputEl = ref(null)
+const cancelEl = ref(null)
+// iOS 软键盘不会总是改变布局视口，只把面板限制在当前可见区域。
+const keyboardViewport = ref({})
+function sizeToKeyboard() {
+  const view = window.visualViewport
+  keyboardViewport.value = view ? { height: view.height + 'px', top: view.offsetTop + 'px' } : {}
+}
+function stopSizing() {
+  window.visualViewport?.removeEventListener('resize', sizeToKeyboard)
+  window.visualViewport?.removeEventListener('scroll', sizeToKeyboard)
+}
 const query = ref('')
 const active = ref(0)
 // 输入法组字期间不发请求:拼音字母先落进输入框,等 compositionend 再查一次
@@ -151,6 +166,7 @@ const move = (delta) => {
   const n = items.value.length
   if (!n) return
   active.value = (active.value + delta + n) % n
+  nextTick(() => document.getElementById(activeId.value)?.scrollIntoView({ block: 'nearest' }))
 }
 
 const onPanelKeydown = (e) => {
@@ -161,6 +177,13 @@ const onPanelKeydown = (e) => {
     closePalette()
     return
   }
+  if (e.key === 'Tab') {
+    e.preventDefault()
+    const next = document.activeElement === inputEl.value ? cancelEl.value : inputEl.value
+    next?.focus({ preventScroll: true })
+    return
+  }
+  if (e.target === cancelEl.value) return
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
     e.preventDefault()
     e.stopPropagation()
@@ -172,7 +195,6 @@ const onPanelKeydown = (e) => {
     e.stopPropagation()
     choose(items.value[active.value])
   }
-  // Tab 不劫持:留给浏览器做焦点移动
 }
 
 const choose = async (item) => {
@@ -212,16 +234,21 @@ watch(
       active.value = 0
       search.reset()
       await nextTick()
-      inputEl.value?.focus()
+      if (!paletteOpen.value || !inputEl.value) return
+      sizeToKeyboard()
+      window.visualViewport?.addEventListener('resize', sizeToKeyboard)
+      window.visualViewport?.addEventListener('scroll', sizeToKeyboard)
+      inputEl.value.focus({ preventScroll: true })
       document.addEventListener('keydown', onPanelKeydown, true)
       return
     }
     document.removeEventListener('keydown', onPanelKeydown, true)
+    stopSizing()
     // 关闭即弃掉上一次的结果与进行中的响应,下次打开是干净的
     search.reset()
     const back = lastFocused
     lastFocused = null
-    if (back && typeof back.focus === 'function' && document.contains(back)) back.focus()
+    if (back && typeof back.focus === 'function' && document.contains(back)) back.focus({ preventScroll: true })
   },
   { immediate: true },
 )
@@ -243,6 +270,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
+  stopSizing()
   document.removeEventListener('keydown', onPanelKeydown, true)
   search.reset()
 })
@@ -256,13 +284,17 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 12vh 16px 16px;
+  top: 0;
+  bottom: auto;
+  height: 100dvh;
+  padding: min(12vh, 108px) max(16px, var(--safe-area-inset-right, 0px)) 16px max(16px, var(--safe-area-inset-left, 0px));
+  overscroll-behavior: contain;
   background: var(--overlay-scrim);
   backdrop-filter: blur(var(--overlay-blur));
 }
 .cmd-panel {
   width: min(560px, 100%);
-  max-height: min(76vh, 560px);
+  max-height: min(100%, 560px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -271,14 +303,37 @@ onBeforeUnmount(() => {
   border: 1px solid var(--color-border);
   box-shadow: var(--dialog-shadow);
 }
+.cmd-head {
+  display: flex;
+  align-items: center;
+  flex: none;
+  border-bottom: 1px solid var(--color-border);
+}
+.cmd-cancel {
+  flex: none;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-brand);
+}
+.cmd-cancel:focus-visible {
+  outline: 2px solid var(--leaf-accent);
+  outline-offset: -3px;
+  border-radius: 10px;
+}
 .cmd-input {
+  flex: 1;
+  min-width: 0;
   width: 100%;
   padding: 14px 16px;
   border: none;
-  border-bottom: 1px solid var(--color-border);
   background: transparent;
   color: var(--color-text);
-  font-size: 15px;
+  font-size: max(1rem, 16px);
   outline: none;
 }
 .cmd-input::placeholder {
@@ -289,6 +344,7 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 6px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   max-height: min(56vh, 440px); /* 约 12 条可见,超出滚动 */
 }
 .cmd-item {
@@ -361,9 +417,12 @@ onBeforeUnmount(() => {
   transform: translateY(2px);
 }
 /* 触屏:行高 ≥44px 好点;面板贴顶一点,把高度让给结果 */
-@media (pointer: coarse) {
+@media (any-pointer: coarse), (max-width: 768px) {
   .cmd-scrim {
-    padding-top: 8vh;
+    padding-top: max(12px, var(--safe-area-inset-top, 0px));
+  }
+  .cmd-hint {
+    display: none;
   }
   .cmd-item {
     min-height: 44px;

@@ -25,6 +25,8 @@ public class Room {
     private Integer sortOrder;
     private String note;
     private String geometry;
+    private String design;
+    private Long mountVersion;
     private Long createdBy;
     private LocalDateTime createdAt;
     @TableField(updateStrategy = FieldStrategy.NEVER)

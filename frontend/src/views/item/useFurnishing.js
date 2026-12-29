@@ -1,7 +1,17 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { centerOf, fitsRoom, furnitureRect, nearestWall, outlineOf, placed, projectFurniture, roundCoord } from './planEdit'
+import {
+  centerOf,
+  fitsRoom,
+  furnitureRect,
+  nearbyWalls,
+  furnitureOverlaps,
+  outlineOf,
+  placed,
+  projectFurniture,
+  roundCoord,
+} from './planEdit'
 
 export const furnPresets = [
   { type: '衣柜', w: 120, h: 60 },
@@ -12,10 +22,18 @@ export const furnPresets = [
   { type: '茶几', w: 90, h: 50 },
   { type: '冰箱', w: 70, h: 70 },
   { type: '柜子', w: 80, h: 40 },
+  { type: '书架', w: 90, h: 34 },
   { type: '其他' },
+  { type: '橱柜', w: 260, h: 61, label: 'furnKitchen' },
+  { type: '电视柜', w: 215, h: 35, label: 'furnTV' },
+  { type: '床头柜', w: 46, h: 44, label: 'furnNight' },
+  { type: '边柜', w: 132, h: 43, label: 'furnSide' },
+  { type: '绿植', w: 52, h: 52, label: 'furnPlant' },
+  { type: '单椅', w: 82, h: 82, label: 'furnChair' },
+  { type: '地毯', w: 188, h: 118, label: 'furnRug' },
 ]
 const dimensions = (v) => Math.round(v * 1000) / 1000
-const coords = ({ x, y, w, h, roomId }) => ({ x, y, w, h, roomId })
+const coords = ({ x, y, w, h, roomId, rotation }) => ({ x, y, w, h, roomId, ...(rotation == null ? {} : { rotation }) })
 export function useFurnishing({
   floorPlan,
   currentFloor,
@@ -41,16 +59,16 @@ export function useFurnishing({
     furnitureQuery = ref('')
   const validRooms = computed(() => floorPlan.value.rooms.filter((r) => outlineOf(r).length >= 3))
   const presetName = (type) => {
-    let idx = furnPresets.findIndex((p) => p.type === type)
-    if (type === '书架') idx = 8
-    if (type === '其他') idx = 9
+    const idx = furnPresets.findIndex((p) => p.type === type)
+    if (furnPresets[idx]?.label) return t('planStudio.' + furnPresets[idx].label)
     return idx < 0 ? type : t('windowTools.furn' + idx)
   }
   const roomOf = (f) => floorPlan.value.rooms.find((r) => r.id === f.roomId)
   const furnitureSections = computed(() => {
     const onFloor = floorPlan.value.furnitures
     const query = furnitureQuery.value.trim().toLowerCase()
-    const filter = (f) => !query || [f.name, roomOf(f)?.name, f.type, presetName(f.type)].some((s) => s?.toLowerCase().includes(query))
+    const filter = (f) =>
+      !query || [f.name, roomOf(f)?.name, f.type, f.note, '#' + f.id, presetName(f.type)].some((s) => s?.toLowerCase().includes(query))
     const here = onFloor.filter(placed)
     const needsWork = here.filter((f) => !fitsRoom(f, outlineOf(roomOf(f) ?? {})))
     return [
@@ -82,6 +100,7 @@ export function useFurnishing({
       id: f.id,
       name: name || '',
       type: f.type,
+      rotation: f.rotation ?? 0,
       sourceFloor: currentFloor.value,
       roomId: adjusted ? null : f.roomId,
       width: source.w ? dimensions(source.w / units) : undefined,
@@ -101,7 +120,16 @@ export function useFurnishing({
     if (!p || !p.center || !p.width || !p.depth || !planReady.value) return null
     const input = furnitureRect(p.center, p.width * scale.value, p.depth * scale.value)
     const { box, ...result } = projectFurniture(input, validRooms.value, p.roomId)
-    return { ...box, ...result, roomId: result.room?.id, wall: result.room ? nearestWall(box, outlineOf(result.room)) : null }
+    const pos = {
+      ...box,
+      id: p.id,
+      roomId: result.room?.id,
+      type: p.type,
+      rotation: floorPlan.value.capabilities?.includes('FACING') ? p.rotation : undefined,
+    }
+    const walls = result.room ? nearbyWalls(box, outlineOf(result.room)) : []
+    const overlaps = furnitureOverlaps(pos, floorPlan.value.furnitures).map((f) => f.name)
+    return { ...pos, ...result, wall: walls[0], walls, overlaps }
   })
   function placePoint(point) {
     if (!pendingFurniture.value) return
@@ -150,11 +178,16 @@ export function useFurnishing({
     canvasRef.value?.restoreCopies()
     if (!f || locked.value.includes(id) || busy.value) return
     const { box, ...result } = projectFurniture(data, validRooms.value, null)
-    if (!result.valid || result.room.id !== f.roomId || result.options.length !== 1) {
+    if (
+      !result.valid ||
+      result.room.id !== f.roomId ||
+      result.options.length !== 1 ||
+      furnitureOverlaps({ ...f, ...box }, floorPlan.value.furnitures).length
+    ) {
       beginPlace(f, centerOf(box), box)
       return
     }
-    await storeMove(f, { ...box, roomId: f.roomId })
+    await storeMove(f, { ...box, roomId: f.roomId, rotation: f.rotation })
   }
   function onPlaceFurnitureFromDrop({ id, x, y }) {
     const f = furnitures.value.find((o) => String(o.id) === String(id))

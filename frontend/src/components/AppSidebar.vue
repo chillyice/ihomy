@@ -12,12 +12,15 @@
         class="sidebar-toggle"
         v-a11y-click
         @click="collapsed = !collapsed"
-        :title="collapsed ? $t('common.expand') : $t('common.collapse')"
+        :title="collapsed ? $t('mobile.showSidebar') : $t('mobile.hideSidebar')"
+        :aria-label="collapsed ? $t('mobile.showSidebar') : $t('mobile.hideSidebar')"
+        :aria-expanded="!collapsed"
       >
         <el-icon><Fold v-if="!collapsed" /><Expand v-else /></el-icon>
       </span>
     </div>
 
+    <SearchTrigger :compact="collapsed" />
     <!-- 上次在做:宽屏电脑停靠在侧栏;平板/窄窗口改由 App.vue 的浮卡展示 -->
     <LastDoingCard v-if="showDockCard" variant="dock" :compact="collapsed" />
 
@@ -27,7 +30,13 @@
       <div v-if="appStore.homeEditMode" class="nav-group">
         <div v-if="!collapsed" class="group-label">{{ $t('home.dashboard.widgetLibrary') }}</div>
         <div v-for="w in EXTRA_WIDGETS" :key="w.type" class="nav-item-wrap">
-          <div class="nav-item widget-src" :title="extraLabel(w)" v-a11y-click @pointerdown="startWidgetDrag(w.type, $event)">
+          <div
+            class="nav-item widget-src"
+            :title="extraLabel(w)"
+            v-a11y-click
+            @click="addWidget(w.type, $event)"
+            @pointerdown="startWidgetDrag(w.type, $event)"
+          >
             <span class="nav-icon"
               ><el-icon><component :is="w.icon" /></el-icon
             ></span>
@@ -42,8 +51,10 @@
             class="nav-item"
             :class="{ active: isActive(m.path, route), 'widget-src': appStore.homeEditMode && widgetType(m.code) }"
             :title="m.title"
+            :aria-label="m.title"
+            :aria-current="isActive(m.path, route) ? 'page' : undefined"
             v-a11y-click
-            @click="appStore.homeEditMode ? null : navigate(m.path)"
+            @click="appStore.homeEditMode ? addWidget(widgetType(m.code), $event) : navigate(m.path)"
             @pointerdown="appStore.homeEditMode && widgetType(m.code) && startWidgetDrag(widgetType(m.code), $event)"
           >
             <span class="nav-icon">
@@ -143,7 +154,7 @@
           popper-class="sidebar-user-popper"
           @visible-change="onDropdownVisible"
         >
-          <span class="foot-user" v-a11y-click>
+          <span class="foot-user" v-a11y-click :aria-label="userInfo?.nickname || t('sidebar.me')">
             <el-avatar :size="28" :src="userInfo?.avatar">{{ (userInfo?.nickname || 'U').charAt(0) }}</el-avatar>
             <span v-if="!collapsed" class="user-name">{{ userInfo?.nickname || t('sidebar.me') }}</span>
           </span>
@@ -151,30 +162,33 @@
             <el-dropdown-menu>
               <el-dropdown-item command="profile">{{ $t('settings.profile') }}</el-dropdown-item>
               <el-dropdown-item command="settings">{{ $t('nav.settings') }}</el-dropdown-item>
-              <div v-if="families.length > 1" class="family-switch-wrapper">
-                <el-dropdown-item class="family-switch-trigger">
-                  {{ $t('nav.switchFamily') }}
-                  <el-icon class="el-icon--right"><ArrowRight /></el-icon>
+              <template v-if="families.length > 1">
+                <el-dropdown-item
+                  v-for="(f, index) in families"
+                  :key="f.familyId"
+                  :command="{ family: f.familyId }"
+                  :divided="!index"
+                  :disabled="f.isCurrent"
+                >
+                  <el-icon v-if="f.isCurrent"><Check /></el-icon>
+                  <span v-else>{{ $t('nav.switchFamily') }} · </span>{{ f.name }}
                 </el-dropdown-item>
-                <div class="family-switch-panel">
-                  <div
-                    v-a11y-click
-                    v-for="f in families"
-                    :key="f.familyId"
-                    class="family-switch-item"
-                    :class="{ active: f.isCurrent }"
-                    @click="switchFamily(f.familyId)"
-                  >
-                    <span>{{ f.name }}</span>
-                    <el-icon v-if="f.isCurrent"><Check /></el-icon>
-                  </div>
-                </div>
-              </div>
+              </template>
               <el-dropdown-item divided command="logout">{{ $t('nav.logout') }}</el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
-        <span v-else class="foot-btn" v-a11y-click @click="$router.push('/login')">{{ $t('home.loginRegister') }}</span>
+        <button
+          v-else
+          type="button"
+          class="foot-btn login-link"
+          :aria-label="$t('home.loginRegister')"
+          :title="$t('home.loginRegister')"
+          @click="$router.push('/login')"
+        >
+          <el-icon v-if="collapsed" aria-hidden="true"><User /></el-icon>
+          <template v-else>{{ $t('home.loginRegister') }}</template>
+        </button>
         <span
           v-if="userStore.isLoggedIn && route.path === '/home'"
           class="edit-mode-btn"
@@ -192,7 +206,7 @@
           </svg>
         </span>
         <!-- 非首页:编辑按钮位置显示迷你天气(图标+当前温度;有预警时显示最高级别颜色的三角叹号;悬浮看天气详情与全部预警) -->
-        <el-tooltip v-else-if="sidebarWeather" placement="top-end" popper-class="mini-weather-popper">
+        <el-tooltip :trigger-keys="[]" v-else-if="sidebarWeather" placement="top-end" popper-class="mini-weather-popper">
           <template #content>
             <div class="mw-tip">
               <div class="mw-tip-head">
@@ -238,7 +252,7 @@ import { useChatStore } from '@/stores/chat'
 import { useWidgetDrag } from '@/utils/useWidgetDrag'
 import { notificationApi, authApi, opsApi } from '@/api'
 import { ElMessage } from 'element-plus'
-import { Sunny, Moon, Bell, Fold, Expand, ArrowRight, Check, Wallet } from '@element-plus/icons-vue'
+import { Sunny, Moon, Bell, Fold, Expand, Check, Wallet, User } from '@element-plus/icons-vue'
 import WarnTriangle from '@/components/WarnTriangle.vue'
 import { iconComp, buildNavGroups, isActive } from '@/utils/navModules'
 import { formatRelativeTime } from '@/utils/datetime'
@@ -246,7 +260,8 @@ import { todayString } from '@/utils/scheduleCalendar'
 import { notificationTypeKey } from '@/utils/notificationType'
 import { useDisplayMode } from '@/composables/useDisplayMode'
 import { isFeatureVisibleNow } from '@/composables/useFeatureGates'
-import { useDevice } from '@/composables/useDevice'
+import { useDevice, useSidebar } from '@/composables/useDevice'
+import SearchTrigger from '@/components/SearchTrigger.vue'
 import { lastDoingMode } from '@/utils/lastDoing'
 import LastDoingCard from '@/components/lastdoing/LastDoingCard.vue'
 
@@ -264,7 +279,7 @@ const chatStore = useChatStore()
 const userStore = useUserStore()
 const { isChild } = useDisplayMode()
 const { locale, t } = useI18n()
-const { startDrag: startWidgetDrag, dragging: widgetDragging, crossed: crossedEdge } = useWidgetDrag()
+const { startDrag: startWidgetDrag, addWidget, dragging: widgetDragging, crossed: crossedEdge } = useWidgetDrag()
 const { isWide } = useDevice()
 // 宽屏电脑才停靠;平板/窄窗口由全局浮卡接管,避免同一份内容出现两次
 const showDockCard = computed(() => userStore.isLoggedIn && lastDoingMode({ isMobile: false, isWide: isWide.value }) === 'dock')
@@ -328,7 +343,7 @@ const toggleLightEffect = () => {
   sunLight.lampMode.value = on ? 'auto' : 'off'
 }
 
-const collapsed = ref(false)
+const collapsed = useSidebar()
 const themeStore = useThemeStore()
 const appIcon = useAppIconStore()
 
@@ -419,6 +434,7 @@ const notifyTime = (d) => formatRelativeTime(t, d)
 
 // 用户下拉
 const onUserCommand = (cmd) => {
+  if (cmd?.family != null) return switchFamily(cmd.family)
   if (cmd === 'logout') {
     userStore.logout()
     location.reload()
@@ -430,7 +446,7 @@ const onUserCommand = (cmd) => {
   }
 }
 
-// 多家庭切换:hover 展开子菜单(纯 CSS 延迟隐藏),点击切换
+// 多家庭入口交给下拉菜单统一管理键盘焦点，触屏也能直接选择。
 const families = ref([])
 const loadFamilies = async () => {
   if (!userStore.isLoggedIn) return
@@ -645,8 +661,48 @@ html.dark .sidebar-foot {
   margin-bottom: 8px;
   justify-content: center;
 }
+.app-sidebar > .search-trigger {
+  margin: 0 12px 8px;
+}
+.collapsed > .search-trigger {
+  align-self: center;
+  margin-inline: 0;
+}
+.collapsed .sidebar-head {
+  justify-content: center;
+  padding-inline: 0;
+}
+.collapsed .sidebar-foot {
+  padding: 8px 4px;
+}
 .collapsed .foot-row {
-  gap: 0;
+  display: none;
+}
+.collapsed .foot-user-row {
+  flex-direction: column;
+  gap: 4px;
+}
+.login-link {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+.collapsed .foot-user-row > .login-link {
+  font-size: 18px;
+  padding: 4px;
+}
+@media (any-pointer: coarse) {
+  .sidebar-toggle,
+  .nav-item,
+  .foot-user,
+  .edit-mode-btn {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
 }
 .foot-btn {
   cursor: pointer;
@@ -827,9 +883,6 @@ html.dark .edit-mode-btn.active {
   background: rgba(var(--color-brand-rgb), 0.2);
   color: var(--color-brand);
 }
-.collapsed .edit-mode-btn {
-  display: none;
-}
 
 /* 编辑模式:导航项变为组件来源,向右下偏移+虚线框占位 */
 .nav-item-wrap {
@@ -985,70 +1038,14 @@ html.dark .foot-btn.lamp-off::after {
 </style>
 
 <style>
-.sidebar-user-popper .el-scrollbar,
-.sidebar-user-popper .el-scrollbar__wrap,
-.sidebar-user-popper .el-scrollbar__view,
 .sidebar-user-popper .el-dropdown-menu {
-  overflow: visible !important;
-}
-/* 隐藏 EP 滚动条:子面板绝对定位仍会撑大 wrap 的 scrollWidth,el-scrollbar update()
-   会给水平 bar 算出尺寸并显示——一个永远滚不动的"幽灵滚动条";本菜单内容短且
-   overflow 已强制 visible,EP 自定义 bar 无用,直接隐藏 */
-.sidebar-user-popper .el-scrollbar__bar {
-  display: none !important;
-}
-.sidebar-user-popper .family-switch-wrapper {
-  position: relative;
-}
-.sidebar-user-popper .family-switch-trigger {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.sidebar-user-popper .family-switch-panel {
-  /* 不用 display:none 切换:hover 区域是 L 形(触发行+右挂面板),触发行正下方是
-     「退出登录」,鼠标斜向下够第二个家庭时会先穿出 hover 区导致面板闪没(实测复现)。
-     改为 visibility+opacity 延迟 300ms 隐藏:穿行死角的短暂离开不触发隐藏,移入
-     面板即恢复 hover;真正离开(如移向退出登录)300ms 后才隐藏 */
-  visibility: hidden;
-  opacity: 0;
-  transition:
-    opacity 0.2s ease,
-    visibility 0s linear 0.3s;
-  position: absolute;
-  left: 100%;
-  top: 0;
-  min-width: 160px;
-  max-height: 45vh;
+  max-height: 60vh;
   overflow-y: auto;
-  overflow-x: hidden;
-  background: var(--el-bg-color, #fff);
-  border: 1px solid var(--el-border-color, #e4e7ed);
-  border-radius: 6px;
-  padding: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  z-index: 10;
 }
-.sidebar-user-popper .family-switch-wrapper:hover .family-switch-panel {
-  visibility: visible;
-  opacity: 1;
-  transition: opacity 0.15s ease;
-}
-.sidebar-user-popper .family-switch-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  transition: background 0.15s;
-}
-.sidebar-user-popper .family-switch-item:hover {
-  background: var(--el-fill-color-light, #f5f7fa);
-}
-.sidebar-user-popper .family-switch-item.active {
-  color: var(--el-color-primary, #a8483a);
-  font-weight: 600;
+.sidebar-user-popper .el-dropdown-menu__item {
+  min-height: 40px;
+  max-width: 280px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 </style>

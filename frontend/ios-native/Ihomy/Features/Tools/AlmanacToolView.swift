@@ -4,11 +4,44 @@ import SwiftUI
 /// 数据表与推算口径逐条对齐 Web `utils/tools/almanac.js`。
 struct AlmanacToolView: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var dateText: String = ToolsAlmanacEngine.todayDate()
+    @Environment(\.scenePhase) private var phase
+    @State private var dateText: String
+    @State private var today = ToolsAlmanacEngine.todayDate()
+    @State private var currentHour = Calendar.current.component(.hour, from: Date())
     @State private var showPicker = false
+    @State private var allYi = false
+    @State private var allJi = false
+    @State private var pickedHour: Int?
+    var onSchedule: ((String, Bool) -> Void)?
+
+    init(initialDate: String? = nil, onSchedule: ((String, Bool) -> Void)? = nil) {
+        let start = initialDate.flatMap { ScheduleLogic.isDateString($0) ? $0 : nil } ?? ToolsAlmanacEngine.todayDate()
+        _dateText = State(initialValue: start)
+        self.onSchedule = onSchedule
+    }
 
     private var almanac: ToolsAlmanac? {
-        ToolsAlmanacEngine.build(dateText)
+        ToolsAlmanacEngine.supports(dateText) ? ToolsAlmanacEngine.build(dateText) : nil
+    }
+
+    private var currentIndex: Int? {
+        dateText == today ? ToolsAlmanacEngine.hourIndex(currentHour) : nil
+    }
+
+    private func refreshClock() {
+        let now = Date()
+        let next = ToolsAlmanacEngine.text(from: now)
+        if dateText == today { dateText = next }
+        today = next
+        currentHour = Calendar.current.component(.hour, from: now)
+    }
+
+    private func openSchedule(create: Bool) {
+        if let onSchedule {
+            onSchedule(dateText, create)
+        } else {
+            env.handle(link: "/plan?date=\(dateText)" + (create ? "&new=1" : ""))
+        }
     }
 
     var body: some View {
@@ -30,8 +63,20 @@ struct AlmanacToolView: View {
         }
         .background { background(palette) }
         .navigationTitle("老黄历")
-        .sheet(isPresented: $showPicker) {
-            pickerSheet(palette)
+        .navigationBarTitleDisplayMode(.inline)
+        .sheet(isPresented: $showPicker) { pickerSheet(palette) }
+        .onChange(of: dateText) { _, _ in
+            pickedHour = nil
+            allYi = false
+            allJi = false
+        }
+        .task(id: phase) {
+            guard phase == .active else { return }
+            while !Task.isCancelled {
+                refreshClock()
+                do { try await Task.sleep(for: .seconds(60 - Calendar.current.component(.second, from: Date()))) }
+                catch { return }
+            }
         }
     }
 
@@ -76,16 +121,14 @@ struct AlmanacToolView: View {
                 Text("本地推算，可离线查阅").font(.caption).foregroundStyle(palette.textSecondary)
                 Spacer(minLength: 8)
             }
-            Button("今天") { dateText = ToolsAlmanacEngine.todayDate() }
+            Button("今天") { dateText = today }
                 .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                 .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: 44, minHeight: 44)
-                .disabled(dateText == ToolsAlmanacEngine.todayDate())
+                .disabled(dateText == today)
         }
         .tint(palette.leafInk)
         .warmPageToolbar(palette)
-        .padding(.horizontal, env.layout.isMobileLayout ? 14 : 22)
-        .padding(.top, 10)
     }
 
     private func step(_ days: Int) {
@@ -93,7 +136,7 @@ struct AlmanacToolView: View {
     }
 
     private func pickerSheet(_ palette: ThemePalette) -> some View {
-        let current = ToolsAlmanacEngine.date(from: dateText) ?? Date()
+        let current = ScheduleLogic.parseLocal(ToolsAlmanacEngine.clampDate(dateText)) ?? Date()
         return NavigationStack {
             VStack(spacing: 12) {
                 DatePicker(
@@ -128,259 +171,155 @@ struct AlmanacToolView: View {
         .presentationDetents([.medium, .large])
     }
 
-    @ViewBuilder
-    private func content(_ almanac: ToolsAlmanac, palette: ThemePalette) -> some View {
-        hero(almanac, palette: palette)
-        yiji(almanac, palette: palette)
-        tiles(almanac, palette: palette)
-        pengzu(almanac, palette: palette)
-        hoursSection(almanac, palette: palette)
-        Text("农历取自系统内置中国历法，干支与宜忌据传统历法推算，仅供传统文化参考。")
-            .font(.system(size: 12))
-            .foregroundStyle(palette.textTertiary)
-            .lineSpacing(4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func hero(_ almanac: ToolsAlmanac, palette: ThemePalette) -> some View {
-        let date = ToolsAlmanacEngine.date(from: almanac.date) ?? Date()
-        let solarText = "\(almanac.solar.year)年\(almanac.solar.month)月\(almanac.solar.day)日"
-        let weekday = ToolsAlmanacEngine.weekdayText(date)
-        return ZStack(alignment: .topTrailing) {
-            RadialGradient(
-                colors: [palette.accent.opacity(0.10), .clear],
-                center: UnitPoint(x: 1, y: 0),
-                startRadius: 0,
-                endRadius: 320
-            )
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .bottom, spacing: 16) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(solarText)
-                            .font(.system(size: env.layout.isMobileLayout ? 24 : 30, weight: .bold))
-                            .foregroundStyle(palette.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        Text(weekday)
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                    Spacer(minLength: 8)
-                    VStack(alignment: env.layout.isMobileLayout ? .leading : .trailing, spacing: 3) {
-                        Text("农历")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textSecondary)
-                        Text(almanac.lunar.fullText)
-                            .font(.system(size: env.layout.isMobileLayout ? 19 : 22, weight: .semibold))
-                            .foregroundStyle(palette.text)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                        HStack(spacing: 4) {
-                            Text("生肖")
-                                .font(.system(size: 13))
-                                .foregroundStyle(palette.textSecondary)
-                            Text(almanac.lunar.zodiac)
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(palette.isWarm ? palette.accent : palette.brand)
-                        }
-                    }
-                }
-
-                // 徽标行
-                FlowLayout(spacing: 8, lineSpacing: 8) {
-                    badge(almanac.dayGod.auspicious ? "黄道吉日" : "黑道日", color: almanac.dayGod.auspicious ? palette.green : palette.danger, palette: palette)
-                    if !almanac.term.isEmpty {
-                        badge("节气 · \(almanac.term)", color: palette.isWarm ? palette.accent : palette.brand, palette: palette)
-                    }
-                    ForEach(almanac.festivals, id: \.self) { festival in
-                        badge("节日 · \(festival)", color: palette.isWarm ? palette.accent : palette.brand, palette: palette)
-                    }
-                    if let next = almanac.nextTerm {
-                        Text("下一节气：\(next.name)（\(next.date)）")
-                            .font(.system(size: 12))
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                }
-
-                HStack(spacing: 10) {
-                    Text("四柱干支")
-                        .font(.system(size: 12))
-                        .foregroundStyle(palette.textSecondary)
-                    Text(almanac.pillarsText)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(palette.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                }
-                .padding(.top, 12)
-                .overlay(alignment: .top) {
-                    Rectangle().fill(palette.border).frame(height: 1)
-                }
-            }
-            .padding(env.layout.isMobileLayout ? 16 : 20)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: palette.isWarm ? 16 : 20, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: palette.isWarm ? 16 : 20, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-    }
-
-    private func badge(_ text: String, color: Color, palette: ThemePalette) -> some View {
-        Text(text)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(color)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 3)
-            .background(color.opacity(0.13), in: Capsule())
-    }
-
-    private func yiji(_ almanac: ToolsAlmanac, palette: ThemePalette) -> some View {
-        let layout = env.layout.isMobileLayout
-        let columns = layout ? [GridItem(.flexible(), spacing: 12)] : [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)]
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
-            yiJiPane(seal: "宜", color: palette.green, items: almanac.yi, palette: palette)
-            yiJiPane(seal: "忌", color: palette.danger, items: almanac.ji, palette: palette)
-        }
-    }
-
-    private func yiJiPane(seal: String, color: Color, items: [String], palette: ThemePalette) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            Text(seal)
-                .font(.system(size: 18, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: 34, height: 34)
-                .background(color, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            FlowLayout(spacing: 8, lineSpacing: 8) {
-                ForEach(items, id: \.self) { item in
-                    Text(item)
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.text)
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 3)
-                        .background(palette.backgroundSecondary.opacity(0.65), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-    }
-
-    private func tiles(_ almanac: ToolsAlmanac, palette: ThemePalette) -> some View {
-        let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-            almanacTile(label: "建除", value: almanac.jianchu, palette: palette)
-            almanacTile(
-                label: "值神",
-                value: almanac.dayGod.name,
-                sub: (almanac.dayGod.auspicious ? "黄道" : "黑道", almanac.dayGod.auspicious ? palette.green : palette.danger),
-                palette: palette
-            )
-            almanacTile(label: "冲煞", value: "冲\(almanac.chong.zodiac)（\(almanac.chong.branch)） 煞\(almanac.sha)", palette: palette)
-            almanacTile(label: "纳音", value: almanac.nayin, palette: palette)
-        }
-    }
-
-    private func almanacTile(label: String, value: String, sub: (String, Color)? = nil, palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label)
-                .font(.system(size: 12))
-                .foregroundStyle(palette.textSecondary)
-            Text(value)
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .lineLimit(2)
-                .minimumScaleFactor(0.75)
-            if let sub {
-                Text(sub.0)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(sub.1)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 1)
-                    .background(sub.1.opacity(0.14), in: Capsule())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-    }
-
-    private func pengzu(_ almanac: ToolsAlmanac, palette: ThemePalette) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("彭祖百忌")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .padding(.bottom, 2)
-            ForEach(almanac.pengzu, id: \.self) { line in
-                Text(line)
-                    .font(.system(size: 14))
-                    .foregroundStyle(palette.text)
-                    .lineSpacing(5)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 18)
-        .padding(.vertical, 16)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-    }
-
-    private func hoursSection(_ almanac: ToolsAlmanac, palette: ThemePalette) -> some View {
-        let count = env.layout.isMobileLayout ? 3 : 6
-        let columns = Array(repeating: GridItem(.flexible(), spacing: env.layout.isMobileLayout ? 8 : 10, alignment: .top), count: count)
-        return VStack(alignment: .leading, spacing: 10) {
-            Text("十二时辰吉凶")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(palette.text)
-            LazyVGrid(columns: columns, spacing: env.layout.isMobileLayout ? 8 : 10) {
-                ForEach(almanac.hours) { hour in
-                    let tint = hour.lucky ? palette.green : palette.danger
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 4) {
-                            Text(hour.label)
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(palette.text)
-                                .lineLimit(1)
-                            Spacer(minLength: 2)
-                            Text(hour.lucky ? "吉" : "凶")
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .foregroundStyle(tint)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 1)
-                                .background(tint.opacity(hour.lucky ? 0.14 : 0.12), in: Capsule())
-                        }
-                        Text(hour.ganZhi)
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(palette.text)
-                            .lineLimit(1)
-                        Text(hour.range)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
-                        Text(hour.god)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
-                    }
+    private func content(_ a: ToolsAlmanac, palette p: ThemePalette) -> some View {
+        let selected = pickedHour ?? currentIndex
+        let hour = selected.map { a.hours[$0] }
+        let wide = env.layout.isWide && onSchedule == nil
+        let columns = wide ? AnyLayout(HStackLayout(alignment: .top, spacing: 20)) :
+            AnyLayout(VStackLayout(alignment: .leading, spacing: 16))
+        return CardBox(padding: wide ? 22 : 14) {
+            columns {
+                daySummary(a, hour: hour, palette: p)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, env.layout.isMobileLayout ? 10 : 12)
-                    .padding(.vertical, env.layout.isMobileLayout ? 8 : 10)
-                    .background(palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .overlay(alignment: .leading) {
-                        RoundedRectangle(cornerRadius: 2, style: .continuous)
-                            .fill(hour.lucky ? palette.green : palette.danger.opacity(0.65))
-                            .frame(width: 3)
-                            .padding(.vertical, 1)
+                if !wide { Divider() }
+                timePanel(a, selected: selected, palette: p)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .foregroundStyle(p.text)
+            .tint(p.leafInk)
+        }
+    }
+
+    private func daySummary(_ a: ToolsAlmanac, hour: ToolsAlmanacHour?, palette p: ThemePalette) -> some View {
+        let accent = p.accent == .clear ? p.danger : p.accent
+        let occasions = ([a.term] + a.festivals).filter { !$0.isEmpty }.joined(separator: " · ")
+        let pillars = "\(a.pillars.year)年 \(a.pillars.month)月 \(a.pillars.day)日" + (hour.map { " \($0.ganZhi)时" } ?? "")
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 14) {
+                Text(String(dateText.suffix(2)))
+                    .font(.system(size: 54, weight: .medium).monospacedDigit())
+                    .foregroundStyle(p.leafInk)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(a.lunar.monthText + a.lunar.dayText).font(.title3.weight(.semibold))
+                    Text("\(ScheduleLogic.weekdayLabel(dateText)) · \(a.lunar.yearGanZhi)\(a.lunar.zodiac)年")
+                        .foregroundStyle(p.textSecondary)
+                    if !occasions.isEmpty { Text(occasions).foregroundStyle(accent) }
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "leaf.fill").font(.largeTitle).foregroundStyle(p.leaf.opacity(0.36)).accessibilityHidden(true)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 5) {
+                Text((hour == nil ? "年月日干支　" : "四柱干支　") + pillars)
+                Text("冲\(a.chongZodiac)（\(a.chongBranch)）· 煞\(a.sha)").foregroundStyle(p.textSecondary)
+                if let term = a.nextTerm {
+                    Text("下一节气　\(term.name) · \(term.date)").foregroundStyle(p.textSecondary)
+                }
+            }
+            Divider()
+            fortune("宜", words: a.yi, color: p.leafInk, expanded: $allYi)
+            Divider()
+            fortune("忌", words: a.ji, color: accent, expanded: $allJi)
+            Divider()
+            Text("宜忌仅供民俗参考，请勿据此作医疗或安全决定。")
+                .font(.caption).foregroundStyle(p.textSecondary)
+        }
+        .font(.subheadline)
+    }
+
+    private func fortune(_ seal: String, words: [String], color: Color, expanded: Binding<Bool>) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(seal).font(.headline).foregroundStyle(color).frame(width: 32, height: 32)
+                .overlay(RoundedRectangle(cornerRadius: 7).strokeBorder(color, lineWidth: 1.4))
+            ToolsFlowLayout(spacing: 12, lineSpacing: 0) {
+                ForEach(Array(words.prefix(expanded.wrappedValue ? words.count : 5)), id: \.self) {
+                    Text($0).frame(minHeight: 32)
+                }
+                if words.count > 5 {
+                    Button(expanded.wrappedValue ? "收起" : "余 \(words.count - 5) 项") {
+                        expanded.wrappedValue.toggle()
                     }
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
+                    .font(.subheadline.weight(.medium)).frame(minHeight: 32)
                 }
             }
         }
+    }
+
+    private func timePanel(_ a: ToolsAlmanac, selected: Int?, palette p: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("十二时辰").font(.headline)
+                Spacer()
+                if let currentIndex {
+                    Button("此刻 · \(a.hours[currentIndex].label)") { pickedHour = nil }
+                        .font(.subheadline)
+                        .accessibilityHint("跟随当前时辰")
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 6), spacing: 6) {
+                ForEach(a.hours.indices, id: \.self) { i in
+                    hourButton(a.hours[i], index: i, selected: selected == i, palette: p)
+                }
+            }
+            Group {
+                if let selected {
+                    let h = a.hours[selected]
+                    Text("\(h.label)  \(h.range)\(selected == 0 ? "（跨零点）" : "")　\(h.ganZhi) · \(h.god)")
+                } else {
+                    Text("点选时辰，查看时段、干支与值神")
+                }
+            }
+            .font(.subheadline.monospacedDigit())
+            .foregroundStyle(p.leafInk)
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(p.leafWash, in: RoundedRectangle(cornerRadius: 10))
+            Divider()
+            DisclosureGroup("历法详情") {
+                VStack(alignment: .leading, spacing: 9) {
+                    Text("建除　\(a.jianchu)日　　值神　\(a.dayGodName) · \(a.dayGodAuspicious ? "黄道" : "黑道")")
+                    Text("纳音　\(a.nayin)")
+                    Text("彭祖百忌　" + a.pengzu.joined(separator: "，"))
+                    Text("生肖按春节更替，干支年以立春为界。月柱随节气中的“节”变化，时柱随所选时辰变化。")
+                        .foregroundStyle(p.textSecondary)
+                    Text("建除是按节气月和日支轮转的十二种日名，宜忌据此推算。值神是传统历书按日或时辰排定的十二神。纳音是六十甲子两两配对的五行名称，彭祖百忌是与当天干支相配的民俗口诀。")
+                        .foregroundStyle(p.textSecondary)
+                }
+                .padding(.top, 8)
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            ToolsFlowLayout {
+                Button("查看当天日程") { openSchedule(create: false) }
+                    .buttonStyle(WarmGhostButtonStyle(palette: p, compact: true))
+                if env.session.isLoggedIn {
+                    Button("安排这一天") { openSchedule(create: true) }
+                        .buttonStyle(WarmPrimaryButtonStyle(palette: p, compact: true))
+                }
+            }
+        }
+    }
+
+    private func hourButton(_ h: ToolsAlmanacHour, index: Int, selected: Bool, palette p: ThemePalette) -> some View {
+        let accent = p.accent == .clear ? p.danger : p.accent
+        let outline = RoundedRectangle(cornerRadius: 9)
+        return Button {
+            pickedHour = index
+        } label: {
+            VStack(spacing: 4) {
+                Text(h.id).font(.headline)
+                Text(h.lucky ? "吉" : "凶").font(.caption).foregroundStyle(h.lucky ? p.leafInk : accent)
+            }
+            .frame(maxWidth: .infinity, minHeight: 58)
+            .background(selected ? p.leafWash : p.leaf.opacity(0.06), in: outline)
+            .overlay(outline.strokeBorder(selected ? p.leaf : Color.clear, lineWidth: 1.5))
+            .overlay(alignment: .topTrailing) {
+                if currentIndex == index { Circle().fill(p.leaf).frame(width: 5, height: 5).padding(5) }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(h.label)，\(h.range)，\(h.lucky ? "吉" : "凶")")
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -541,8 +480,14 @@ enum ToolsAlmanacEngine {
 
     // MARK: 日期工具
 
-    static var minDate: Date { date(from: minDateText) ?? Date() }
-    static var maxDate: Date { date(from: maxDateText) ?? Date() }
+    static var minDate: Date { ScheduleLogic.parseLocal(minDateText) ?? Date() }
+    static var maxDate: Date { ScheduleLogic.parseLocal(maxDateText) ?? Date() }
+
+    static func hourIndex(_ hour: Int) -> Int { ((hour + 1) / 2) % 12 }
+
+    static func supports(_ date: String) -> Bool {
+        (minDateText...maxDateText).contains(date) && ScheduleLogic.isDateString(date)
+    }
 
     static func mod(_ n: Int, _ base: Int) -> Int {
         ((n % base) + base) % base
@@ -747,9 +692,11 @@ enum ToolsAlmanacEngine {
             if item.month == m && item.weekday == weekday && item.nth == nthWeekday { festivals.append(item.name) }
         }
 
+        // 日值神按月支起，时值神按日支起，与 Web 的 buildHours 保持一致。
+        let hourGodStart = mod((dayBranch - 2) * 2, 12)
         let hours: [ToolsAlmanacHour] = hoursBase.enumerated().map { index, hour in
             let stem = ((dayStem % 5) * 2 + index) % 10
-            let gIndex = mod(index - godStart, 12)
+            let gIndex = mod(index - hourGodStart, 12)
             return ToolsAlmanacHour(
                 id: hour.branch,
                 label: hour.label,

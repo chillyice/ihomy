@@ -2,9 +2,11 @@
   /* 顶部安全区:安卓壳内 SystemBars 会把真实 insets 内联成 html 的同名变量(env() 在
    * 部分 Android WebView 上恒为 0,顶栏按钮会顶进系统状态栏),壳内内联值覆盖此处兜底 */
   --safe-area-inset-top: env(safe-area-inset-top, 0px);
-  --safe-area-inset-left: env(safe-area-inset-left, 0px);
+  /* 其余三边同理:Android 壳内 SystemBars 代理会内联真实值(键盘弹出时 bottom 归 0);
+     iOS WebView 没有内联时回落 env(),横屏刘海两侧靠 left/right 避让 */
   --safe-area-inset-right: env(safe-area-inset-right, 0px);
   --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-area-inset-left: env(safe-area-inset-left, 0px);
   --color-primary: #3a2e22;
   --color-accent: #a8483a;
   --color-bg: #ede4d3;
@@ -13,9 +15,9 @@
   --color-card-2: #e8dec8;
   --color-card-rgb: 250, 246, 236;
   --color-text: #3a2e22;
-  --color-text-secondary: #7a6b5a;
-  /* 三级文字(侧栏分组名/占位说明):须在晨色卡片与浅色渐变上都 ≥3:1 */
-  --color-text-tertiary: #8a7a64;
+  --color-text-secondary: #645342;
+  /* 侧栏分组名和说明文字在四种纸面上均达到 4.5:1。 */
+  --color-text-tertiary: #6a5a49;
   /* 成功/连接状态(与收支绿区分:那是金额语义色,亮度更低) */
   --color-green: #6f8060;
   /* 全站叶绿：细线标位置，小字与透底薄色标选中项。 */
@@ -203,7 +205,7 @@ html.dark {
   --color-card-rgb: 30, 42, 72;
   --color-text: #e8dcc8;
   --color-text-secondary: #b0a898;
-  --color-text-tertiary: #9a8767;
+  --color-text-tertiary: #b19d7f;
   --color-green: #8fa080;
   --leaf-accent: var(--leaf-night);
   --leaf-ink: #c1d19e;
@@ -279,10 +281,11 @@ html.theme-warm {
   --color-card-rgb: 251, 243, 228;
   --color-green: #7c8b6c;
   --color-line: rgba(138, 106, 78, 0.1);
-  --color-text-tertiary: #8a7a64;
+  /* 晨色小字按最深的一层纸面 --color-bg-2 校准。 */
+  --color-text-tertiary: #6a5a46;
   --glow-warm: rgba(201, 128, 122, 0.55);
   --color-text: #4a3a2b;
-  --color-text-secondary: #867660;
+  --color-text-secondary: #645341;
   --color-border: rgba(138, 106, 78, 0.14);
   --shadow: 0 10px 28px rgba(122, 90, 60, 0.14), 0 2px 6px rgba(122, 90, 60, 0.08);
   --shadow-hover: 0 16px 44px rgba(122, 90, 60, 0.22), 0 3px 8px rgba(122, 90, 60, 0.1);
@@ -318,7 +321,7 @@ html.theme-warm.dark {
   --color-card-rgb: 51, 36, 26;
   --color-green: #8fa080;
   --color-line: rgba(201, 161, 110, 0.12);
-  --color-text-tertiary: #9a8767;
+  --color-text-tertiary: #b19d7f;
   --glow-warm: rgba(225, 154, 140, 0.42);
   --color-text: #efe0c8;
   --color-text-secondary: #c0a98c;
@@ -1713,7 +1716,7 @@ html.theme-warm .toc-aside {
 }
 
 /* 内容区滚动边缘过渡;画板、铺满主区的 iframe 游戏页和需要完整显示的游戏面板保持清晰。 */
-html.theme-warm .gc-main:not(:has(.fp-page, .game-page-readable, .web-game-page)) {
+html.theme-warm .gc-main:not(:has(.fp-page, .game-page-readable, .web-game-page, .chat-box.keyboard-open)) {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
   mask-image: linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%);
 }
@@ -2193,12 +2196,17 @@ html.dark .section-label {
 @media (max-width: 768px) {
   .page {
     padding: 12px;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    padding-bottom: calc(12px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
     max-width: 100%;
     overflow-x: hidden;
   }
   #app {
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  }
+  /* 移动外壳的底栏/子页已有各自的底部安全区占位(MobileLayout),根节点不再兜底加一次,
+     否则 Home 指示条机型整页会多出一条安全区的可滚动空白 */
+  #app:has(> .mobile-layout) {
+    padding-bottom: 0;
   }
   /* 触控目标最小 44px,文字链/小号/图标按钮保持紧凑 */
   .el-button:not(.is-link):not(.el-button--small):not(.is-circle) {
@@ -2591,8 +2599,18 @@ html.dark .el-overlay-dialog .el-dialog {
 html:has(.app-sidebar) {
   --shell-nav-w: 220px;
 }
-html:has(.gc-side) {
+html:has(.app-sidebar.collapsed) {
+  --shell-nav-w: 64px;
+}
+html:has(.gc-wrap:not(.side-hidden) .gc-side) {
   --shell-nav-w: 251px;
+}
+html:has(.gc-wrap.desk-edges:not(.side-hidden) .gc-side) {
+  --shell-nav-w: 275px;
+}
+.wide-workspace > .page,
+.wide-workspace .gc-main > .page {
+  max-width: 1560px;
 }
 
 /* 升级方案弹窗(AI 评估结果):width:fit-content 会让长文按 max-content 把弹窗撑到近整屏,
@@ -2635,6 +2653,16 @@ html:has(.gc-side) {
   right: 16px !important;
   border-radius: 8px !important;
   transition: background 0.15s !important;
+}
+/* 视觉仍是 28×28,hover/点击热区扩到 44×44(HIG 最小触控目标),与 .gs-back::after 同一做法 */
+.el-dialog__headerbtn::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 44px;
+  height: 44px;
+  transform: translate(-50%, -50%);
 }
 .el-dialog__headerbtn:hover {
   background: rgba(58, 46, 34, 0.06) !important;
@@ -2996,6 +3024,21 @@ html.dark .el-message-box__input .el-input__inner::placeholder {
 .fade-in-linear-leave-to .el-overlay-message-box {
   transform: scale(0.96) !important;
   opacity: 0 !important;
+}
+
+/* 触屏只淡入，避免缩放把已可操作的 44px 按钮压小，桌面保留原来的轻微缩放。 */
+@media (any-pointer: coarse), (max-width: 768px), (prefers-reduced-motion: reduce) {
+  :is(.dialog-fade-enter-from, .dialog-fade-leave-to) .el-dialog,
+  :is(.fade-in-linear-enter-from, .fade-in-linear-leave-to) .el-overlay-message-box {
+    transform: none !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.dialog-fade-enter-active, .dialog-fade-leave-active, .fade-in-linear-enter-active, .fade-in-linear-leave-active),
+  :is(.dialog-fade-enter-active, .dialog-fade-leave-active) .el-dialog,
+  :is(.fade-in-linear-enter-active, .fade-in-linear-leave-active) .el-overlay-message-box {
+    transition: none !important;
+  }
 }
 
 /* ========== 全局下拉菜单(teleported, scoped 不生效) ========== */
@@ -4230,45 +4273,6 @@ html .el-form-item.is-error :is(.el-textarea__inner:focus, .el-input__wrapper.is
   }
 }
 
-/* ===== 显示模式(老人 / 儿童)=====
-   只由 useDisplayMode 在 html 根上切类,不改组件内写死的字号档位:
-   老人模式抬高基准字号与主文字对比度,并去掉半透明表面(高对比);
-   儿童模式只过滤导航与路由,视觉沿用默认主题。 */
-html.elder-mode {
-  --el-font-size-base: 17px;
-  --el-font-size-medium: 19px;
-  --el-font-size-large: 21px;
-  --el-font-size-small: 15px;
-  --color-text: #241c12;
-  --color-text-secondary: #4a3d2e;
-  --color-text-tertiary: #574a3a;
-  --color-border: rgba(36, 28, 18, 0.32);
-}
-html.dark.elder-mode {
-  --color-text: #f6efe2;
-  --color-text-secondary: #d8ccb8;
-  --color-text-tertiary: #c4b7a1;
-  --color-border: rgba(246, 239, 226, 0.34);
-}
-html.elder-mode body {
-  font-size: 18px;
-}
-html.elder-mode .el-button,
-html.elder-mode .el-menu-item,
-html.elder-mode .el-tag,
-html.elder-mode .el-input__inner,
-html.elder-mode .el-textarea__inner {
-  font-size: 17px;
-}
-html.elder-mode .el-button--large {
-  font-size: 19px;
-}
-/* 高对比:卡片表面更实、边框更明显(不做纯白,避免夜里刺眼) */
-html.elder-mode .card,
-html.elder-mode .settings-card {
-  border-width: 2px;
-}
-
 /* 手机：内容滚到焦点时也给固定栏留位，按钮过多只横滑操作组。 */
 html:has(.mobile-layout.has-tabbar) {
   scroll-padding-block: calc(44px + var(--safe-area-inset-top)) calc(52px + var(--safe-area-inset-bottom));
@@ -4413,6 +4417,92 @@ html:has(.mobile-layout.has-tabbar) {
     ) {
     display: none;
   }
+}
+
+/* 触控优先保证常用操作的命中区域，鼠标保留表格与工具栏密度。 */
+@media (any-pointer: coarse), (max-width: 768px) {
+  :is(.page-toolbar, .album-head-actions, .rl-actions, .el-dialog__footer, .el-message-box__btns) .el-button:not(.is-link),
+  :is(.page-toolbar, .album-head-actions) .vt-btn,
+  .page-toolbar .el-select__wrapper,
+  .el-dropdown-menu .el-dropdown-menu__item {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  :is(.page-toolbar, .browse-tabs) .el-radio-button__inner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+  /* 触屏上按钮和焦点框都覆盖完整热区，叉号中心仍距顶边和右边各 30px。 */
+  .el-dialog .el-dialog__headerbtn {
+    width: 44px !important;
+    height: 44px !important;
+    top: 8px !important;
+    right: 8px !important;
+  }
+  .el-dialog__header:has(> .el-dialog__headerbtn) {
+    padding-right: 56px !important;
+    min-height: 52px;
+    overflow-wrap: anywhere;
+  }
+}
+:is(.page-toolbar, .mobile-header, .mobile-tabbar, .album-head-actions, .long-press-menu, .composer-toolbar)
+  :is(button, [role='button']):active:not(:disabled, .is-disabled, .is-loading) {
+  filter: brightness(0.9);
+}
+:is(.rl-row, .photo-wrap, .album-pane-row, .album-entry, .book-entry, .lpm-item):focus-visible {
+  outline: 2px solid var(--leaf-ink);
+  outline-offset: -2px;
+  scroll-margin-block: 8px;
+}
+@media (prefers-contrast: more) {
+  html[class],
+  :root {
+    --color-text-secondary: var(--color-text) !important;
+    --color-text-tertiary: var(--color-text) !important;
+    --color-border: color-mix(in srgb, var(--color-text) 55%, transparent) !important;
+  }
+}
+
+/* ===== 显示模式(老人 / 儿童)=====
+   只由 useDisplayMode 在 html 根上切类,不改组件内写死的字号档位:
+   老人模式抬高基准字号与主文字对比度,并去掉半透明表面(高对比);
+   儿童模式只过滤导航与路由,视觉沿用默认主题。 */
+html.elder-mode {
+  --el-font-size-base: 17px;
+  --el-font-size-medium: 19px;
+  --el-font-size-large: 21px;
+  --el-font-size-small: 15px;
+  --color-text: #241c12;
+  --color-text-secondary: #4a3d2e;
+  --color-text-tertiary: #574a3a;
+  --color-border: rgba(36, 28, 18, 0.32);
+}
+html.dark.elder-mode {
+  --color-text: #f6efe2;
+  --color-text-secondary: #d8ccb8;
+  --color-text-tertiary: #c4b7a1;
+  --color-border: rgba(246, 239, 226, 0.34);
+}
+html.elder-mode body {
+  font-size: 18px;
+}
+html.elder-mode .el-button,
+html.elder-mode .el-menu-item,
+html.elder-mode .el-tag,
+html.elder-mode .el-input__inner,
+html.elder-mode .el-textarea__inner {
+  font-size: 17px;
+}
+html.elder-mode .el-button--large {
+  font-size: 19px;
+}
+/* 高对比:卡片表面更实、边框更明显(不做纯白,避免夜里刺眼) */
+html.elder-mode .card,
+html.elder-mode .settings-card {
+  border-width: 2px;
 }
 
 /* ===== 手机端聊天抽屉(html.chat-sheet-open 由 ChatFloat 挂/摘)=====

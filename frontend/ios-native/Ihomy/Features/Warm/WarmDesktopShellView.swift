@@ -142,9 +142,23 @@ struct WarmDesktopShellView: View {
         let path = activePagePath
         return WebRouteResolver.isStandalone(path) || WebRouteResolver.cleanPath(path) == "/tools/light-lab"
     }
+    @AppStorage("ihomy.warm.sidebar.compact") private var compactHidden = true
+    @AppStorage("ihomy.warm.sidebar.regular") private var regularHidden = false
+
+    private var compact: Bool { env.layout.size.width < 1080 }
+    private var sidebarHidden: Bool { compact ? compactHidden : regularHidden }
+    private var contentWidth: CGFloat {
+        switch env.router.desktopPath.last {
+        case .album, .albumDetail, .schedule, .schedulePage, .storageFiles, .library, .cinema,
+             .book, .item, .chat, .health, .settings, .settingsSection, .ops: return 1680
+        default: return 1180
+        }
+    }
 
     var body: some View {
         let palette = env.theme.palette
+        let separateDesk = !env.router.desktopPath.isEmpty && !warmStore.editMode && NativeWindowDesk.shared.isVisible(in: env)
+        let inset: CGFloat = separateDesk ? 44 : 20
         ZStack(alignment: .top) {
             if !standalone { WarmDesktopBackground() }
             VStack(spacing: 0) {
@@ -157,11 +171,11 @@ struct WarmDesktopShellView: View {
                 studio(palette: palette)
             }
             .padding(.vertical, standalone ? 0 : 24)
-            .padding(.horizontal, standalone ? 0 : 20)
-            .frame(maxWidth: standalone ? .infinity : 1180, maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, standalone ? 0 : inset)
+            .frame(maxWidth: standalone ? .infinity : contentWidth, maxHeight: .infinity, alignment: .top)
 
             if !standalone && !warmStore.editMode && !WebRouteResolver.isKitchenOrTouch(activePagePath) {
-                NativeWindowDeskOverlay(maxContentWidth: 1180)
+                NativeWindowDeskOverlay(maxContentWidth: contentWidth, inset: inset)
             }
 
             if let toastText = warmStore.toastText {
@@ -207,7 +221,19 @@ struct WarmDesktopShellView: View {
 
     private func topbar(palette: ThemePalette) -> some View {
         let router = env.router
-        return HStack(spacing: 16) {
+        return HStack(spacing: compact ? 8 : 16) {
+            Button {
+                if compact { compactHidden.toggle() } else { regularHidden.toggle() }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(palette.text)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(sidebarHidden ? "展开侧栏" : "收起侧栏")
+            .keyboardShortcut("s", modifiers: [.control, .command])
             Button {
                 router.desktopPath = []
             } label: {
@@ -245,7 +271,9 @@ struct WarmDesktopShellView: View {
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .strokeBorder(palette.border, lineWidth: 1)
                         )
-                        .warmStandardShadow(palette)
+                .warmStandardShadow(palette)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("返回上一级")
@@ -254,6 +282,7 @@ struct WarmDesktopShellView: View {
             Spacer(minLength: 0)
 
             HStack(spacing: 0) {
+                ModuleSearchButton()
                 WarmLampToggle(palette: palette)
                 WarmModeToggleView(palette: palette)
             }
@@ -294,9 +323,9 @@ struct WarmDesktopShellView: View {
         )
         let fold = WarmPaper.fold(palette)
         return HStack(spacing: 0) {
-            if !standalone {
+            if !standalone && !sidebarHidden {
                 sidebar(palette: palette)
-                    .frame(width: 230)
+                    .frame(width: compact ? 192 : 230)
                     .background(WarmClothBackground(palette: palette))
                     .overlay(alignment: .trailing) {
                         Rectangle()

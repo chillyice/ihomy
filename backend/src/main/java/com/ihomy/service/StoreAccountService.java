@@ -55,7 +55,7 @@ public class StoreAccountService {
     private static final List<String> PERSONAL = List.of(
             "applications", "bookmarks", "reading", "mapSnapshots", "mindmaps",
             "sleepStages", "sleep", "samples", "workouts", "healthShares",
-            "mediaAccounts", "aiActions", "aiConversations", "gameRecords", "comments",
+            "mediaAccounts", "aiActions", "aiConversations", "aiTurns", "gameRecords", "comments",
             "vault", "diaries", "blogs", "wishes", "games",
             "videos", "books", "sentMessages", "directMessages", "files",
             "recipes", "music", "homestead_player", "homestead_skill", "homestead_item",

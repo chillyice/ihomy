@@ -12,13 +12,14 @@
 </template>
 
 <script setup>
-import { inject, ref, watch, computed, nextTick } from 'vue'
+import { inject, ref, watch, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 
 const props = defineProps({
   card: { type: Boolean, default: true },
   rootClass: { type: String, default: '' },
   holderMargin: { type: Number, default: 12 },
   always: { type: Boolean, default: false },
+  minPinWidth: { type: Number, default: 0 },
 })
 
 const scrolled = inject('gc-scrolled', null)
@@ -26,7 +27,22 @@ const pinned = inject('gc-pinned', null)
 // 胞吐是暖居外壳专属(gc-scrolled 仅 WarmLayout provide):光尘等无 .gc-pin 的环境
 // 强制原位渲染,否则 teleport 目标缺失会导致工具栏整个消失
 const inWarm = computed(() => scrolled !== null && pinned !== null)
-const teleportDisabled = computed(() => !inWarm.value || !(props.always || pinned.value))
+// 顶栏剩余宽度还受侧栏、家庭名和右侧操作影响，不能直接用窗口宽度推断。
+const pinWidth = ref(0)
+const canPin = computed(() => inWarm.value && pinWidth.value >= props.minPinWidth)
+const teleportDisabled = computed(() => !canPin.value || !(props.always || pinned.value))
+let pinObserver
+onMounted(() => {
+  if (!inWarm.value || !props.minPinWidth) return
+  const pin = document.querySelector('.gc-pin')
+  if (!pin) return
+  pinWidth.value = pin.clientWidth
+  pinObserver = new ResizeObserver(([entry]) => {
+    pinWidth.value = entry.contentRect.width
+  })
+  pinObserver.observe(pin)
+})
+onBeforeUnmount(() => pinObserver?.disconnect())
 const toolbarEl = ref(null)
 const holderEl = ref(null)
 const holderH = ref(0)
@@ -44,7 +60,7 @@ const toolbarH = () => (toolbarEl.value?.offsetHeight ?? 0) + props.holderMargin
 watch(
   () => scrolled?.value,
   async (val) => {
-    if (props.always) return
+    if (props.always || !canPin.value) return
     if (val) {
       if (holderEl.value) holderEl.value.style.transition = 'none'
       holderH.value = toolbarH()

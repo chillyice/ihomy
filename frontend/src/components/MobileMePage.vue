@@ -5,14 +5,17 @@
 
     <!-- 用户信息 -->
     <div class="me-header paper-surface">
-      <el-avatar :size="56" :src="userInfo?.avatar">{{ (userInfo?.nickname || 'U').charAt(0) }}</el-avatar>
+      <el-avatar :size="56" :src="userInfo?.avatar" aria-hidden="true">
+        <template v-if="userInfo?.nickname">{{ userInfo.nickname.charAt(0) }}</template>
+        <el-icon v-else><User /></el-icon>
+      </el-avatar>
       <div class="me-user-info">
-        <div class="me-nickname">{{ userInfo?.nickname || $t('home.loginToView') }}</div>
+        <div class="me-nickname">{{ userInfo?.nickname || $t(userStore.isLoggedIn ? 'mobile.me' : 'mobile.signedOut') }}</div>
         <div class="me-family">{{ appStore.familyName || 'ihomy' }}</div>
       </div>
-      <span v-a11y-click v-if="!userStore.isLoggedIn" class="me-login-btn" @click="$router.push('/login')">{{
-        $t('home.loginToView')
-      }}</span>
+      <button v-if="!userStore.isLoggedIn" type="button" class="me-login-btn" @click="$router.push('/login')">
+        {{ $t('login.title') }}
+      </button>
     </div>
 
     <!-- 家庭切换 -->
@@ -114,7 +117,7 @@
 import { ref, computed, inject, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
-import { ArrowRight, Check } from '@element-plus/icons-vue'
+import { ArrowRight, Check, User } from '@element-plus/icons-vue'
 import { useAppStore } from '@/stores/app'
 import FamilyCover from '@/components/FamilyCover.vue'
 import { useUserStore } from '@/stores/user'
@@ -208,9 +211,11 @@ html.dark .me-header {
 }
 .me-user-info {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .me-nickname {
-  font-size: 18px;
+  font-size: 1.125rem;
   font-weight: 600;
   color: var(--color-text-primary, #333);
 }
@@ -218,24 +223,23 @@ html.dark .me-nickname {
   color: #e8dcc8;
 }
 .me-family {
-  font-size: 13px;
+  font-size: 0.875rem;
   color: var(--color-text-secondary, #888);
   margin-top: 2px;
 }
-html.dark .me-family {
-  color: rgba(232, 220, 200, 0.5);
-}
 .me-login-btn {
+  display: inline-flex;
+  flex: none;
+  border: 0;
+  font: inherit;
+  align-items: center;
+  min-height: 44px;
   padding: 6px 16px;
   border-radius: 8px;
-  background: var(--color-primary, var(--color-brand));
-  color: #fff;
-  font-size: 13px;
-  cursor: pointer;
-}
-html.dark .me-login-btn {
   background: var(--color-brand);
-  color: #1a1a1a;
+  color: var(--color-brand-text);
+  font-size: 0.875rem;
+  cursor: pointer;
 }
 
 .me-section {

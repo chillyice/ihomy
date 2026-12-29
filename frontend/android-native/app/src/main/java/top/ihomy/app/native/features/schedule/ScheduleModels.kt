@@ -297,6 +297,8 @@ internal data class RecordItem(
     val itemKey: String = "",
     val itemName: String = "",
     val recordedAt: String = "",
+    // 仅 POST 返回。服务端命中幂等键或快速重复点击时，不能把旧记录交给撤销操作。
+    val created: Boolean = true,
 )
 
 @Serializable
@@ -488,6 +490,18 @@ internal fun renameQuickItem(items: List<QuickItem>, key: String, rawName: Strin
 
 internal fun removeQuickItem(items: List<QuickItem>, key: String): List<QuickItem> =
     sanitizeQuickItems(items).filter { it.key != key }
+
+internal fun canLogDay(date: String, today: String): Boolean =
+    isDateString(date) && date >= "1000-01-01" && date <= today
+
+internal fun quickRecordDate(raw: String?, today: LocalDate): LocalDate =
+    raw?.takeIf { canLogDay(it, today.toString()) }?.let { LocalDate.parse(it) } ?: today
+
+internal fun quickBackfillTime(date: LocalDate, time: String, now: LocalDateTime): String? {
+    val parsed = runCatching { date.atTime(java.time.LocalTime.parse(time)) }.getOrNull() ?: return null
+    if (date.year < 1000 || parsed.isAfter(now)) return null
+    return parsed.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", java.util.Locale.ROOT))
+}
 
 internal fun quickRangeOf(kind: String, today: LocalDate = LocalDate.now()): Pair<String, String> {
     val end = today

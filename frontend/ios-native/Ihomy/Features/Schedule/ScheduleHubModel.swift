@@ -13,6 +13,7 @@ final class ScheduleHubModel {
     var isLoggedIn = false
     var viewMode = "calendar"
     var filter = "RECENT"
+    var categoryHistory = false
 
     var selectedDate: String = ScheduleLogic.todayString()
     var cursor: ScheduleMonthCursor = ScheduleLogic.cursor()
@@ -61,8 +62,27 @@ final class ScheduleHubModel {
 
     func attach(_ env: AppEnvironment) {
         self.env = env
+        if isLoggedIn != env.session.isLoggedIn || accountScope != env.session.familyScopeKey {
+            primarySeq += 1
+            accountScope = env.session.familyScopeKey
+            serverDays = [:]
+            phoneDays = [:]
+            upcoming = []
+            undated = []
+            members = []
+            reminders = []
+            plans = []
+            anniversaries = []
+            editorTarget = nil
+            detailTarget = nil
+            quickTarget = nil
+            categoryHistory = false
+            if filter == "RECORD" { filter = "RECENT" }
+        }
         isLoggedIn = env.session.isLoggedIn
     }
+
+    @ObservationIgnored private var accountScope: String?
 
     // MARK: - 读取
 
@@ -73,7 +93,7 @@ final class ScheduleHubModel {
     }
 
     var pinnedUpcoming: [ScheduleItem] {
-        upcoming.filter { sourcePrefs[ScheduleLogic.source(of: $0)] != false }
+        upcoming.filter { sourcePrefs[ScheduleLogic.source(of: $0)] != false && !$0.isDone && $0.kind != "RECORD" }
     }
 
     var selectedDayItems: [ScheduleItem] {
@@ -224,11 +244,12 @@ final class ScheduleHubModel {
     func loadListData() async {
         guard let env else { return }
         attach(env)
-        let seq = startPrimary("list:\(filter)")
+        let history = categoryHistory && !["RECENT", "ALL"].contains(filter)
+        let seq = startPrimary(history ? "history:\(filter)" : "two-months")
         phoneDays = [:]
         do {
             let ev: ScheduleDaysResponse
-            if filter == "RECENT" || filter == "ALL" {
+            if !history {
                 let today = ScheduleLogic.todayString()
                 let year = Int(today.prefix(4)) ?? cursor.year
                 let month = Int(today.dropFirst(5).prefix(2)) ?? cursor.month
@@ -273,6 +294,7 @@ final class ScheduleHubModel {
     func loadLists() async {
         guard let env else { return }
         attach(env)
+        let scope = env.session.familyScopeKey
         loadingDetails = true
         async let anniTask: [AnniversaryItem]? = try? await env.api.get("/anniversary/list")
         async let memberTask: [MemberItem]? = isLoggedIn ? (try? await env.api.get("/member/list")) : nil
@@ -282,6 +304,7 @@ final class ScheduleHubModel {
             ? (try? await env.api.get("/schedule/upcoming", query: [URLQueryItem(name: "days", value: "7")]))
             : nil
         let (anni, mem, pl, rem, up) = await (anniTask, memberTask, planTask, reminderTask, upcomingTask)
+        guard scope == env.session.familyScopeKey else { return }
         if let anni { anniversaries = anni }
         if let mem { members = mem }
         if let pl { plans = pl }
@@ -298,10 +321,13 @@ final class ScheduleHubModel {
         Task { await reloadPrimary() }
     }
 
-    func setFilter(_ value: String) {
-        guard filter != value else { return }
+    func setFilter(_ value: String, history: Bool = false) {
+        guard value != "RECORD" || isLoggedIn else { return }
+        guard filter != value || history != categoryHistory else { return }
+        let reload = categoryHistory || history
         filter = value
-        if viewMode == "list" {
+        categoryHistory = history
+        if viewMode == "list" && reload {
             Task { await loadListData() }
         }
     }
@@ -371,12 +397,15 @@ final class ScheduleHubModel {
         }
     }
 
-    func openQuickRecord(tab: String = "today", itemKey: String? = nil, itemName: String? = nil) {
+    func openQuickRecord(tab: String = "record", itemKey: String? = nil, itemName: String? = nil,
+                         date: String? = nil, recordID: Int64? = nil) {
         guard isLoggedIn else { return }
+        let day = date ?? selectedDate
+        guard ScheduleLogic.isDateString(day), day <= ScheduleLogic.todayString() else { return }
         if tab == "report" {
-            quickTarget = .report(itemKey: itemKey, itemName: itemName)
+            quickTarget = .report(itemKey: itemKey, itemName: itemName, date: day, recordID: recordID)
         } else {
-            quickTarget = .record()
+            quickTarget = .record(date: day)
         }
     }
 
@@ -409,7 +438,7 @@ final class ScheduleHubModel {
 
     func openDetail(_ item: ScheduleItem) {
         if item.kind == "RECORD" {
-            openQuickRecord(tab: "report", itemKey: item.itemKey, itemName: item.title)
+            openQuickRecord(tab: "report", itemKey: item.itemKey, itemName: item.title, date: item.date, recordID: item.rawId)
             return
         }
         if item.isReadOnlySource {

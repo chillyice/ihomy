@@ -78,6 +78,14 @@ base64 -w0 ihomy_dist.p12
 
 如已用 `distribution.cer` 办理备案，签名前核对备案记录及实际签名证书。证书到期或轮换时重新核对备案要求。工作流默认用 `github.run_number` 作为 `CFBundleVersion`，可填 `build_number` 覆盖；把 `upload` 设为 `false` 时只导出 IPA 产物（7 天），不上传。上传完成后在 App Store Connect → TestFlight 等待处理，把账号加入内部测试，iPhone 用 TestFlight App 安装。
 
+### 核实内测分发
+
+上传成功只说明 Apple 接收了归档。可由仓库所有者在 `main` 手动运行 [iOS TestFlight internal access](../../.github/workflows/ios-native-internal.yml)。版本填写本次 `VERSION` 去掉前缀 V 的值，构建号取签名工作流的实际 `CFBundleVersion`。默认只核对，不修改分发范围。
+
+启用 `assign` 时，脚本等待目标 iOS 构建处理成功，核对已关联 19.48（22）的唯一非公开手动内测组、唯一成员和账号持有人身份。只补充这个构建的访问关系，已有访问时直接回读。列表分页未读完、成员变化、构建不明确、合规待处理时会退出。以日志中的 `ACCESS_AFTER YES` 和 `IN_BETA_TESTING` 确认内测可用。工作流不会邀请新成员、打开公开链接、提交外测或送审上架。
+
+本地可执行 `node --test scripts/ios-release/testflight-internal.test.mjs`。测试使用模拟响应，无需 Apple 凭证。
+
 ## 目录
 
 ```

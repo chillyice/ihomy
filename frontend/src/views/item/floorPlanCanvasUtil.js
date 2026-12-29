@@ -214,7 +214,19 @@ export function roomFromPoly(r, poly) {
     const b = poly[(i + 1) % poly.length]
     mids.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, a: i, b: (i + 1) % poly.length })
   }
-  return { id: r.id, name: r.name, floor: r.floor, poly, minX, minY, maxX, maxY, ...labelPoint(poly, minX, minY, maxX, maxY), mids }
+  return {
+    id: r.id,
+    name: r.name,
+    floor: r.floor,
+    design: r.design,
+    poly,
+    minX,
+    minY,
+    maxX,
+    maxY,
+    ...labelPoint(poly, minX, minY, maxX, maxY),
+    mids,
+  }
 }
 
 export const rectCorners = (f) => [

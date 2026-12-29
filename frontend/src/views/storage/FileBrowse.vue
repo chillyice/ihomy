@@ -30,44 +30,30 @@
         </div>
       </PageToolbar>
 
-      <div class="card" v-loading="familyLoading">
+      <div class="card" v-loading="familyLoading" @keydown="moveListFocus($event, '.file-cell')">
         <el-table v-if="familyFiles.length" :data="familyFiles" stripe>
-          <el-table-column :label="$t('storage.name')" :min-width="isMobile ? 160 : 260">
+          <el-table-column :label="$t('storage.name')" :min-width="compactActions ? 128 : 220">
             <template #default="{ row }">
-              <div class="file-cell">
-                <span class="file-ico">{{ fileIcon(row.fileName) }}</span>
+              <button
+                type="button"
+                class="file-cell"
+                @click="isFamilyPreviewable(row) ? previewFamily(row) : openFileMenu(row, $event)"
+                @contextmenu.prevent="openFileMenu(row, $event)"
+              >
+                <span class="file-ico" aria-hidden="true">{{ fileIcon(row.fileName) }}</span>
                 <span class="file-name">{{ row.fileName }}</span>
-              </div>
+              </button>
             </template>
           </el-table-column>
-          <el-table-column v-if="!isMobile" :label="$t('storage.size')" width="120">
+          <el-table-column v-if="!isMobile && !compactShell" :label="$t('storage.size')" width="120">
             <template #default="{ row }">{{ formatSize(row.fileSize) }}</template>
           </el-table-column>
-          <el-table-column v-if="!isMobile" :label="$t('storage.uploadedAt')" width="170">
+          <el-table-column v-if="!isMobile && !compactShell" :label="$t('storage.uploadedAt')" width="170">
             <template #default="{ row }">{{ formatIsoTime(row.createdAt) }}</template>
           </el-table-column>
-          <el-table-column :label="$t('common.actions')" :width="isMobile ? 130 : 170">
+          <el-table-column :label="$t('common.actions')" :width="compactActions ? 76 : 148">
             <template #default="{ row }">
-              <el-tooltip v-if="isFamilyPreviewable(row)" :content="$t('storage.preview')" placement="top" :show-after="300">
-                <el-button size="small" text @click="previewFamily(row)"
-                  ><el-icon><View /></el-icon
-                ></el-button>
-              </el-tooltip>
-              <el-tooltip :content="$t('common.share')" placement="top" :show-after="300">
-                <el-button size="small" text @click="shareFamily(row)"
-                  ><el-icon><Share /></el-icon
-                ></el-button>
-              </el-tooltip>
-              <el-tooltip :content="$t('storage.download')" placement="top" :show-after="300">
-                <el-button size="small" text @click="downloadFamily(row)"
-                  ><el-icon><Download /></el-icon
-                ></el-button>
-              </el-tooltip>
-              <el-tooltip v-if="canDeleteFamily(row)" :content="$t('common.delete')" placement="top" :show-after="300">
-                <el-button size="small" text @click="deleteFamily(row)"
-                  ><el-icon><Delete /></el-icon
-                ></el-button>
-              </el-tooltip>
+              <FileRowActions :compact="compactActions" :name="row.fileName" :items="fileActions(row)" @open="openFileMenu(row, $event)" />
             </template>
           </el-table-column>
         </el-table>
@@ -94,7 +80,7 @@
             <el-select
               v-model="activeDeviceId"
               size="small"
-              style="width: 180px"
+              class="device-picker"
               clearable
               :placeholder="$t('storage.pickDevice')"
               @change="onDeviceChange"
@@ -128,22 +114,24 @@
            (列高由 useWideCols 写 --wide-col-max,通用规则在 main.css 的 .wide-col)。
            窄屏不加 .wide-cols,表格整宽,预览仍走 70% 弹窗。 -->
         <div ref="wideEl" class="file-cols" :class="{ 'wide-cols': previewWide }" :style="previewWide ? colStyle : {}">
-          <div :class="{ 'wide-col': previewWide }">
+          <div :class="{ 'wide-col': previewWide }" @keydown="moveListFocus($event, '.file-cell')">
             <div class="card" v-loading="loadingFiles">
               <!-- 未选中/选中设备识别不到:显示空态,不调接口不出错 -->
               <el-table v-if="activeDeviceId" :data="files" stripe @row-dblclick="onFileDblClick" @row-click="onRowClick">
                 <!-- 宽屏分栏时左栏只有内容区一半宽(900px 视口约 300px),只留名称+操作,
                    大小/时间移到预览栏标题下,避免表格横向滚动 -->
-                <el-table-column :label="$t('storage.name')" :min-width="previewWide ? 160 : isMobile ? 140 : 220">
+                <el-table-column :label="$t('storage.name')" :min-width="compactActions ? 128 : previewWide ? 160 : 220">
                   <template #default="{ row }">
                     <div
+                      v-a11y-click
                       class="file-cell"
+                      @click.stop="activateEntry(row, $event)"
                       :class="{ selectable: selectMode }"
-                      @pointerdown="pressStart(row)"
+                      @pointerdown="canManage && pressStart(row)"
                       @pointerup="cancelPress"
                       @pointercancel="cancelPress"
                       @pointerleave="cancelPress"
-                      @contextmenu.prevent
+                      @contextmenu.prevent="openFileMenu(row, $event)"
                     >
                       <span v-if="selectMode" class="pick-badge" :class="{ on: isSelected(row) }">
                         <svg viewBox="0 0 16 16" width="12" height="12">
@@ -162,36 +150,20 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column v-if="!isMobile && !previewWide" :label="$t('storage.size')" width="120">
+                <el-table-column v-if="!isMobile && !compactShell && !previewWide" :label="$t('storage.size')" width="120">
                   <template #default="{ row }">{{ row.isDir ? '-' : formatSize(row.size) }}</template>
                 </el-table-column>
-                <el-table-column v-if="!isMobile && !previewWide" :label="$t('storage.modified')" width="160">
+                <el-table-column v-if="!isMobile && !compactShell && !previewWide" :label="$t('storage.modified')" width="160">
                   <template #default="{ row }">{{ formatTime(row.modified) }}</template>
                 </el-table-column>
-                <el-table-column :label="$t('common.actions')" :width="isMobile ? 120 : 140">
+                <el-table-column v-if="!selectMode" :label="$t('common.actions')" :width="compactActions ? 76 : 148">
                   <template #default="{ row }">
-                    <template v-if="!selectMode">
-                      <el-tooltip v-if="isPreviewable(row.name)" :content="$t('storage.preview')" placement="top" :show-after="300">
-                        <el-button size="small" text @click="preview(row)"
-                          ><el-icon><View /></el-icon
-                        ></el-button>
-                      </el-tooltip>
-                      <el-tooltip v-if="userStore.isLoggedIn && !row.isDir" :content="$t('common.share')" placement="top" :show-after="300">
-                        <el-button size="small" text @click="shareFile(row)"
-                          ><el-icon><Share /></el-icon
-                        ></el-button>
-                      </el-tooltip>
-                      <el-tooltip :content="$t('storage.download')" placement="top" :show-after="300">
-                        <el-button size="small" text @click="download(row)"
-                          ><el-icon><Download /></el-icon
-                        ></el-button>
-                      </el-tooltip>
-                      <el-tooltip v-if="canManage" :content="$t('storage.rename')" placement="top" :show-after="300">
-                        <el-button size="small" text @click="renameEntry(row)"
-                          ><el-icon><EditPen /></el-icon
-                        ></el-button>
-                      </el-tooltip>
-                    </template>
+                    <FileRowActions
+                      :compact="compactActions"
+                      :name="row.name"
+                      :items="fileActions(row)"
+                      @open="openFileMenu(row, $event)"
+                    />
                   </template>
                 </el-table-column>
               </el-table>
@@ -214,12 +186,23 @@
         </div>
       </template>
     </template>
-
+    <LongPressMenu v-model:visible="menuOpen" v-bind="fileMenu" @select="(item) => item.run()" />
     <!-- 图片/视频预览(窄屏弹窗;宽屏走右栏,同一份组件) -->
-    <el-dialog v-model="previewDialog" append-to-body width="70%" top="6vh" :show-close="false">
+    <el-dialog
+      v-model="previewDialog"
+      append-to-body
+      destroy-on-close
+      :width="isMobile ? '94%' : '70%'"
+      :title="previewName"
+      header-class="file-preview-header"
+      top="6vh"
+      @closed="onPreviewClosed"
+      :show-close="false"
+    >
       <FilePreviewPane
         :src="previewSrc"
         :name="previewName"
+        :meta="previewMeta"
         :is-image="previewIsImage"
         :is-video="previewIsVideo"
         @close="previewDialog = false"
@@ -229,14 +212,16 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { View, Download, EditPen, Share, Delete } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
+import { useLayoutState } from '@/composables/useLayoutState'
 import { useWideCols } from '@/composables/useWideCols'
+import { moveListFocus } from '@/utils/listNavigation'
 import { usePickSelect } from '@/composables/usePickSelect'
 import { useGlobalSearch } from '@/composables/useGlobalSearch'
 import { storageApi, familyFileApi } from '@/api'
@@ -244,12 +229,14 @@ import { shareFiles } from '@/native/shareOut'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import FilePreviewPane from './FilePreviewPane.vue'
+import FileRowActions from './FileRowActions.vue'
+import LongPressMenu from '@/components/ui/LongPressMenu.vue'
 import { usePlaybackLighting } from '@/utils/useSunLight'
 
 const { t } = useI18n()
 const route = useRoute()
 const userStore = useUserStore()
-const { isMobile, isWide: viewWide } = useDevice()
+const { isMobile, isTablet, compactShell, hasPointer, isWide: viewWide } = useDevice()
 const search = useGlobalSearch()
 
 // 家庭文件(通用文件列表)与存储设备是两种数据来源,用顶部标签切换;
@@ -291,15 +278,66 @@ const {
 const previewDialog = ref(false)
 const previewSrc = ref('')
 const previewName = ref('')
+const familyPreviewId = ref(null)
+const restored = useLayoutState({ browseTab, familyKeyword, activeDeviceId, activePath, previewName, familyPreviewId })
 const previewMeta = ref('')
 const previewIsImage = ref(false)
 const previewIsVideo = ref(false)
 const entryPath = (row) => (activePath.value ? `${activePath.value}/${row.name}` : row.name)
 const isSelected = (row) => selectedPaths.value.includes(entryPath(row))
 
+// 触屏只显示一个行尾菜单。大窗口鼠标和键盘可直接操作，两处复用同一组权限。
+const compactActions = computed(() => compactShell.value || isMobile.value || isTablet.value || !hasPointer.value)
+const menuOpen = ref(false)
+const fileMenu = shallowRef({ x: 0, y: 0, items: [] })
+
+function fileActions(row) {
+  const family = browseTab.value === 'family'
+  const items = []
+  function add(key, icon, handle, type) {
+    items.push({ key, icon, label: t(key), run: () => handle(row), type })
+  }
+  if (family ? isFamilyPreviewable(row) : !row.isDir && isPreviewable(row.name)) {
+    add('storage.preview', View, family ? previewFamily : preview)
+  }
+  if (family || (userStore.isLoggedIn && !row.isDir)) add('common.share', Share, family ? shareFamily : shareFile)
+  add('storage.download', Download, family ? downloadFamily : download)
+  if (family && canDeleteFamily(row)) add('common.delete', Delete, deleteFamily, 'danger')
+  if (!family && canManage.value) add('storage.rename', EditPen, renameEntry)
+  return items
+}
+
+function openFileMenu(row, event) {
+  if (selectMode.value && browseTab.value === 'device') return
+  if (event.type === 'contextmenu' && (event.pointerType === 'touch' || !hasPointer.value)) return
+  const el = event.currentTarget
+  el.focus({ preventScroll: true })
+  const rect = el.getBoundingClientRect()
+  const atPointer = event.type === 'contextmenu' && (event.clientX || event.clientY)
+  fileMenu.value = {
+    x: atPointer ? event.clientX : rect.right - 168,
+    y: atPointer ? event.clientY : rect.bottom,
+    items: fileActions(row),
+  }
+  menuOpen.value = true
+}
+
+watch([browseTab, activeDeviceId, activePath, selectMode, familyFiles, files], () => {
+  menuOpen.value = false
+})
+
 // 宽屏右侧预览栏:多选是纯选择场景,右栏收起、表格整宽;窄屏不加 .wide-cols。
 // 设备列表是异步来的,拿到设备后容器才渲染 —— 一并纳入 enabled,让 composable 那时再量一次列高。
-const previewWide = computed(() => viewWide.value && !selectMode.value && customDevices.value.length > 0)
+const previewWide = computed(() => browseTab.value === 'device' && viewWide.value && !selectMode.value && customDevices.value.length > 0)
+watch(previewWide, (wide) => {
+  if (browseTab.value === 'device' && previewSrc.value && !selectMode.value) previewDialog.value = !wide
+})
+watch(browseTab, clearPreview)
+function onPreviewClosed() {
+  // Element Plus 先发 closed，再更新 v-model。按 Esc 和点遮罩也要清除选中项。
+  // 只有弹窗切到右侧预览栏时，仍要保留当前文件。
+  if (!previewWide.value) clearPreview()
+}
 usePlaybackLighting(
   () => (previewDialog.value || previewWide.value) && !!previewSrc.value && (previewIsImage.value || previewIsVideo.value),
 )
@@ -308,6 +346,7 @@ const { wideEl, colStyle } = useWideCols(previewWide)
 function clearPreview() {
   previewSrc.value = ''
   previewName.value = ''
+  familyPreviewId.value = null
   previewMeta.value = ''
   previewIsImage.value = false
   previewIsVideo.value = false
@@ -336,7 +375,7 @@ function onRowClick(row, column, event) {
   }
   // 点操作列按钮(下载/分享/重命名/预览)时不顺带切预览
   if (event?.target?.closest?.('button, a')) return
-  // 宽屏单击文件即预览(目录不预览);窄屏维持原样:单击无动作,双击才预览/进目录
+  // 宽屏还支持点击名称以外的空白区域预览。
   if (previewWide.value && !row.isDir && isPreviewable(row.name)) preview(row)
 }
 
@@ -344,7 +383,7 @@ async function createDir() {
   const { value } = await ElMessageBox.prompt(t('storage.dirNamePrompt'), t('storage.mkdir'), {
     inputPattern: /\S/,
     inputErrorMessage: t('storage.nameRequired'),
-  }).catch(() => null)
+  }).catch(() => ({}))
   if (!value) return
   await storageApi.mkdir(activeDeviceId.value, value.trim())
   ElMessage.success(t('common.success'))
@@ -356,7 +395,7 @@ async function renameEntry(row) {
     inputValue: row.name,
     inputPattern: /\S/,
     inputErrorMessage: t('storage.nameRequired'),
-  }).catch(() => null)
+  }).catch(() => ({}))
   if (!value || value.trim() === row.name) return
   await storageApi.rename(activeDeviceId.value, entryPath(row), value.trim())
   ElMessage.success(t('common.success'))
@@ -364,10 +403,11 @@ async function renameEntry(row) {
 }
 
 async function deleteSelected() {
-  await ElMessageBox.confirm(t('storage.confirmDeleteEntries', { n: selectedPaths.value.length }), t('common.warning'), {
+  const confirmed = await ElMessageBox.confirm(t('storage.confirmDeleteEntries', { n: selectedPaths.value.length }), t('common.warning'), {
     type: 'warning',
     closeOnClickModal: true,
-  })
+  }).catch(() => false)
+  if (!confirmed) return
   await storageApi.removeEntries(activeDeviceId.value, selectedPaths.value)
   ElMessage.success(t('common.deleted'))
   exit()
@@ -422,6 +462,16 @@ async function loadFiles() {
   } finally {
     loadingFiles.value = false
   }
+}
+
+// 触屏点名称、键盘按 Enter 即可进目录或预览，鼠标仍可双击整行。
+function activateEntry(row, event) {
+  if (selectMode.value || isMobile.value || isTablet.value || event.pointerType === 'touch' || event.detail === 0) {
+    if (swallowClick()) return
+    if (selectMode.value) toggle(entryPath(row))
+    else if (!row.isDir && !isPreviewable(row.name)) openFileMenu(row, event)
+    else onFileDblClick(row)
+  } else onRowClick(row, null, event)
 }
 
 function onFileDblClick(row) {
@@ -485,10 +535,11 @@ async function onFamilyFilePicked(e) {
 }
 
 async function deleteFamily(row) {
-  await ElMessageBox.confirm(t('storage.familyDeleteConfirm', { name: row.fileName }), t('common.warning'), {
+  const confirmed = await ElMessageBox.confirm(t('storage.familyDeleteConfirm', { name: row.fileName }), t('common.warning'), {
     type: 'warning',
     closeOnClickModal: true,
-  })
+  }).catch(() => false)
+  if (!confirmed) return
   try {
     await familyFileApi.remove(row.id)
     ElMessage.success(t('common.deleted'))
@@ -515,6 +566,7 @@ function shareFamily(row) {
 
 const isFamilyPreviewable = (row) => /^(image|video)\//.test(row.mimeType || '')
 function previewFamily(row) {
+  familyPreviewId.value = row.id
   previewSrc.value = row.fileUrl
   previewName.value = row.fileName
   previewMeta.value = [formatSize(row.fileSize), formatIsoTime(row.createdAt)].filter((x) => x && x !== '-').join(' · ')
@@ -560,8 +612,24 @@ function formatTime(ms) {
 }
 
 onMounted(async () => {
-  loadFamilyFiles()
+  loadFamilyFiles().then(() => {
+    if (!restored || browseTab.value !== 'family' || !familyPreviewId.value) return
+    const row = familyFiles.value.find((file) => file.id === familyPreviewId.value)
+    if (row && isFamilyPreviewable(row)) previewFamily(row)
+  })
   devices.value = await storageApi.devices()
+  if (restored && customDevices.value.some((d) => d.id === activeDeviceId.value)) {
+    // 换外壳后重新读取目录并匹配名称，使用本次授权的链接。
+    const name = previewName.value
+    await loadFiles()
+    if (name && name === previewName.value && browseTab.value === 'device') {
+      const row = files.value.find((file) => !file.isDir && file.name === name)
+      if (row && isPreviewable(name)) preview(row)
+    }
+    return
+  }
+  activeDeviceId.value = 0
+  activePath.value = ''
   // 初始设备:URL ?deviceId=(设置页跳转) > localStorage 默认设备 > 首个自定义设备
   const fromQuery = Number(route.query.deviceId)
   const saved = parseInt(localStorage.getItem('ihomy:default-storage') || '0')
@@ -596,14 +664,38 @@ onBeforeUnmount(() => {
   margin-right: 6px;
 }
 .file-name {
-  cursor: default;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .file-cell {
+  cursor: pointer;
+  min-height: 32px;
+  width: 100%;
   display: flex;
   align-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  color: inherit;
 }
-.file-cell.selectable {
-  cursor: pointer;
+.file-cell:focus-visible {
+  outline: 2px solid var(--leaf-ink);
+  outline-offset: -2px;
+}
+@media (any-pointer: coarse), (max-width: 1079px) {
+  .file-cell {
+    min-height: 44px;
+  }
+}
+/* 弹窗 title 保留 aria-label，文件名、元信息和关闭键只在预览区显示一次。 */
+:global(.file-preview-header) {
+  display: none;
 }
 /* 多选对勾圆标(统一交互,与相册多选一致;禁左上 checkbox 角标) */
 .pick-badge {
@@ -627,6 +719,33 @@ onBeforeUnmount(() => {
 .family-search {
   width: 220px;
   max-width: 100%;
+}
+.device-picker {
+  width: 180px;
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  .family-search :deep(.el-input__wrapper) {
+    min-height: 44px;
+  }
+  .family-search :deep(.el-input__inner) {
+    font-size: 16px;
+  }
+}
+@media (max-width: 520px) {
+  .tb-left {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .tb-left :is(.family-search, .device-picker) {
+    flex: 1 1 116px;
+    min-width: 0;
+    width: auto;
+  }
+  .crumb {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1.7;
+  }
 }
 /* 隐藏的原生选文件控件:只由「上传」按钮触发 */
 .family-input {

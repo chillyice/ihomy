@@ -28,7 +28,7 @@ export async function allowHostedRoute(to, from) {
   return true
 }
 
-export async function hostSession(action, sentToken = '', _reserved = null, plan = '') {
+export async function hostSession(action, sentToken = '', office = null, plan = '') {
   if (!isHostedPage) return null
   if (action === 'open' && requiresHost) {
     for (let attempt = 0; !hasChannel() && attempt < 20; attempt++) {
@@ -44,6 +44,11 @@ export async function hostSession(action, sentToken = '', _reserved = null, plan
     request.code = plan?.code || ''
     request.overwrite = plan?.overwrite === true
     if (action === 'touchCook') request.recipeId = plan?.recipeId
+  }
+  if (action === 'officeDraft') request.text = office.text
+  if (action === 'officeExport') {
+    request.ext = office.ext
+    request.data = office.data
   }
   let timeout
   try {
@@ -62,7 +67,7 @@ export async function hostSession(action, sentToken = '', _reserved = null, plan
     ])
     if (action === 'mealDevice' || action === 'mealAlerts' || action.startsWith('touch')) return reply
     if (action === 'logout') return null
-    if (action === 'back') return reply?.handled === true
+    if (['back', 'officeDraft', 'officeExport'].includes(action)) return reply?.handled === true
     if (!reply?.accessToken || !reply.user?.id) throw new Error('Host session unavailable')
     return reply
   } finally {

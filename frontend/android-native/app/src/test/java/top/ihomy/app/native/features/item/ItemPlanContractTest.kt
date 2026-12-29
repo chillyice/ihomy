@@ -5,6 +5,113 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ItemPlanContractTest {
+    @Test fun roomMovementMeasuresSharedNormalAndReleasesAStickySnap() {
+        val a = roomTemplate(400f,300f)
+        val b = roomTemplate(310f,120f).map { Pt(it.x+400,it.y) }.reversed()
+        val c = roomTemplate(310f,180f).map { Pt(it.x+400,it.y+120) }
+        val moving = PlanRoomMove(1,mapOf(1L to a,2L to b,3L to c,4L to a))
+        assertEquals(2,moving.gaps(Pt(-20f,0f)).size)
+        assertEquals(20f,moving.gaps(Pt(-20f,140f)).single().width,0.001f)
+        assertTrue(moving.gaps(Pt(0f,30f)).isEmpty())
+        assertTrue(moving.gaps(Pt(-20f,300f)).isEmpty())
+        assertTrue(moving.gaps(Pt(20f,0f)).isEmpty())
+        assertEquals(0f,moving.offset(Pt(9f,0f),12f).x,0.001f)
+        assertEquals(0f,moving.offset(Pt(16f,0f),12f).x,0.001f)
+        assertEquals(19f,moving.offset(Pt(19f,0f),12f).x,0.001f)
+        assertEquals(4f,moving.offset(Pt(4f,0f),0f).x,0.001f)
+    }
+
+    @Test fun sceneSearchUsesCurrentFloorAndNeverExposesUnmatchedMarkerIds() {
+        val plan = FloorPlanData(houseId = 3, houseName = "家", floor = 0, rooms = listOf(Room(id = 7, name = "书房")),
+            furnitures = listOf(Furniture(id = 6, roomId = 7, name = "玄关柜")),
+            items = listOf(FloorItem(id = 1,name = "钥匙扣",roomId = 7),
+                FloorItem(id = 42,name = "钥匙",aliases = "HOME",furnitureId = 6,position = "第二格")))
+        assertEquals(listOf(42L,1L), plan.sceneItems("钥匙").map { it.item.id })
+        assertEquals(listOf(1L,42L), plan.sceneItems("书房").map { it.item.id })
+        assertEquals("家 › 0F › 书房 › 玄关柜 › 第二格", plan.sceneItems("home").single().path)
+        assertTrue(plan.sceneItems("其他楼层").isEmpty())
+        val at = PlanAnchor(Pt(1f, 2f), "point", 7, 6)
+        assertEquals("手动标点", at.precision)
+        assertEquals("定位到家具", at.copy(level = "furniture").precision)
+        assertEquals("定位到房间", at.copy(level = "room", furniture = null).precision)
+        val d = PlanDevice(9007199254740993L,0,"灯名","light",7,available=true,state="on")
+        val data = sceneState(listOf(d),null,false,true,d.id,8)
+        assertTrue(data.contains("\"focus\":\"9007199254740993\""))
+        assertFalse(data.contains("\"room\":\"8\"") || data.contains("灯名"))
+    }
+
+    @Test fun groupNeedsTheSameVisibleAnchorsAndRefusesLateStates() {
+        val lamp = PlanDevice(id = 9, name = "灯", domain = "light", roomId = 7, anchorVersion = 2,
+            available = true, controllable = true, state = "on", stateMicros = 100)
+        val rows = listOf(lamp, lamp.copy(id = 10))
+        val scene = PlanScene(8, "阅读", listOf(9L, 10L), mapOf("9" to 2L, "10" to 2L))
+        val view = PlanDevices(link = "live", devices = rows, control = true, scenes = listOf(scene))
+        val action = PlanDeviceAction(rows,scene)
+        assertTrue(action.valid(view))
+        assertTrue(PlanDeviceAction(rows,turnOn = true).valid(view))
+        assertFalse(action.valid(view.copy(devices = listOf(lamp))))
+        assertFalse(action.valid(view.copy(control = false)))
+        assertFalse(action.valid(view.copy(link = "offline")))
+        assertFalse(action.valid(view.copy(devices = rows.map { it.copy(anchorVersion = 3) })))
+        val stale = view.copy(devices = listOf(lamp.copy(stateMicros = 99, state = "off")))
+        assertEquals("on",stale.preservingNewer(view).devices.single().state)
+        assertTrue(stale.copy(devices = emptyList()).preservingNewer(view).devices.isEmpty())
+    }
+
+    @Test fun roomWidthFollowsOnlyTheNormalOfTheSharedWall() {
+        fun rect(x: Float,y: Float,w: Float,h: Float) = roomTemplate(w,h).map { Pt(it.x+x,it.y+y) }
+        val rooms = mapOf(1L to rect(0f,340f,540f,350f),2L to rect(540f,340f,400f,350f),
+            3L to rect(540f,0f,400f,340f))
+        val frame = requireNotNull(roomRectangle(rooms,2,100f))
+        assertTrue(frame.fixedRight)
+        val change = planChange(rooms,2,frame.size(4.2f,3.5f,100f,true,true),normalOnly=true)
+        assertTrue(change.valid)
+        assertEquals(setOf(1L,2L),change.changes.keys)
+        assertEquals(14.7f,polyArea(change.changes.getValue(2))/10000,.001f)
+        assertEquals(18.2f,polyArea(change.changes.getValue(1))/10000,.001f)
+    }
+
+    @Test fun aFullTurnPreservesTheCentreAndProjectionContainsNoPersonalData() {
+        val room = Room(id = 9007199254740993L,name = "房名不进入脚本", geometry = polyToJson(roomTemplate(400f,300f)))
+        val f = Furniture(id = 3, roomId = room.id, name = "家具名称", type = "衣柜",x = 10.0,y = 40.0,w = 120.0,h = 60.0,rotation = 0)
+        var r = f
+        repeat(4) { r = turnFurniture(r) }
+        assertEquals(f,r)
+        val raw = FloorPlanData(rooms = listOf(room),furnitures = listOf(f), items = listOf(FloorItem(id=42,name="物品名称"))).sceneGeometry()
+        assertTrue(raw.contains("\"9007199254740993\""))
+        assertFalse(raw.contains("房名") || raw.contains("名称"))
+        val device = PlanDevice(22,0,"设备名称","light",room.id,available=true,state="on")
+        assertFalse(sceneState(listOf(device),null,false).contains("设备名称"))
+        val light = sceneState(listOf(device),PlanAnchor(Pt(0f,0f),"point",room.id),true)
+        assertEquals(0,itemJson.parseToJsonElement(light).jsonObject.getValue("devices").jsonArray.size)
+    }
+
+    @Test fun openingsAreBoundToARealWallAndRespectTheCalibratedScale() {
+        val poly = roomTemplate(400f,300f)
+        val door = PlanOpening(0,"door",2.0,1.0,0.0,2.1,1)
+        val design = PlanRoomFinish("wood",2.7,listOf(door))
+        assertTrue(design.valid(poly,100.0))
+        assertFalse(design.valid(poly,150.0))
+        assertFalse(design.copy(openings=listOf(door,door)).valid(poly,100.0))
+        assertFalse(design.copy(height=1.5).valid(poly,100.0))
+    }
+
+    @Test fun roomLabelsReserveOnlyConfirmedDoorSwings() {
+        val shape = roomTemplate(400f, 300f)
+        val door = PlanOpening(0, "door", 1.5, 1.0, 0.0, 2.1, 1)
+        val finish = PlanRoomFinish("wood", 2.7, listOf(door, door.copy(type = "window")))
+        val block = finish.doorBlocks(shape, 100f).single()
+        assertEquals(150f, block.fx(), .001f)
+        assertEquals(0f, block.fy(), .001f)
+        assertEquals(100f, block.fw(), .001f)
+        val reverse = finish.copy(openings = listOf(door.copy(swing = -1)))
+        assertEquals(-100f, reverse.doorBlocks(shape, 100f).single().fy(), .001f)
+        assertTrue(finish.copy(review = true).doorBlocks(shape, 100f).isEmpty())
+        assertTrue(finish.doorBlocks(shape, 200f).isEmpty())
+        val center = requireNotNull(captionPoint(shape, listOf(block), 86f, 110f))
+        assertTrue(center.y - 55f >= 100f || center.x + 43f <= 150f || center.x - 43f >= 250f)
+    }
+
     @Test fun changingAndClearingPinsReplaysOnlyManualCoordinatesWithFreshVersions() {
         val key = FloorItem(id = 8, furnitureId = 9, markSource = "MANUAL", relX = 0.0, relY = 1.0, locationVersion = 2)
         val a = FloorPlanData(houseId = 7, floor = 0, items = listOf(key), planVersion = 12)
@@ -173,6 +280,18 @@ class ItemPlanContractTest {
         assertNull(nearestFurnitureWall(draft.copy(w=401.0),room))
     }
 
+    @Test fun wallDistancesAndOverlapIgnoreRugsSelfOtherRoomsAndTouchingEdges() {
+        val draft = desk.copy(x=40.0,y=20.0)
+        val room = roomTemplate(400f,300f,140f,130f,"NE")
+        val walls = nearbyFurnitureWalls(draft,room)
+        assertEquals(listOf("上","左"),walls.map { it.side })
+        assertEquals(listOf(20f,40f),walls.map { it.distance })
+        val rows = listOf(draft, desk.copy(id=6, type="地毯"), desk.copy(id=7, roomId=2),
+            desk.copy(id=8, x=160.0), desk.copy(id=9,x=159.0), desk.copy(id=10,x=null))
+        assertEquals(listOf(9L),furnitureOverlaps(draft,rows).map { it.id })
+        assertTrue(furnitureOverlaps(draft.copy(type="地毯"),rows).isEmpty())
+    }
+
     @Test fun roomCaptionsAvoidTheMissingCornerAndOccupiedSpace() {
         val poly = roomTemplate(400f,300f,240f,170f,"NE")
         val table = desk.copy(x=40.0,y=20.0)
@@ -208,6 +327,25 @@ class ItemPlanContractTest {
         s.add(Pt(1f,0f))
         assertTrue(s.redo.isEmpty())
         assertNull(s.invalid)
+    }
+
+    @Test fun partialWallsRequireSeparateChoiceAndPreserveUnsharedSegments() {
+        val after = resizeWall(a, 0, 420f)
+        val top = b.map { Pt(it.x, it.y/2) }
+        val bottom = top.map { Pt(it.x, it.y+160) }
+        val rooms = mapOf(1L to a, 2L to top, 3L to bottom)
+        val joined = planChange(rooms, 1, after, connectSections = true)
+        assertTrue(joined.valid && joined.overlaps.isEmpty())
+        assertEquals(3,joined.changes.size)
+        assertEquals(420f,joined.changes.getValue(3L)[0].x,.001f)
+        val longer = b.map { Pt(it.x,it.y*2-160f) }
+        val stepped = planChange(mapOf(1L to a,2L to longer),1L,after,connectSections = true)
+        assertTrue(stepped.valid && stepped.overlaps.isEmpty())
+        assertEquals(8,stepped.changes.getValue(2L).size)
+        assertTrue(longer.all { it in stepped.changes.getValue(2L) })
+        assertEquals(288000f,polyArea(stepped.changes.getValue(2L)),.01f)
+        assertEquals(360f,top[0].x,.001f)
+        assertEquals(setOf(1L),planChange(rooms,1L,after,isolated = true,connectSections = true).changes.keys)
     }
 
     @Test fun exactLengthsFollowOnlyACompleteWall() {
@@ -301,6 +439,10 @@ class ItemPlanContractTest {
         assertTrue(options.first().accepts(2L))
         assertTrue(options.none { it.accepts(99L) && it.accepts(2L) })
         assertTrue(options.last().accepts(99L))
+        val duplicates = itemTargets(emptyList(), listOf(study), listOf(desk,desk.copy(id = 6L),desk.copy(id = 7L,roomId = 501L)),2L)
+        assertEquals(4,duplicates.size)
+        assertTrue(duplicates[2].title.endsWith("#5"))
+        assertTrue(duplicates[3].title.endsWith("#6"))
         val row = ItemRow(id = 7L, furnitureId = 5L, checkMark = true)
         assertTrue(row.tidyReasons(setOf(5L), emptySet()).isEmpty())
         assertEquals(listOf("家具未摆放", "标点待核对"), row.tidyReasons(setOf(5L),setOf(7L)))

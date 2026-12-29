@@ -29,11 +29,12 @@ final class APIClient {
         }
     }
 
-    func post<T: Decodable, B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B) async throws -> T {
+    func post<T: Decodable, B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B,
+                                          idempotencyKey: String? = nil) async throws -> T {
         let http = self.http
         let generation = session.sessionGeneration
         let result: T = try await authorized { token in
-            try await http.post(path, query: query, body: body, token: token)
+            try await http.post(path, query: query, body: body, token: token, idempotencyKey: idempotencyKey)
         }
         if !session.isReview && generation == session.sessionGeneration { LocalSchedules.shared.didWrite(path, session: session) }
         return result

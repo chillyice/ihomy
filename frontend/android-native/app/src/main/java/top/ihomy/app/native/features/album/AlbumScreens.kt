@@ -34,6 +34,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -94,6 +96,31 @@ import top.ihomy.app.nativeclient.core.models.AudienceResponse
 import top.ihomy.app.nativeclient.core.models.AudienceSaveResponse
 import top.ihomy.app.nativeclient.core.models.ShareDefaultsResponse
 import top.ihomy.app.nativeclient.core.models.ShareFamily
+import top.ihomy.app.nativeclient.features.chat.ChatNavState
+
+// 状态存放在两套外壳共同的路由层。宽度变化时，旧外壳的保存回调晚于新外壳第一次读取。
+internal data class AlbumBrowseState(
+    val search: MutableState<String>,
+    val source: MutableState<String>,
+    val visibility: MutableState<String>,
+    val opened: MutableState<Boolean>,
+    val activeId: MutableState<Long>,
+    val closed: MutableState<Boolean>,
+    val photo: MutableState<AlbumPhotoAnchor?>,
+)
+
+internal val LocalAlbumBrowse = staticCompositionLocalOf<AlbumBrowseState?> { null }
+
+@Composable
+internal fun rememberAlbumBrowseState() = AlbumBrowseState(
+    search = rememberSaveable { mutableStateOf("") },
+    source = rememberSaveable { mutableStateOf("") },
+    visibility = rememberSaveable { mutableStateOf("") },
+    opened = rememberSaveable { mutableStateOf(false) },
+    activeId = rememberSaveable { mutableStateOf(0L) },
+    closed = rememberSaveable { mutableStateOf(false) },
+    photo = remember { mutableStateOf(null) },
+)
 
 /**
  * 相册列表页:1:1 对照 frontend/src/views/album/Album.vue。
@@ -129,9 +156,10 @@ fun AlbumListScreen(
     var loadError by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
 
-    var searchKeyword by rememberSaveable { mutableStateOf("") }
-    var sourceFilter by rememberSaveable { mutableStateOf("") }
-    var visibilityFilter by rememberSaveable { mutableStateOf("") }
+    val browse = LocalAlbumBrowse.current ?: rememberAlbumBrowseState()
+    var searchKeyword by browse.search
+    var sourceFilter by browse.source
+    var visibilityFilter by browse.visibility
     var viewMode by remember { mutableStateOf(readAlbumViewMode(context)) }
 
     // ---------- 多选 / 批量删除 ----------
@@ -167,10 +195,11 @@ fun AlbumListScreen(
         configuration.screenWidthDp >= 900 &&
         configuration.smallestScreenWidthDp >= 600
     val wideList = wideCapable && !selectMode
-    // 用 0L 作「未选」哨兵,便于 rememberSaveable 保存
-    var activeAlbumIdRaw by rememberSaveable { mutableStateOf(0L) }
+    var panelOpened by browse.opened
+    var activeAlbumIdRaw by browse.activeId
     val activeAlbumId = activeAlbumIdRaw.takeIf { it > 0L }
-    var panelClosed by remember { mutableStateOf(false) }
+    val showPanel = wideList || (!selectMode && panelOpened && activeAlbumId != null)
+    var panelClosed by browse.closed
     var detailRefresh by remember { mutableIntStateOf(0) }
     val memoryKey = albumMemoryKey(user?.id, user?.familyId)
     val activeAlbum = albums.firstOrNull { it.id == activeAlbumId }
@@ -180,13 +209,17 @@ fun AlbumListScreen(
     }
 
     fun selectAlbum(id: Long) {
+        panelOpened = true
         panelClosed = false
         if (activeAlbumIdRaw == id) return
+        browse.photo.value = null
         activeAlbumIdRaw = id
     }
 
     fun clearActive() {
+        panelOpened = false
         panelClosed = true
+        browse.photo.value = null
         activeAlbumIdRaw = 0L
     }
 
@@ -361,17 +394,18 @@ fun AlbumListScreen(
         }
     }
 
-    // ---------- 宽屏双栏自动选择 / 窄屏清理 ----------
-    LaunchedEffect(wideList, topAlbums) {
-        if (!wideList || panelClosed) return@LaunchedEffect
+    // 异步相册尚未载入时保留已选 id，窄屏只恢复用户显式打开的详情。
+    LaunchedEffect(wideList, topAlbums, loading, loadError) {
+        if (panelClosed || loading || loadError) return@LaunchedEffect
+        if (!wideList) {
+            if (panelOpened && activeAlbum == null) clearActive()
+            return@LaunchedEffect
+        }
         val saved = activeAlbumId ?: readLastAlbumId(context, memoryKey)
         activeAlbumIdRaw = preferredAlbumId(albums, topAlbums, saved) ?: 0L
     }
-    LaunchedEffect(wideCapable) {
-        if (!wideCapable) activeAlbumIdRaw = 0L
-    }
     // 返回键:宽屏先收起右栏;多选时先退出多选
-    BackHandler(enabled = wideList && activeAlbumId != null) {
+    BackHandler(enabled = showPanel && activeAlbumId != null) {
         clearActive()
     }
     BackHandler(enabled = selectMode) {
@@ -486,6 +520,82 @@ fun AlbumListScreen(
     }
 
     // ---------- 工具栏动作 ----------
+    val compactActions: @Composable RowScope.() -> Unit = {
+        var moreOpen by remember { mutableStateOf(false) }
+        if (loggedIn || !wideList) Box {
+            EpButton(
+                text = AlbumText.MORE,
+                onClick = { moreOpen = true },
+                small = true,
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+            DropdownMenu(
+                expanded = moreOpen,
+                onDismissRequest = { moreOpen = false },
+            ) {
+                if (loggedIn) DropdownMenuItem(
+                    text = { Text(AlbumText.CASCADE_TITLE, fontSize = 13.sp) },
+                    onClick = {
+                        moreOpen = false
+                        cascadeVisible = true
+                    },
+                )
+                if (loggedIn && topAlbums.isNotEmpty()) {
+                    DropdownMenuItem(
+                        text = { Text(AlbumText.SELECT, fontSize = 13.sp) },
+                        onClick = {
+                            moreOpen = false
+                            toggleSelect()
+                        },
+                    )
+                }
+                if (!wideList) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                if (viewMode == "grid") AlbumText.VIEW_LIST else AlbumText.VIEW_GRID,
+                                fontSize = 13.sp,
+                            )
+                        },
+                        onClick = {
+                            moreOpen = false
+                            val next = if (viewMode == "grid") "list" else "grid"
+                            viewMode = next
+                            writeAlbumViewMode(context, next)
+                        },
+                    )
+                }
+                if (isOwner) {
+                    DropdownMenuItem(
+                        text = { Text(AlbumText.SYNC_FROM_DEVICE, fontSize = 13.sp) },
+                        onClick = {
+                            moreOpen = false
+                            syncVisible = true
+                        },
+                    )
+                }
+                if (loggedIn) {
+                    DropdownMenuItem(
+                        text = { Text(AlbumText.BACKUP_TOOLBAR, fontSize = 13.sp) },
+                        onClick = {
+                            moreOpen = false
+                            onOpenWeb("/settings?tab=client", AlbumText.BACKUP_TOOLBAR)
+                        },
+                    )
+                }
+            }
+        }
+        if (loggedIn) {
+            EpButton(
+                text = AlbumText.NEW_ALBUM,
+                onClick = { openEditor(null) },
+                kind = EpButtonKind.Primary,
+                small = true,
+                modifier = Modifier.heightIn(min = 48.dp),
+            )
+        }
+    }
+
     val desktopActions: @Composable RowScope.() -> Unit = {
         if (!wideList) {
             AlbumViewToggle(
@@ -497,22 +607,24 @@ fun AlbumListScreen(
             )
         }
         if (loggedIn) {
-            EpButton(text = AlbumText.CASCADE_TITLE, onClick = { cascadeVisible = true })
+            EpButton(modifier = Modifier.heightIn(min = 48.dp), text = AlbumText.CASCADE_TITLE, onClick = { cascadeVisible = true })
         }
         if (loggedIn && topAlbums.isNotEmpty()) {
-            EpButton(text = AlbumText.SELECT, onClick = { toggleSelect() })
+            EpButton(modifier = Modifier.heightIn(min = 48.dp), text = AlbumText.SELECT, onClick = { toggleSelect() })
         }
         if (isOwner) {
-            EpButton(text = AlbumText.SYNC_FROM_DEVICE, onClick = { syncVisible = true })
+            EpButton(modifier = Modifier.heightIn(min = 48.dp), text = AlbumText.SYNC_FROM_DEVICE, onClick = { syncVisible = true })
         }
         if (loggedIn) {
             EpButton(
+                modifier = Modifier.heightIn(min = 48.dp),
                 text = AlbumText.BACKUP_TOOLBAR,
                 onClick = { onOpenWeb("/settings?tab=client", AlbumText.BACKUP_TOOLBAR) },
             )
         }
         if (loggedIn) {
             EpButton(
+                modifier = Modifier.heightIn(min = 48.dp),
                 text = AlbumText.NEW_ALBUM,
                 onClick = { openEditor(null) },
                 kind = EpButtonKind.Primary,
@@ -544,18 +656,21 @@ fun AlbumListScreen(
                         ) {
                             ToolbarRight {
                                 EpButton(
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     text = AlbumText.SELECT_ALL,
                                     onClick = { selectAllVisible() },
                                     small = true,
                                     enabled = !batchDeleting,
                                 )
                                 EpButton(
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     text = AlbumText.CANCEL_SELECT,
                                     onClick = { toggleSelect() },
                                     small = true,
                                     enabled = !batchDeleting,
                                 )
                                 EpButton(
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     text = AlbumText.DELETE_SELECTED,
                                     onClick = { askBatchDelete() },
                                     kind = EpButtonKind.Danger,
@@ -580,16 +695,19 @@ fun AlbumListScreen(
                         )
                         ToolbarRight {
                             EpButton(
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 text = AlbumText.SELECT_ALL,
                                 onClick = { selectAllVisible() },
                                 enabled = !batchDeleting,
                             )
                             EpButton(
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 text = AlbumText.CANCEL_SELECT,
                                 onClick = { toggleSelect() },
                                 enabled = !batchDeleting,
                             )
                             EpButton(
+                                modifier = Modifier.heightIn(min = 48.dp),
                                 text = AlbumText.DELETE_SELECTED,
                                 onClick = { askBatchDelete() },
                                 kind = EpButtonKind.Danger,
@@ -606,7 +724,7 @@ fun AlbumListScreen(
                         onValueChange = { searchKeyword = it },
                         placeholder = AlbumText.SEARCH_PLACEHOLDER,
                         singleLine = true,
-                        minHeight = 34.dp,
+                        minHeight = 48.dp,
                         clearable = true,
                         leading = { WebGlyphIcon(WebGlyph.Search, palette.text3, size = 14.dp) },
                         modifier = Modifier.fillMaxWidth(),
@@ -635,88 +753,22 @@ fun AlbumListScreen(
                     Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        var moreOpen by remember { mutableStateOf(false) }
-                        Box {
-                            EpButton(
-                                text = AlbumText.MORE,
-                                onClick = { moreOpen = true },
-                                small = true,
-                            )
-                            DropdownMenu(
-                                expanded = moreOpen,
-                                onDismissRequest = { moreOpen = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(AlbumText.CASCADE_TITLE, fontSize = 13.sp) },
-                                    onClick = {
-                                        moreOpen = false
-                                        cascadeVisible = true
-                                    },
-                                )
-                                if (topAlbums.isNotEmpty()) {
-                                    DropdownMenuItem(
-                                        text = { Text(AlbumText.SELECT, fontSize = 13.sp) },
-                                        onClick = {
-                                            moreOpen = false
-                                            toggleSelect()
-                                        },
-                                    )
-                                }
-                                if (!wideList) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                if (viewMode == "grid") AlbumText.VIEW_LIST else AlbumText.VIEW_GRID,
-                                                fontSize = 13.sp,
-                                            )
-                                        },
-                                        onClick = {
-                                            moreOpen = false
-                                            val next = if (viewMode == "grid") "list" else "grid"
-                                            viewMode = next
-                                            writeAlbumViewMode(context, next)
-                                        },
-                                    )
-                                }
-                                if (isOwner) {
-                                    DropdownMenuItem(
-                                        text = { Text(AlbumText.SYNC_FROM_DEVICE, fontSize = 13.sp) },
-                                        onClick = {
-                                            moreOpen = false
-                                            syncVisible = true
-                                        },
-                                    )
-                                }
-                                if (loggedIn) {
-                                    DropdownMenuItem(
-                                        text = { Text(AlbumText.BACKUP_TOOLBAR, fontSize = 13.sp) },
-                                        onClick = {
-                                            moreOpen = false
-                                            onOpenWeb("/settings?tab=client", AlbumText.BACKUP_TOOLBAR)
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        if (loggedIn) {
-                            Spacer(Modifier.width(8.dp))
-                            EpButton(
-                                text = AlbumText.NEW_ALBUM,
-                                onClick = { openEditor(null) },
-                                kind = EpButtonKind.Primary,
-                                small = true,
-                            )
-                        }
+                        compactActions()
                     }
                 }
             } else {
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    if (maxWidth >= 1050.dp) {
+                    val full = maxWidth >= 1120.dp && configuration.fontScale <= 1.1f
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.weight(1f),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -725,69 +777,27 @@ fun AlbumListScreen(
                                 onValueChange = { searchKeyword = it },
                                 placeholder = AlbumText.SEARCH_PLACEHOLDER,
                                 singleLine = true,
-                                minHeight = 34.dp,
+                                minHeight = 48.dp,
                                 clearable = true,
                                 leading = { WebGlyphIcon(WebGlyph.Search, palette.text3, size = 14.dp) },
-                                modifier = Modifier.width(200.dp),
+                                modifier = Modifier.weight(1.6f, fill = false).width(200.dp),
                             )
                             AlbumFilterDropdown(
                                 value = sourceFilter,
                                 placeholder = AlbumText.FILTER_SOURCE,
                                 options = sourceDropdownOptions,
                                 onSelect = { sourceFilter = it },
-                                modifier = Modifier.width(150.dp),
+                                modifier = Modifier.weight(1.2f, fill = false).width(150.dp),
                             )
                             AlbumFilterDropdown(
                                 value = visibilityFilter,
                                 placeholder = AlbumText.FILTER_TYPE,
                                 options = visibilityDropdownOptions,
                                 onSelect = { visibilityFilter = it },
-                                modifier = Modifier.width(120.dp),
+                                modifier = Modifier.weight(1f, fill = false).width(120.dp),
                             )
-                            Spacer(Modifier.weight(1f))
-                            ToolbarRight(content = desktopActions)
                         }
-                    } else {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                EpInput(
-                                    value = searchKeyword,
-                                    onValueChange = { searchKeyword = it },
-                                    placeholder = AlbumText.SEARCH_PLACEHOLDER,
-                                    singleLine = true,
-                                    minHeight = 34.dp,
-                                    clearable = true,
-                                    leading = { WebGlyphIcon(WebGlyph.Search, palette.text3, size = 14.dp) },
-                                    modifier = Modifier.width(200.dp),
-                                )
-                                AlbumFilterDropdown(
-                                    value = sourceFilter,
-                                    placeholder = AlbumText.FILTER_SOURCE,
-                                    options = sourceDropdownOptions,
-                                    onSelect = { sourceFilter = it },
-                                    modifier = Modifier.width(150.dp),
-                                )
-                                AlbumFilterDropdown(
-                                    value = visibilityFilter,
-                                    placeholder = AlbumText.FILTER_TYPE,
-                                    options = visibilityDropdownOptions,
-                                    onSelect = { visibilityFilter = it },
-                                    modifier = Modifier.width(120.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ToolbarRight(content = desktopActions)
-                            }
-                        }
+                        ToolbarRight(content = if (full) desktopActions else compactActions)
                     }
                 }
             }
@@ -815,29 +825,38 @@ fun AlbumListScreen(
             )
         }
         Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            if (wideList) {
+            if (showPanel) {
                 // 宽屏双栏:左栏紧凑相册行 + 右栏内嵌详情,两列各自滚动
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 16.dp),
+                        .padding(horizontal = if (wideList) 24.dp else 12.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
                         modifier = Modifier
-                            .widthIn(max = 1100.dp)
+                            .widthIn(max = 1560.dp)
                             .fillMaxWidth()
                             .weight(1f),
                     ) {
-                        toolbar()
+                        if (wideList) toolbar() else {
+                            Row(
+                                modifier = Modifier.epClickable { clearActive() }.height(48.dp).padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                EpGlyphIcon(glyph = EpGlyph.ArrowLeft, tint = palette.text2, size = 16.dp)
+                                Text("全部相册", color = palette.text, fontSize = 15.sp)
+                            }
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                         ) {
                             // 左:相册列表(只负责选择)
-                            Column(
+                            if (wideList) Column(
                                 modifier = Modifier
-                                    .width(280.dp)
+                                    .width((configuration.screenWidthDp * 0.19f).coerceIn(180f, 280f).dp)
                                     .fillMaxHeight()
                                     .verticalScroll(rememberScrollState()),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1053,7 +1072,11 @@ fun AlbumListScreen(
                                 )
                             }
                         }
-                        Spacer(Modifier.height(12.dp))
+                        // 双列末卡的删除按钮要能滚到聊天浮标上方，不挪动用户自己摆放的浮标。
+                        val clearDock = device.isPhone && viewMode == "grid" && !selectMode &&
+                            topAlbums.size % 2 == 0 &&
+                            topAlbums.lastOrNull()?.let { canManage(it) } == true
+                        Spacer(Modifier.height(if (clearDock) 12.dp + ChatNavState.actionInset else 12.dp))
                     }
                 }
             }
@@ -1217,7 +1240,7 @@ private fun AlbumFilterDropdown(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .heightIn(min = 48.dp)
                 .clip(shape)
                 .background(if (palette.isDark) palette.card2.copy(alpha = 0.6f) else palette.card, shape)
                 .border(1.dp, palette.border, shape)
@@ -1333,7 +1356,7 @@ private fun PaneActionButton(
 ) {
     Box(
         modifier = Modifier
-            .size(30.dp)
+            .size(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .semantics {
                 contentDescription = when (glyph) {
@@ -1492,7 +1515,7 @@ private fun AlbumGridCard(
                     Modifier.epClickable(onClick = onClick)
                 },
             )
-            .then(if (palette.isWarm) Modifier.padding(20.dp) else Modifier),
+            .then(if (palette.isWarm) Modifier.padding(if (phone) 12.dp else 20.dp) else Modifier),
     ) {
         Box(
             modifier = Modifier
@@ -1559,7 +1582,8 @@ private fun AlbumGridCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
+                .padding(horizontal = if (palette.isWarm) 4.dp else 14.dp)
+                .padding(top = 12.dp, bottom = 4.dp),
         ) {
             Text(
                 text = album.name,
@@ -1586,13 +1610,13 @@ private fun AlbumGridCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 8.dp, end = 8.dp, top = 2.dp, bottom = 8.dp),
-                horizontalArrangement = Arrangement.End,
+                    .padding(horizontal = if (palette.isWarm) 0.dp else 8.dp, vertical = 2.dp),
+                horizontalArrangement = if (phone) Arrangement.Center else Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .semantics { contentDescription = AlbumText.EDIT_ALBUM }
                         .epClickable { onEdit() },
@@ -1603,7 +1627,7 @@ private fun AlbumGridCard(
                 Spacer(Modifier.width(4.dp))
                 Box(
                     modifier = Modifier
-                        .size(30.dp)
+                        .size(48.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .semantics { contentDescription = "删除相册" }
                         .epClickable { onDelete() },

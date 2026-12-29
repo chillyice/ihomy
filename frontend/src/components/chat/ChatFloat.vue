@@ -235,20 +235,36 @@ watch(roomActive, (v) => {
 /** 登录且非独立页才挂载(独立页自带配色接管,不套外壳);聊天室页开关可隐藏。
     手机进整页聊天室后不再叠浮球:页面本身就是聊天,也避免浮球压住输入区/发送键。 */
 const show = computed(
-  () => userStore.isLoggedIn && !route.meta.standalone && floatsStore.chat && !(isMobile.value && route.path === '/chat'),
+  () =>
+    userStore.isLoggedIn &&
+    !route.meta.standalone &&
+    floatsStore.chat &&
+    route.path !== '/tools/ai-playground' &&
+    !(isMobile.value && route.path === '/chat'),
 )
 
 /** 沉浸页(游戏/GBA):只显示收起球,不自动展开(拍板 #2) */
 const immersiveRoute = computed(() => route.path.startsWith('/games') || route.path.startsWith('/tools/gba'))
 
 // 球位置(持久化);面板位置/尺寸也持久化(四角四边缩放后的窗口形态跟着走)
+const props = defineProps({ updateInset: { type: Number, default: 0 } })
 const ball = useDragResize({
-  x: Math.max(16, window.innerWidth - (isMobile.value ? BALL_SIZE + 16 : 84)),
-  y: Math.max(80, window.innerHeight - (isMobile.value ? BALL_SIZE + 68 : 200)),
+  defaultPosition({ width, height }) {
+    const mobile = isMobile.value
+    const root = mobile && getComputedStyle(document.documentElement)
+    const inset = (edge) => (root ? parseFloat(root.getPropertyValue(`--safe-area-inset-${edge}`)) || 0 : 0)
+    const bottom = mobile ? Math.max(84 + inset('bottom'), props.updateInset) + BALL_SIZE : 200
+    const right = mobile ? 8 + inset('right') : theme.theme === 'warm' ? 12 : 36
+    return {
+      x: Math.max(8, width - BALL_SIZE - right),
+      y: Math.max(8, height - bottom),
+    }
+  },
   w: BALL_SIZE,
   h: BALL_SIZE,
   storageKey: FLOAT_POS_KEY,
 })
+watch([() => props.updateInset, () => theme.theme, isMobile], ball.clampToViewport)
 const {
   pos: panelPos,
   size: panelSize,

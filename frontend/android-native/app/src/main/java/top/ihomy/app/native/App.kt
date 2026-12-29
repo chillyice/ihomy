@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -80,6 +81,8 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
     val autoMode by env.themeStore.autoMode.collectAsState()
     val user = (sessionState as? SessionState.Authenticated)?.user
     val gate = rememberAccountGate(env, sessionState)
+    // 重试会暂时切回启动页。请求随当前账号和家庭存续，切换会话就取消。
+    val accountScope = key(gate) { rememberCoroutineScope() }
     val authorized = gate?.phase == AccountGate.Phase.Ready
     val focused = LocalWindowInfo.current.isWindowFocused
     var sunInfo by remember(user?.id, user?.familyId) { mutableStateOf<SunInfo?>(null) }
@@ -211,7 +214,7 @@ fun IhomyApp(env: AppEnvironment, authLinkKey: Int = 0, deepLinkRaw: String? = n
                             if (gate == null || gate.phase == AccountGate.Phase.Checking) {
                                 SplashScreen()
                             } else if (!gate.showPages) {
-                                AccountBoundaryScreen(gate)
+                                AccountBoundaryScreen(gate, accountScope)
                             } else {
                                 // 切换家庭时清空返回栈、动态与旧家庭页面的异步任务。
                                 MainShell(

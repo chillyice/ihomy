@@ -25,7 +25,7 @@
             :class="{ 'round-object': item.kind === 'cup' && !cropWidth, 'edge-crop': cropWidth }"
             :data-edge="edge"
             :style="{
-              left: x + 'px',
+              left: edge === 'right' && cropWidth ? `calc(100% - ${cropWidth / 2}px)` : x + 'px',
               top: y + 'px',
               width: (cropWidth || size) + 'px',
               height: size + 'px',

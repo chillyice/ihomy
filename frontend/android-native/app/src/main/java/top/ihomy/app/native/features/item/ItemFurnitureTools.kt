@@ -61,7 +61,7 @@ internal fun PlanFurnitureShelf(
     PlanNote("预设为示例尺寸，放下前可以修改。")
     EpInput(search, { search = it }, placeholder = "按家具名、房间或类型筛选", clearable = true)
     val groups = remember(plan.furnitures,rooms,library,search) {
-        fun matches(f: Furniture) = listOf(f.name, f.type, rooms[f.roomId]?.name).any { it?.contains(search.trim(),true) == true }
+        fun matches(f: Furniture) = listOf(f.name, f.type, rooms[f.roomId]?.name, f.note, "#${f.id}").any { it?.contains(search.trim(),true) == true }
         val onFloor = plan.furnitures.filter(::matches)
         val (placed,unplaced) = onFloor.partition(Furniture::placed)
         val (ready,outside) = placed.partition { fitFurniture(it,parsePoly(rooms[it.roomId]?.geometry)) }
@@ -81,6 +81,8 @@ internal fun PlanFurnitureShelf(
                         maxLines = 2, overflow = TextOverflow.Ellipsis)
                     val hint = listOfNotNull(rooms[f.roomId]?.name, f.type?.takeUnless { it.isBlank() || it == f.name },
                         if (f.roomId != null) "${counts[f.id] ?: 0} 件物品" else null,
+                        if (!f.placed()) "#${f.id}" else null,
+                        if (!f.placed()) f.note?.takeIf { it.isNotBlank() }?.take(40) else null,
                         if (isLocked) "已锁定" else null).joinToString(" · ")
                     if (hint.isNotEmpty()) Text(hint,color = palette.text2,fontSize = 12.sp)
                 }
@@ -98,7 +100,7 @@ internal fun PlanFurnitureShelf(
 internal fun PlanFurnitureActions(
     furniture: Furniture, plan: FloorPlanData, floors: List<Int>, locked: Boolean,
     onDismiss: () -> Unit, onLock: () -> Unit, onEdit: () -> Unit, onContents: () -> Unit,
-    onAdjust: () -> Unit, onMove: (Int) -> Unit, onShelve: () -> Unit, onDelete: () -> Unit,
+    onAdjust: () -> Unit, onRotate: () -> Unit, onMove: (Int) -> Unit, onShelve: () -> Unit, onDelete: () -> Unit,
 ) {
     val room = plan.rooms.find { it.id == furniture.roomId }
     val placed = furniture.placed()
@@ -109,7 +111,7 @@ internal fun PlanFurnitureActions(
         PlanNote(listOfNotNull(label, furniture.type?.takeIf { it.isNotBlank() }, furniture.note?.takeIf { it.isNotBlank() }).joinToString(" · "))
         if (placed && room != null) {
             val scale = plan.scale.toFloat()
-            PlanNote("${fmtMeters(furniture.fw()/scale)} × ${fmtMeters(furniture.fh()/scale)} m", true)
+            PlanNote("${fmtMeters(furniture.fw()/scale)} × ${fmtMeters(furniture.fh()/scale)} m · ${furniture.rotation ?: 0}°", true)
             if (!fitFurniture(furniture,parsePoly(room.geometry))) PlanNote("家具已超出房间范围，请重新摆放。", true)
         }
         EpButton("柜内物品", onContents, modifier = Modifier.fillMaxWidth(), kind = EpButtonKind.Primary)
@@ -118,6 +120,7 @@ internal fun PlanFurnitureActions(
             if (placed) {
                 EpButton(if (locked) "解锁" else "锁定",onLock)
                 EpButton("调整尺寸", onAdjust, enabled = !locked)
+                EpButton("顺时针转 90°", onRotate, enabled = !locked)
             }
         }
         if (locked) PlanNote("本层编辑期间不会误拖这件家具，移动整个房间时仍跟随。")

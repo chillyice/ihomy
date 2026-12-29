@@ -97,22 +97,29 @@ struct MobileMeView: View {
     // MARK: - 资料卡
 
     private func headerCard(palette: ThemePalette, isDark: Bool) -> some View {
-        let loginMore = MobileLocale.t("登录查看更多", "Sign in to see more", locale: locale)
+        let signIn = MobileLocale.t("登录", "Sign in", locale: locale)
         let user = env.session.user
-        let nickname = (user?.nickname?.isEmpty == false) ? (user!.nickname ?? "") : loginMore
-        let initial = String(((user?.nickname?.isEmpty == false) ? (user!.nickname ?? "U") : "U").prefix(1))
+        let name = user?.nickname ?? ""
+        let fallback = env.session.isLoggedIn
+            ? MobileLocale.t("我的", "Me", locale: locale)
+            : MobileLocale.t("未登录", "Signed out", locale: locale)
+        let nickname = name.isEmpty ? fallback : name
         let familyName = (family?.name?.isEmpty == false) ? (family!.name ?? "ihomy") : "ihomy"
         return HStack(spacing: 14) {
             ZStack {
-                // Web `.el-avatar`:品牌色实底 + 品牌文字色,字号固定 14。
+                // 访客使用人形图标，登录后优先使用头像或昵称首字。
                 Circle().fill(palette.brand)
                 if let avatar = user?.avatar, !avatar.isEmpty {
                     RemoteImage(path: avatar, thumbnail: true)
                         .frame(width: 56, height: 56)
                         .clipShape(Circle())
+                } else if name.isEmpty {
+                    Image(systemName: "person")
+                        .font(.body)
+                        .foregroundStyle(palette.brandText)
                 } else {
-                    Text(initial)
-                        .font(.system(size: 14))
+                    Text(String(name.prefix(1)))
+                        .font(.subheadline)
                         .foregroundStyle(palette.brandText)
                 }
             }
@@ -120,15 +127,13 @@ struct MobileMeView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(nickname)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(isDark ? Color(hex: 0xE8DCC8) : palette.text)
-                    .lineLimit(1)
+                    .font(.headline)
+                    .foregroundStyle(palette.text)
+                    .lineLimit(2)
                 Text(familyName)
-                    .font(.system(size: 13))
-                    .foregroundStyle(
-                        isDark ? Color(hex: 0xE8DCC8).opacity(0.5) : palette.textSecondary
-                    )
-                    .lineLimit(1)
+                    .font(.subheadline)
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -136,19 +141,19 @@ struct MobileMeView: View {
                 Button {
                     env.router.pushMobile(.web(path: "/login", title: "登录"))
                 } label: {
-                    Text(loginMore)
-                        .font(.system(size: 13))
-                        .foregroundStyle(isDark ? Color(hex: 0x1A1A1A) : Color.white)
+                    Text(signIn)
+                        .font(.subheadline)
+                        .foregroundStyle(palette.brandText)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 6)
                         .frame(minHeight: 44)
                         .background(
-                            isDark ? palette.brand : env.theme.primaryColor,
+                            palette.brand,
                             in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                         )
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(loginMore)
+                .accessibilityLabel(signIn)
             }
         }
         .padding(.vertical, 20)

@@ -56,22 +56,12 @@ public class HomeAssistantService {
     /** 关心的实体域(其余如 automation/script/person 一概不入库) */
     private static final Set<String> TRACKED = Set.of(
             "sensor", "binary_sensor", "switch", "light", "climate", "cover", "fan",
-            "lock", "humidifier", "number", "input_boolean", "input_number", "media_player");
+            "lock", "humidifier", "number", "input_boolean", "input_number", "media_player", "scene");
 
     /** 可在中控页直接控制的域 */
     private static final Set<String> CONTROLLABLE = Set.of(
             "switch", "light", "fan", "cover", "lock", "humidifier", "climate",
             "number", "input_boolean", "input_number", "media_player");
-
-    /** 允许调用的 HA 服务名(域+服务是否匹配由 HA 校验,这里只挡掉任意 URL 拼接) */
-    private static final Set<String> SERVICES = Set.of(
-            "turn_on", "turn_off", "toggle",
-            "open_cover", "close_cover", "stop_cover",
-            "lock", "unlock",
-            "set_hvac_mode", "set_temperature", "set_humidity",
-            "set_value",
-            "play", "pause", "media_play", "media_pause",
-            "volume_set", "volume_up", "volume_down");
 
     /** 读数类设备:状态没变也按心跳补一条历史曲线;执行类(开关灯)只记真实变更 */
     private static final Set<String> HEARTBEAT = Set.of("sensor", "binary_sensor", "climate", "number", "input_number");
@@ -91,6 +81,9 @@ public class HomeAssistantService {
     private final IotDataMapper dataMapper;
     private final ParameterService parameterService;
     private final ObjectMapper json;
+    private final IotPlanUpdates updates;
+    private final org.springframework.context.ApplicationEventPublisher events;
+    record SourceChanged(long familyId) {}
 
     // ==================== 配置 ====================
 
@@ -109,6 +102,7 @@ public class HomeAssistantService {
         return m;
     }
 
+    @Transactional
     public Map<String, Object> saveConfig(Long familyId, Long userId, IotConfigDTO dto) {
         if (familyId == null) throw new BizException(ResultCode.BAD_REQUEST, "请先加入一个家庭");
         String baseUrl = HttpUrlUtil.normalize(dto.getBaseUrl(), "请填写 Home Assistant 地址");
@@ -118,6 +112,10 @@ public class HomeAssistantService {
             row = new IotConfig();
             row.setFamilyId(familyId);
             row.setCreatedBy(userId);
+        }
+        boolean changedSite = !isNew && !Objects.equals(baseUrl, row.getBaseUrl());
+        if (changedSite && !notBlank(dto.getToken())) {
+            throw new BizException(ResultCode.BAD_REQUEST, "更换站点时请重新填写令牌");
         }
         String token = row.getToken();
         if (notBlank(dto.getToken())) token = parameterService.encrypt(dto.getToken().trim());
@@ -143,6 +141,15 @@ public class HomeAssistantService {
                     .set(IotConfig::getToken, token)
                     .set(IotConfig::getEnabled, enabled));
         }
+        if (changedSite) {
+            deviceMapper.update(null, new LambdaUpdateWrapper<IotDevice>().eq(IotDevice::getFamilyId, familyId)
+                    .set(IotDevice::getPlanAnchor, null).setIncrBy(IotDevice::getAnchorVersion, 1)
+                    .set(IotDevice::getState, "unavailable").set(IotDevice::getStateMicros, null)
+                    .set(IotDevice::getStateAttrs, null));
+            configMapper.update(null, new LambdaUpdateWrapper<IotConfig>().eq(IotConfig::getId, row.getId())
+                    .set(IotConfig::getLastSyncAt, null));
+        }
+        events.publishEvent(new SourceChanged(familyId));
         return configView(familyId);
     }
 
@@ -160,6 +167,7 @@ public class HomeAssistantService {
         }
         deviceMapper.delete(new LambdaQueryWrapper<IotDevice>().eq(IotDevice::getFamilyId, familyId));
         configMapper.deleteById(row.getId());
+        events.publishEvent(new SourceChanged(familyId));
     }
 
     /** 连通测试:未填的项沿用已保存配置(先测再存) */
@@ -180,6 +188,10 @@ public class HomeAssistantService {
             base = HttpUrlUtil.normalize(url, "地址不正确");
         } catch (BizException e) {
             m.put("message", e.getMessage());
+            return m;
+        }
+        if (!notBlank(dto.getToken()) && (row == null || !Objects.equals(base, row.getBaseUrl()))) {
+            m.put("message", "测试其他站点请重新填写令牌");
             return m;
         }
         ThirdPartyHttp.Resp r;
@@ -211,14 +223,14 @@ public class HomeAssistantService {
     /** 设备列表:PRIVATE 档只有家长看得到(设备无作者,不按成员细分) */
     public List<Map<String, Object>> devices(ViewerScope viewer) {
         Long familyId = viewer.familyId();
-        if (familyId == null) return List.of();
+        if (viewer.guest() || familyId == null) return List.of();
         LambdaQueryWrapper<IotDevice> qw = new LambdaQueryWrapper<IotDevice>()
                 .eq(IotDevice::getFamilyId, familyId)
                 .orderByAsc(IotDevice::getRoom, IotDevice::getName);
         if (!viewer.owner()) {
             qw.and(w -> w.isNull(IotDevice::getVisibility).or().eq(IotDevice::getVisibility, DictConst.VIS_FAMILY));
         }
-        return deviceMapper.selectList(qw).stream().map(this::view).toList();
+        return deviceMapper.selectList(qw.ne(IotDevice::getDomain, "scene")).stream().map(this::view).toList();
     }
 
     public Map<String, Object> updateDevice(ViewerScope viewer, Long deviceId, IotDeviceDTO dto) {
@@ -233,12 +245,17 @@ public class HomeAssistantService {
                 .set(IotDevice::getName, name)
                 .set(IotDevice::getRoom, room)
                 .set(IotDevice::getEnabled, enabled);
+        // 房间别名和设备的显示名各自维护。设备改名后保留挂点供复核，旧页面不能再发控制。
+        boolean renamed = !Objects.equals(name, d.getName());
+        if (renamed) updater.setIncrBy(IotDevice::getAnchorVersion, 1);
         if (dto.getVisibility() != null && !dto.getVisibility().isBlank()) {
             // 设备不跨家庭,也不按成员区分可见对象:只允许「仅家长」与「家庭成员」两档
             if (!viewer.owner()) throw new BizException(ResultCode.FORBIDDEN, "只有家长可以调整设备可见范围");
             updater.set(IotDevice::getVisibility, deviceVisibility(dto.getVisibility()));
         }
         deviceMapper.update(null, updater);
+        updates.signal(d.getFamilyId(), d.getId());
+        if (renamed) d.setAnchorVersion(ItemLocations.version(d.getAnchorVersion()) + 1);
         d.setName(name);
         d.setRoom(room);
         d.setEnabled(enabled);
@@ -287,18 +304,27 @@ public class HomeAssistantService {
             throw new BizException(ResultCode.BAD_REQUEST, "该设备不支持在这里控制");
         }
         String service = dto.getService() == null ? "" : dto.getService().trim();
-        if (!SERVICES.contains(service)) {
-            throw new BizException(ResultCode.BAD_REQUEST, "不支持这个操作");
-        }
         IotDevice device = requireDevice(viewer, null, entityId);
+        IotState.validate(device, service, dto.getData(), IotState.attrs(json, device), false);
+        return invoke(viewer, cfg, device, service, dto.getData());
+    }
 
+    Map<String, Object> invoke(ViewerScope viewer, IotConfig cfg, IotDevice device, String service, Map<String,Object> data) {
+        String entityId = device.getEntityId();
+        String domain = device.getDomain();
+        if (!ENTITY_ID.matcher(entityId).matches() || !entityId.startsWith(domain + ".")
+                || !viewer.familyId().equals(cfg.getFamilyId()) || !viewer.familyId().equals(device.getFamilyId())
+                || Integer.valueOf(0).equals(device.getEnabled())) throw new BizException(ResultCode.NOT_FOUND);
+
+        // 配置、可见范围或挂点在核对期间发生过改变时，旧动作不能发往新站点或新位置。
+        IotDevice current = requireDevice(viewer, device.getId(), entityId);
+        if (!sameSource(cfg) || !Integer.valueOf(1).equals(current.getEnabled())
+                || !Objects.equals(current.getAnchorVersion(), device.getAnchorVersion())) {
+            throw new BizException(ResultCode.CONFLICT, "接入或设备位置已经变化，请重新核对");
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("entity_id", entityId);
-        if (dto.getData() != null) {
-            dto.getData().forEach((k, v) -> {
-                if (v != null && !"entity_id".equals(k)) body.put(k, v);
-            });
-        }
+        if (data != null) body.putAll(data);
         String url = cfg.getBaseUrl() + "/api/services/" + domain + "/" + service;
         ThirdPartyHttp.Resp r;
         try {
@@ -311,22 +337,83 @@ public class HomeAssistantService {
         if (!r.ok()) {
             throw new BizException(ResultCode.INTERNAL_ERROR, "控制失败:" + httpMessage(r.status()));
         }
-        // HA 回的是受影响实体的状态数组,取回自己那条写回库里(状态立即对得上)
+        if (!sameSource(cfg)) throw new BizException(ResultCode.CONFLICT, "智能家居接入已变化，请刷新后核对");
+        boolean observed = false;
         try {
             JsonNode arr = json.readTree(r.body());
-            if (arr.isArray()) {
-                for (JsonNode st : arr) {
-                    if (entityId.equals(text(st, "entity_id"))) {
-                        applyOne(device, st);
-                        break;
-                    }
+            if (arr != null && arr.isArray()) for (JsonNode st : arr) {
+                if (entityId.equals(text(st, "entity_id"))) {
+                    observed = accept(device, st);
+                    break;
                 }
             }
-        } catch (Exception e) {
-            log.debug("iot control response parse skipped, entityId={}", entityId, e);
+        } catch (RuntimeException e) {
+            log.warn("iot action response unreadable, id={}", device.getId(), e);
         }
-        IotDevice fresh = deviceMapper.selectById(device.getId());
-        return view(fresh == null ? device : fresh);
+        // HA 返回的是执行期间更新的实体。缺少目标时单读该实体，绝不重复发送命令。
+        if (!observed && !"scene".equals(domain)) observed = refresh(cfg, device);
+        IotDevice fresh = requireDevice(viewer, device.getId(), entityId);
+        var result = view(fresh);
+        result.put("observed", observed);
+        result.put("confirmed", observed && IotState.matches(service, data, fresh.getState(), IotState.attrs(json, fresh)));
+        return result;
+    }
+
+    boolean refresh(IotConfig cfg, IotDevice d) {
+        if (!ENTITY_ID.matcher(d.getEntityId()).matches()) return false;
+        try {
+            var result = ThirdPartyHttp.get("homeassistant", cfg.getBaseUrl() + "/api/states/" + d.getEntityId(),
+                    headers(token(cfg)), 3500);
+            if (!sameSource(cfg)) return false;
+            if (result.ok()) return accept(d, json.readTree(result.body()));
+            if (result.status() == 404) missing(d);
+        } catch (IOException | RuntimeException e) {
+            log.warn("iot reading state failed, id={}", d.getId(), e);
+        }
+        return false;
+    }
+
+    private boolean accept(IotDevice d, JsonNode state) {
+        if (state == null || !d.getEntityId().equals(text(state, "entity_id")) || !state.hasNonNull("state")) return false;
+        if (older(d, IotState.micros(state))) return false;
+        applyOne(d, state);
+        return true;
+    }
+
+    private static boolean older(IotDevice d, Long time) {
+        return d.getStateMicros() != null && (time == null || time < d.getStateMicros());
+    }
+
+    private void missing(IotDevice d) {
+        missing(d, null, false);
+    }
+
+    private void missing(IotDevice d, Long removedAt, boolean removed) {
+        if (removedAt != null && older(d, removedAt)) return;
+        // WS 明确删除实体后，即便后续新设备重用同一 entity_id，也必须重新确认原挂点。
+        // 网络中断、设备短暂 unavailable 或轮询缺项只暂停控制。
+        boolean review = removed && d.getPlanAnchor() != null;
+        if (!review && removedAt == null && "unavailable".equals(d.getState())) return;
+        var update = new LambdaUpdateWrapper<IotDevice>().eq(IotDevice::getId, d.getId())
+                .eq(IotDevice::getFamilyId, d.getFamilyId())
+                .eq(d.getStateMicros() != null, IotDevice::getStateMicros, d.getStateMicros())
+                .isNull(d.getStateMicros() == null, IotDevice::getStateMicros)
+                .eq(d.getAnchorVersion() != null, IotDevice::getAnchorVersion, d.getAnchorVersion())
+                .set(removedAt != null, IotDevice::getStateMicros, removedAt)
+                .set(IotDevice::getState, "unavailable").set(IotDevice::getStateAttrs, null);
+        if (review) update.setIncrBy(IotDevice::getAnchorVersion, 1);
+        if (deviceMapper.update(null, update) == 1) updates.signal(d.getFamilyId(), d.getId());
+    }
+
+    void event(IotConfig cfg, String entityId, JsonNode st, Long eventMicros, java.util.function.BooleanSupplier active) {
+        if (entityId == null || !ENTITY_ID.matcher(entityId).matches()) return;
+        String domain = entityId.substring(0, entityId.indexOf('.'));
+        if (!TRACKED.contains(domain)) return;
+        IotDevice d = deviceMapper.selectOne(new LambdaQueryWrapper<IotDevice>()
+                .eq(IotDevice::getFamilyId, cfg.getFamilyId()).eq(IotDevice::getEntityId, entityId));
+        if (d == null || !active.getAsBoolean()) return; // 新实体从下一次完整快照建档
+        if (st == null || st.isNull()) missing(d, eventMicros, true);
+        else accept(d, st);
     }
 
     // ==================== 同步(由 IotSyncService 定时调) ====================
@@ -357,8 +444,17 @@ public class HomeAssistantService {
         }
     }
 
+    private boolean sameSource(IotConfig cfg) {
+        IotConfig current = find(cfg.getFamilyId());
+        return current != null && Objects.equals(current.getId(), cfg.getId())
+                && Objects.equals(current.getToken(), cfg.getToken()) && Objects.equals(current.getBaseUrl(), cfg.getBaseUrl())
+                && !Integer.valueOf(0).equals(current.getEnabled());
+    }
+
     /** 全量实体 → 设备行:新增/回写变更,按采样规则写历史。返回本次有变动的设备数。 */
-    private int applyStates(IotConfig cfg, JsonNode arr) {
+    int applyStates(IotConfig cfg, JsonNode arr) {
+        if (arr == null || !arr.isArray()) throw new IllegalArgumentException("Invalid states");
+        if (!sameSource(cfg)) return 0;
         Map<String, IotDevice> byEntity = new LinkedHashMap<>();
         for (IotDevice d : deviceMapper.selectList(new LambdaQueryWrapper<IotDevice>()
                 .eq(IotDevice::getFamilyId, cfg.getFamilyId()))) {
@@ -366,36 +462,45 @@ public class HomeAssistantService {
         }
         LocalDateTime now = LocalDateTime.now();
         int touched = 0;
+        var seen = new java.util.HashSet<String>();
         for (JsonNode st : arr) {
             String entityId = text(st, "entity_id");
-            if (entityId == null || entityId.indexOf('.') <= 0) continue;
+            if (entityId == null || entityId.length() > 100 || !ENTITY_ID.matcher(entityId).matches()) continue;
             String domain = entityId.substring(0, entityId.indexOf('.')).toLowerCase(Locale.ROOT);
-            if (!TRACKED.contains(domain)) continue;
-            IotDevice d = byEntity.get(entityId);
+            if (!TRACKED.contains(domain) || !seen.add(entityId)) continue;
+            IotDevice d = byEntity.remove(entityId);
             if (d == null) {
                 d = insertDevice(cfg, st, entityId, domain, now);
-                byEntity.put(entityId, d);
+                updates.signal(d.getFamilyId(), d.getId());
                 touched++;
                 continue;
             }
             if (applyOne(d, st)) touched++;
         }
+        for (var missing : byEntity.values()) missing(missing);
         return touched;
     }
 
     /** 回写单个实体;返回是否发生了变更(新增历史也计入)。
      *  显示名只在首次建行时取自 HA,之后归家长改(否则每次同步会把改好的名字盖掉)。 */
     private boolean applyOne(IotDevice d, JsonNode st) {
+        return applyOne(d, st, 2);
+    }
+
+    private boolean applyOne(IotDevice d, JsonNode st, int retries) {
         LocalDateTime now = LocalDateTime.now();
         String state = truncate(text(st, "state"), MAX_STATE);
         String unit = truncate(text(st.path("attributes"), "unit_of_measurement"), 20);
         String deviceClass = truncate(text(st.path("attributes"), "device_class"), 40);
         LocalDateTime seen = lastUpdated(st);
+        Long micros = IotState.micros(st);
+        if (older(d, micros)) return false;
+        String attrs = IotState.attributes(json, st, d.getDomain());
 
         boolean stateChanged = !Objects.equals(state, d.getState());
-        boolean metaChanged = !Objects.equals(unit, d.getUnit())
+        boolean metaChanged = !Objects.equals(attrs, d.getStateAttrs()) || !Objects.equals(unit, d.getUnit())
                 || !Objects.equals(deviceClass, d.getDeviceClass());
-        boolean seenChanged = seen != null && !seen.equals(d.getLastSeenAt());
+        boolean seenChanged = !Objects.equals(micros, d.getStateMicros());
         boolean due = d.getLastSampleAt() == null
                 || Duration.between(d.getLastSampleAt(), now).compareTo(SAMPLE_INTERVAL) >= 0;
         boolean sample = stateChanged || (HEARTBEAT.contains(d.getDomain()) && due);
@@ -407,13 +512,28 @@ public class HomeAssistantService {
         if (seen != null) d.setLastSeenAt(seen);
         if (sample) d.setLastSampleAt(now);
         // UPDATE 只 SET 业务字段,保住 updated_at 的 ON UPDATE CURRENT_TIMESTAMP(见踩坑速查 §2.2)
-        deviceMapper.update(null, new LambdaUpdateWrapper<IotDevice>()
-                .eq(IotDevice::getId, d.getId())
+        var update = new LambdaUpdateWrapper<IotDevice>()
+                .eq(IotDevice::getId, d.getId()).eq(IotDevice::getFamilyId, d.getFamilyId())
+                .eq(d.getStateMicros() != null, IotDevice::getStateMicros, d.getStateMicros())
+                .isNull(d.getStateMicros() == null, IotDevice::getStateMicros)
+                .eq(d.getAnchorVersion() != null, IotDevice::getAnchorVersion, d.getAnchorVersion())
+                .set(IotDevice::getStateMicros, micros).set(IotDevice::getStateAttrs, attrs)
                 .set(IotDevice::getState, d.getState())
                 .set(IotDevice::getUnit, d.getUnit())
                 .set(IotDevice::getDeviceClass, d.getDeviceClass())
                 .set(IotDevice::getLastSeenAt, d.getLastSeenAt())
-                .set(IotDevice::getLastSampleAt, d.getLastSampleAt()));
+                .set(IotDevice::getLastSampleAt, d.getLastSampleAt());
+        if (deviceMapper.update(null, update) != 1) {
+            // 定时快照、命令回读与事件可能并发。只允许严格更新的事件重试。
+            var current = deviceMapper.selectById(d.getId());
+            if (retries > 0 && current != null && micros != null && Objects.equals(d.getAnchorVersion(), current.getAnchorVersion())
+                    && (current.getStateMicros() == null || micros > current.getStateMicros()))
+                return applyOne(current, st, retries - 1);
+            return false;
+        }
+        d.setStateAttrs(attrs);
+        d.setStateMicros(micros);
+        if (stateChanged || metaChanged || seenChanged) updates.signal(d.getFamilyId(), d.getId());
         if (sample) insertSample(d);
         return true;
     }
@@ -429,6 +549,8 @@ public class HomeAssistantService {
         d.setState(truncate(text(st, "state"), MAX_STATE));
         d.setEnabled(1);
         d.setLastSeenAt(lastUpdated(st));
+        d.setStateMicros(IotState.micros(st));
+        d.setStateAttrs(IotState.attributes(json, st, domain));
         d.setLastSampleAt(now);
         deviceMapper.insert(d);
         insertSample(d);
@@ -445,13 +567,15 @@ public class HomeAssistantService {
     private void markSync(IotConfig cfg, LocalDateTime at, String error) {
         configMapper.update(null, new LambdaUpdateWrapper<IotConfig>()
                 .eq(IotConfig::getId, cfg.getId())
+                .eq(IotConfig::getBaseUrl, cfg.getBaseUrl())
+                .eq(IotConfig::getToken, cfg.getToken())
                 .set(IotConfig::getLastSyncAt, at)
                 .set(IotConfig::getLastError, error));
     }
 
     // ==================== 内部 ====================
 
-    private Map<String, Object> view(IotDevice d) {
+    Map<String, Object> view(IotDevice d) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", d.getId());
         m.put("entityId", d.getEntityId());
@@ -464,17 +588,21 @@ public class HomeAssistantService {
         m.put("enabled", d.getEnabled() == null || d.getEnabled() == 1);
         m.put("visibility", d.getVisibility() == null ? DictConst.VIS_FAMILY : d.getVisibility());
         m.put("controllable", CONTROLLABLE.contains(d.getDomain()));
+        m.put("canPlace", IotState.safe(d));
         m.put("lastSeenAt", d.getLastSeenAt());
+        m.put("attributes", "scene".equals(d.getDomain()) ? Map.of() : IotState.attrs(json, d));
+        m.put("stateMicros", d.getStateMicros());
+        m.put("anchorVersion", ItemLocations.version(d.getAnchorVersion()));
         return m;
     }
 
-    private IotConfig find(Long familyId) {
+    IotConfig find(Long familyId) {
         if (familyId == null) return null;
         return configMapper.selectOne(new LambdaQueryWrapper<IotConfig>()
                 .eq(IotConfig::getFamilyId, familyId).last("limit 1"));
     }
 
-    private IotConfig requireReady(Long familyId) {
+    IotConfig requireReady(Long familyId) {
         IotConfig row = find(familyId);
         if (row == null) throw new BizException(ResultCode.BAD_REQUEST, "还没接入智能家居");
         if (row.getEnabled() != null && row.getEnabled() == 0) {
@@ -483,14 +611,16 @@ public class HomeAssistantService {
         return row;
     }
 
-    private IotDevice requireDevice(ViewerScope viewer, Long deviceId, String entityId) {
+    IotDevice requireDevice(ViewerScope viewer, Long deviceId, String entityId) {
         Long familyId = viewer.familyId();
-        if (familyId == null) throw new BizException(ResultCode.NOT_FOUND, "设备不存在");
+        if (viewer.guest() || familyId == null) throw new BizException(ResultCode.NOT_FOUND, "设备不存在");
         LambdaQueryWrapper<IotDevice> qw = new LambdaQueryWrapper<IotDevice>()
                 .eq(IotDevice::getFamilyId, familyId);
         if (!viewer.owner()) {
             qw.and(w -> w.isNull(IotDevice::getVisibility).or().eq(IotDevice::getVisibility, DictConst.VIS_FAMILY));
         }
+        // 场景不进入普通中控，其历史与管理入口同样只允许家长访问。
+        if (!viewer.owner()) qw.ne(IotDevice::getDomain, "scene");
         if (deviceId != null) qw.eq(IotDevice::getId, deviceId);
         if (entityId != null) qw.eq(IotDevice::getEntityId, entityId);
         IotDevice d = deviceMapper.selectOne(qw.last("limit 1"));
@@ -498,7 +628,7 @@ public class HomeAssistantService {
         return d;
     }
 
-    private String token(IotConfig cfg) {
+    String token(IotConfig cfg) {
         return parameterService.decrypt(cfg.getToken());
     }
 

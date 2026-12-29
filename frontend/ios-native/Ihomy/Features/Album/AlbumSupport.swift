@@ -356,6 +356,8 @@ struct AlbumButtonStyle: ButtonStyle {
             .lineLimit(1)
             .padding(.vertical, compact ? 6 : 9)
             .padding(.horizontal, compact ? 10 : 14)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
             .background(bg, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)

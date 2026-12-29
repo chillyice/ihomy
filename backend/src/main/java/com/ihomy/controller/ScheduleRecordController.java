@@ -28,7 +28,7 @@ import java.util.Map;
 
 /**
  * 日程「记一笔」接口:全部需登录,记录只归当前登录人本人可见可改可删(个人私有)。
- * 新增走 Idempotency-Key 幂等 + 服务端 2 秒同事件防抖;删除即撤回(物理删)。
+ * 新增走 Idempotency-Key 幂等，实时记录另有 2 秒防抖，补记只合并同一事件的相同时间。
  */
 @Tag(name = "日程记一笔")
 @RestController
@@ -43,7 +43,8 @@ public class ScheduleRecordController {
         return securityHelper.current();
     }
 
-    @Operation(summary = "记一笔(当前时间;支持 Idempotency-Key 幂等与 2 秒防抖)")
+    @Operation(summary = "记一笔或补记", description = "不传 recordedAt 时按当前时间记录，同事件 2 秒防抖。"
+            + "补记传 yyyy-MM-dd HH:mm:ss，不能晚于当前时间。均支持 Idempotency-Key，created=false 表示返回已有记录。")
     @OperationLog(module = "SCHEDULE", operationType = "CREATE", description = "新增记一笔记录")
     @PostMapping
     public Result<Map<String, Object>> create(@RequestBody ScheduleRecordDTO dto,

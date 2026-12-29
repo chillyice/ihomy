@@ -30,10 +30,15 @@ export function destinations(houses, rooms, furniture, labels) {
     }
   }
   const rows = [{ key: 'none', houseId: null, roomId: null, furnitureId: null, label: labels.none }]
-  return rows.concat(
+  const choices = rows.concat(
     rooms.map((r) => path(r)),
-    furniture.map((f) => path(byRoom.get(String(f.roomId)), f)),
+    furniture.filter((f) => f.roomId == null || byRoom.has(String(f.roomId))).map((f) => path(byRoom.get(String(f.roomId)), f)),
   )
+  // 两个同名柜可能就在同一房间，完整路径仍相同。只在有歧义时附上稳定编号。
+  const counts = new Map()
+  for (const { label } of choices) counts.set(label, (counts.get(label) || 0) + 1)
+  for (const d of choices) if (counts.get(d.label) > 1 && d.key !== 'none') d.label += ' · #' + (d.furnitureId ?? d.roomId)
+  return choices
 }
 
 // 物品的归属家庭随创建确定。无房屋的目标（含未归属的家具库）属于当前家庭。

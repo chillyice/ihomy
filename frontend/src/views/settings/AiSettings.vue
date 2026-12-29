@@ -55,8 +55,8 @@
         </template>
       </el-table-column>
       <el-table-column prop="model" :label="$t('settings.ai.model')" min-width="170" show-overflow-tooltip />
-      <el-table-column prop="baseUrl" :label="$t('settings.ai.baseUrl')" min-width="190" show-overflow-tooltip />
-      <el-table-column :label="$t('common.actions')" width="140">
+      <el-table-column prop="baseUrl" :label="$t('settings.ai.probeUrl')" min-width="190" show-overflow-tooltip />
+      <el-table-column :label="$t('common.actions')" width="184">
         <template #default="{ row }">
           <template v-if="row.builtin">—</template>
           <template v-else>
@@ -65,6 +65,16 @@
                 ><el-icon><Edit /></el-icon
               ></el-button>
             </el-tooltip>
+            <el-button
+              v-if="row.type === 'LLM'"
+              size="small"
+              link
+              type="primary"
+              :disabled="probing !== null"
+              :loading="probing === row.id"
+              @click="probeModel(row)"
+              >{{ $t('settings.ai.probe') }}</el-button
+            >
             <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
               <el-button size="small" text type="danger" @click="removeAiModel(row)"
                 ><el-icon><Delete /></el-icon
@@ -114,8 +124,13 @@
   </div>
 
   <!-- 模型编辑对话框 -->
-  <el-dialog v-model="aiModelDialog" append-to-body :title="aiModelForm.id ? $t('common.edit') : $t('settings.ai.addModel')" width="480px">
-    <el-form :model="aiModelForm" label-width="110px">
+  <el-dialog
+    v-model="aiModelDialog"
+    append-to-body
+    :title="aiModelForm.id ? $t('common.edit') : $t('settings.ai.addModel')"
+    width="min(480px, 94vw)"
+  >
+    <el-form :model="aiModelForm" label-position="top" class="model-editor">
       <el-form-item :label="$t('settings.ai.modelName')" required>
         <el-input v-model="aiModelForm.name" :placeholder="$t('settings.ai.modelNamePh')" />
       </el-form-item>
@@ -132,7 +147,7 @@
           <el-option :label="$t('settings.ai.provider.BAIDU')" value="BAIDU" />
         </el-select>
       </el-form-item>
-      <el-form-item :label="aiModelForm.provider === 'BAIDU' ? $t('settings.ai.baseUrlBaidu') : $t('settings.ai.baseUrl')">
+      <el-form-item :label="aiModelForm.provider === 'BAIDU' ? $t('settings.ai.baseUrlBaidu') : $t('settings.ai.probeUrl')">
         <el-input
           v-model="aiModelForm.baseUrl"
           :placeholder="aiModelForm.provider === 'BAIDU' ? $t('settings.ai.baseUrlBaiduPh') : $t('settings.ai.baseUrlPh')"
@@ -160,6 +175,65 @@
           :placeholder="aiModelForm.provider === 'BAIDU' ? $t('settings.ai.modelBaiduPh') : $t('settings.ai.modelPh')"
         />
       </el-form-item>
+      <template v-if="aiModelForm.type === 'LLM'">
+        <div class="share-tip">{{ $t('settings.ai.probeHint') }}</div>
+        <el-form-item :label="$t('settings.ai.chatProtocol')">
+          <el-select v-model="aiModelForm.chatProtocol">
+            <el-option value="CHAT" label="OpenAI Chat Completions" />
+            <el-option value="RESPONSES" label="OpenAI Responses" />
+            <el-option value="ANTHROPIC" label="Anthropic Messages" />
+            <el-option value="QWEN" label="Qwen / vLLM" />
+            <el-option value="DEEPSEEK" label="DeepSeek" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('settings.ai.chatThinking')">
+          <el-select v-model="aiModelForm.chatThinking">
+            <el-option value="DEFAULT" :label="$t('settings.ai.DEFAULT')" />
+            <el-option value="OFF" :label="$t('settings.ai.OFF')" />
+            <el-option value="ON" :label="$t('settings.ai.ON')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          v-if="aiModelForm.chatThinking === 'ON' && !['QWEN', 'DEEPSEEK'].includes(aiModelForm.chatProtocol)"
+          :label="$t('settings.ai.chatEffort')"
+        >
+          <el-select v-model="aiModelForm.chatEffort">
+            <el-option value="LOW" :label="$t('settings.ai.LOW')" />
+            <el-option value="MEDIUM" :label="$t('settings.ai.MEDIUM')" />
+            <el-option value="HIGH" :label="$t('settings.ai.HIGH')" />
+          </el-select>
+        </el-form-item>
+        <el-form-item :label="$t('settings.ai.chatRounds')">
+          <el-input-number
+            v-model="aiModelForm.chatRounds"
+            :min="0"
+            :max="12"
+            :step="1"
+            :precision="0"
+            :placeholder="$t('settings.ai.chatDefault')"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('settings.ai.chatMaxTokens')">
+          <el-input-number
+            v-model="aiModelForm.chatMaxTokens"
+            :min="1"
+            :max="32768"
+            :step="1"
+            :precision="0"
+            :placeholder="$t('settings.ai.chatDefault')"
+          />
+        </el-form-item>
+        <el-form-item :label="$t('settings.ai.chatTemperature')">
+          <el-input-number
+            v-model="aiModelForm.chatTemperature"
+            :disabled="aiModelForm.chatThinking === 'ON'"
+            :min="0"
+            :max="2"
+            :step="0.1"
+            :placeholder="$t('settings.ai.chatDefault')"
+          />
+        </el-form-item>
+      </template>
       <el-form-item :label="$t('settings.ai.timeout')">
         <el-input-number
           v-model="aiModelForm.timeoutMs"
@@ -203,9 +277,36 @@ const aiModelForm = reactive({
   secretKey: '',
   model: '',
   timeoutMs: null,
+  chatRounds: null,
+  chatMaxTokens: null,
+  chatTemperature: null,
+  chatProtocol: 'CHAT',
+  chatThinking: 'DEFAULT',
+  chatEffort: 'MEDIUM',
   apiKeySet: false,
   secretKeySet: false,
 })
+const probing = ref(null)
+async function probeModel(row) {
+  if (probing.value !== null) return
+  const agreed = await ElMessageBox.confirm(t('settings.ai.probeConfirm'), row.name, {
+    confirmButtonText: t('settings.ai.probe'),
+    cancelButtonText: t('common.cancel'),
+  }).then(
+    () => true,
+    () => false,
+  )
+  if (!agreed || probing.value !== null) return
+  probing.value = row.id
+  try {
+    const result = await aiApi.probeModel(row.id)
+    ElMessage.success(t('settings.ai.probeOk', { ms: result.elapsedMs }))
+  } catch {
+    // The shared request interceptor displays the server error.
+  } finally {
+    probing.value = null
+  }
+}
 const aiSaving = ref(false)
 const aiLoading = ref(false)
 const assistantEnabled = ref(null)
@@ -301,6 +402,12 @@ const openAiModel = (row) => {
           baseUrl: row.baseUrl || '',
           model: row.model || '',
           timeoutMs: row.timeoutMs ?? null,
+          chatRounds: row.chatRounds ?? null,
+          chatMaxTokens: row.chatMaxTokens ?? null,
+          chatTemperature: row.chatTemperature ?? null,
+          chatProtocol: row.chatProtocol || 'CHAT',
+          chatThinking: row.chatThinking || 'DEFAULT',
+          chatEffort: row.chatEffort || 'MEDIUM',
           apiKey: '',
           secretKey: '',
           apiKeySet: row.apiKeySet,
@@ -314,6 +421,12 @@ const openAiModel = (row) => {
           baseUrl: '',
           model: '',
           timeoutMs: null,
+          chatRounds: null,
+          chatMaxTokens: null,
+          chatTemperature: null,
+          chatProtocol: 'CHAT',
+          chatThinking: 'DEFAULT',
+          chatEffort: 'MEDIUM',
           apiKey: '',
           secretKey: '',
           apiKeySet: false,
@@ -337,6 +450,12 @@ const saveAiModel = async () => {
       baseUrl: aiModelForm.baseUrl || '',
       model: aiModelForm.model || '',
       timeoutMs: aiModelForm.timeoutMs == null ? '' : String(aiModelForm.timeoutMs),
+      chatRounds: aiModelForm.chatRounds == null ? '' : String(aiModelForm.chatRounds),
+      chatMaxTokens: aiModelForm.chatMaxTokens == null ? '' : String(aiModelForm.chatMaxTokens),
+      chatTemperature: aiModelForm.chatTemperature == null ? '' : String(aiModelForm.chatTemperature),
+      chatProtocol: aiModelForm.chatProtocol,
+      chatThinking: aiModelForm.chatThinking,
+      chatEffort: aiModelForm.chatEffort,
     }
     // 百度短语音:服务地址留空给默认识别接口
     if (data.provider === 'BAIDU' && !data.baseUrl) data.baseUrl = 'https://vop.baidu.com/server_api'
@@ -398,6 +517,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.model-editor :deep(.el-input-number) {
+  width: 100%;
+}
 .settings-card {
   margin-bottom: 16px;
   background: var(--color-card);

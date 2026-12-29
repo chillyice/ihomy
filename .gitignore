@@ -44,3 +44,11 @@ frontend/public/emulatorjs/
 
 # 本机前端 dev/preview server 日志(npm run dev|preview 重定向产生的临时文件,不入库)
 /frontend-*.log
+
+# 仓库根运行测试的依赖缓存、开发日志与本机接口快照
+/node_modules/
+/frontend/vite-dev*.log
+/report-test.log
+/nt-dump.json
+/pt-dump.json
+/rem-dump.json

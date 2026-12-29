@@ -8,9 +8,9 @@
     :class="{ 'has-tabbar': showTabBar, 'window-wide-host': windowHost && !isMobile, 'is-chat-route': isChatRoute }"
   >
     <!-- 首页路由:三 Tab 模式 -->
-    <template v-if="isHomeRoute">
+    <template v-if="!windowHost || isHomeRoute">
       <!-- KeepAlive 保住三个 Tab 的组件状态(筛选/输入),切换只做轻量过渡,不重新拉数据 -->
-      <div class="mobile-tab-content" :class="{ 'has-island-brand': showIslandBrand }">
+      <div v-show="isHomeRoute" class="mobile-tab-content" :class="{ 'has-island-brand': showIslandBrand }">
         <span v-if="iphone" ref="insetProbe" class="inset-probe" aria-hidden="true" />
         <div v-if="showIslandBrand" class="island-strip">
           <button type="button" :aria-label="'ihomy · ' + $t('common.backToTop')" @click="scrollHome">
@@ -18,20 +18,31 @@
             ihomy
           </button>
         </div>
-        <LastDoingCard v-if="showRecent && displayedTab === 'home'" variant="mobile" />
+        <InstallPrompt v-if="!windowHost" inline :paused="updatePending || !isHomeRoute || displayedTab !== installTab" />
+        <div v-if="displayedTab === 'more' && !windowHost" class="directory-heading">
+          <h2>{{ $t('mobile.allFeatures') }}</h2>
+          <SearchTrigger compact />
+        </div>
+        <LastDoingCard v-if="isHomeRoute && showRecent && displayedTab === 'home'" variant="mobile" />
         <Transition :name="tabTransition" mode="out-in" @after-enter="restoreTabScroll">
-          <KeepAlive>
-            <component :is="tabComponent" :key="displayedTab === 'home' && isElder ? 'elder-home' : displayedTab" />
+          <KeepAlive :key="sessionScope">
+            <component
+              v-if="isHomeRoute"
+              :is="tabComponent"
+              :key="displayedTab === 'home' && isElder ? 'elder-home' : displayedTab"
+              @show-all="startTabSwitch('more')"
+            />
           </KeepAlive>
         </Transition>
       </div>
     </template>
 
     <!-- 子页面:顶部标题栏 + router-view(页面切换带方向感的淡入) -->
-    <template v-else>
+    <template v-if="!isHomeRoute">
       <!-- 游戏沉浸态:页头与底栏全部收起,整屏交给游戏;返回键由左上角浮动按钮提供 -->
       <MobileHeader v-if="!isGameRoute && !hasMealHeader && (!windowHost || isMobile)" :title="pageTitle">
         <template #right>
+          <BackToTop v-if="!windowHost && !isChatRoute" inline />
           <slot name="header-right" />
         </template>
       </MobileHeader>
@@ -50,16 +61,17 @@
 
     <MobileGameChrome v-if="isGameRoute" @back="navigateBack(router)" />
 
-    <BackToTop v-if="!windowHost" />
-    <InstallPrompt v-if="!windowHost" />
+    <!-- 子页用固定页头回顶，首页只在没有版本提示时悬浮，当前底栏按键仍可回顶。 -->
+    <BackToTop v-if="!windowHost && isHomeRoute && !updatePending" />
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, provide, watch, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue'
+import { ref, reactive, computed, provide, watch, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
+import SearchTrigger from '@/components/SearchTrigger.vue'
 import MobileTabBar from '@/components/MobileTabBar.vue'
 import MobileTabEditor from '@/components/MobileTabEditor.vue'
 import MobileHeader from '@/components/MobileHeader.vue'
@@ -88,7 +100,7 @@ const route = useRoute()
 const router = useRouter()
 const { t } = useI18n()
 const userStore = useUserStore()
-const props = defineProps({ windowHost: Boolean, showRecent: Boolean })
+const props = defineProps({ windowHost: Boolean, showRecent: Boolean, updatePending: Boolean })
 // 只有真手机(判据在 useDevice)才自动进浏览器全屏:窄窗桌面端不抢窗口
 const { isPhone, isMobile, isLandscape } = useDevice()
 const appIcon = useAppIconStore()
@@ -111,6 +123,8 @@ const scrollHome = () =>
 const activeTab = ref('home')
 
 const { tabs, editorOpen, openEditor, ensureSynced } = useMobileTabs()
+const sessionScope = computed(() => JSON.stringify([userStore.userInfo?.id, userStore.userInfo?.familyId]))
+const installTab = 'me'
 
 // 三个 Tab 常驻缓存,切换时只换当前组件;KeepAlive 保证筛选/输入等状态不丢
 const { isElder } = useDisplayMode()
@@ -127,8 +141,6 @@ const tabComponent = computed(
 // ========== 左右滑动切 Tab ==========
 // 触摸手势只做「意图识别」,不 preventDefault:纵向滚动、内部横滑列表都保持浏览器原生行为。
 const TAB_ORDER = ['home', 'more', 'me']
-// 只有还在底栏上的外壳 Tab 才允许滑到:用户把「更多」换掉后,首页左滑应直接到「我的」而不是进一个没有入口的幽灵页
-const tabOrder = computed(() => TAB_ORDER.filter((t) => t === activeTab.value || tabs.value.some((i) => i.shellTab === t)))
 // 点底栏用轻位移过渡,滑动按方向给左右推入,方向感与手势一致
 const tabTransition = ref('mobile-tab')
 // 每个 Tab 记住离开时的滚动位置,切回来不从头开始(否则从「我的」切回首页会跳到半截)
@@ -160,14 +172,23 @@ const SWIPE_IGNORE_SELECTOR = [
 ].join(', ')
 
 const startTabSwitch = (next, transition = 'mobile-tab') => {
-  if ((next !== 'home' && !tabOrder.value.includes(next)) || next === activeTab.value) return
-  tabScroll[activeTab.value] = window.scrollY
+  if (!TAB_ORDER.includes(next)) return
+  if (next === activeTab.value) {
+    if (isHomeRoute.value) scrollHome()
+    return
+  }
+  if (isHomeRoute.value) tabScroll[activeTab.value] = window.scrollY
   tabTransition.value = transition
   activeTab.value = next
 }
 
 const restoreTabScroll = () => {
-  window.scrollTo(0, tabScroll[activeTab.value] || 0)
+  if (isHomeRoute.value) window.scrollTo(0, tabScroll[activeTab.value] || 0)
+}
+const returnHome = () => {
+  activeTab.value = 'home'
+  tabScroll.home = 0
+  nextTick(restoreTabScroll)
 }
 
 // 从触摸目标往上找横向可滚动容器(筛选条/横向卡片列表):这类区域优先响应自身横滑,不能抢来切 Tab
@@ -318,7 +339,7 @@ const activeCode = computed(() => {
 // ========== 底栏交互 ==========
 const capturing = ref(false)
 
-const onTabPick = (code) => {
+const onTabPick = async (code) => {
   const item = tabs.value.find((i) => i.code === code)
   if (!item) return
   if (item.capture) {
@@ -326,11 +347,15 @@ const onTabPick = (code) => {
     return
   }
   if (item.shellTab) {
-    if (!isHomeRoute.value) router.push('/home')
-    startTabSwitch(item.shellTab)
+    if (!isHomeRoute.value) {
+      if (await router.push('/home')) return
+      activeTab.value = item.shellTab
+      nextTick(restoreTabScroll)
+    } else startTabSwitch(item.shellTab)
     return
   }
-  if (route.path !== item.path) router.push(item.path)
+  if (route.path === item.path) scrollHome()
+  else router.push(item.path)
 }
 
 const runQuickCapture = async () => {
@@ -365,10 +390,19 @@ const pageTitle = computed(() => {
 watch(
   () => route.path,
   (next, previous) => {
-    if (isMobileHomePath(previous) && !isMobileHomePath(next)) activeTab.value = 'home'
-    window.scrollTo(0, 0)
+    if (isMobileHomePath(previous)) tabScroll[activeTab.value] = window.scrollY
+    if (isMobileHomePath(next)) {
+      if (route.query.hid || route.query.home_id) returnHome()
+      else nextTick(restoreTabScroll)
+    } else window.scrollTo(0, 0)
   },
 )
+
+// 切家庭或换账号后不复用原家庭的页面、筛选与位置。
+watch(sessionScope, () => {
+  for (const key of TAB_ORDER) tabScroll[key] = 0
+  activeTab.value = 'home'
+})
 
 // 换账号(退出)后清掉「随手拍」相册缓存,避免下一个登录者往上一家的相册里传;
 // 登录后补一次底栏偏好同步(游客阶段 ensureSynced 会直接返回,不会把本机当已对齐)
@@ -403,8 +437,21 @@ onMounted(ensureSynced)
 }
 .mobile-tab-content {
   padding-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
-  padding-bottom: calc(var(--mobile-tabbar-space));
+  padding-bottom: calc(var(--mobile-tabbar-space) + var(--mobile-action-space, 0px));
+  /* 横屏刘海/灵动岛在长边两侧:内容与底栏都避让,竖屏时为 0 */
+  padding-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  padding-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   min-height: 100dvh;
+}
+.directory-heading {
+  display: flex;
+  align-items: center;
+  padding: 6px 12px 0;
+  gap: 4px;
+}
+.directory-heading h2 {
+  margin: 0 auto 0 0;
+  font-size: 1.125rem;
 }
 .inset-probe {
   position: absolute;
@@ -442,6 +489,8 @@ onMounted(ensureSynced)
 }
 .mobile-sub-content {
   padding-top: var(--mobile-header-space);
+  padding-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  padding-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
   min-height: 100dvh;
 }
 /* 安排一餐自带返回、标题和同步状态，只保留系统安全区。 */
@@ -457,7 +506,24 @@ onMounted(ensureSynced)
 }
 /* 子页面也常驻底栏:留出与首页同一份高度,避免最后一行被底栏挡住 */
 .has-tabbar .mobile-sub-content {
-  padding-bottom: calc(var(--mobile-tabbar-space));
+  padding-bottom: calc(var(--mobile-tabbar-space) + var(--mobile-action-space, 0px));
+}
+/* 末行操作可以滚到默认聊天浮标上方。浮标关闭、列表为空或相册最后一张在左列时不额外占位。 */
+body:has(.chat-float-ball, .chat-float-sheet, .mobile-layout .back-to-top) .mobile-tab-content,
+body:has(.chat-float-ball, .chat-float-sheet)
+  .has-tabbar
+  .mobile-sub-content:has(
+    .album-grid > .album-card:nth-child(even):last-child .album-actions,
+    .sched-actions,
+    .file-more,
+    .book-more,
+    .library-pagination
+  ) {
+  --mobile-action-space: 72px;
+}
+.mobile-layout.is-chat-route :deep(.chat-composer),
+.mobile-layout.is-chat-route :deep(.assistant-compose) {
+  padding: 8px;
 }
 /* 聊天室:内容区锁成一屏(顶栏与底栏之间),外壳不滚,滚动只留在消息区内部 */
 .mobile-layout.is-chat-route {
@@ -497,5 +563,11 @@ onMounted(ensureSynced)
 /* 回顶按钮让开底栏:与底栏同高,再留 14px 呼吸位,避免压住「我的」Tab 的点击区 */
 .mobile-layout :deep(.back-to-top) {
   bottom: calc(var(--mobile-tabbar-space) + 14px);
+  right: calc(24px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+}
+/* 默认聊天浮标距右 8px、宽 48px，回顶在左边留出 8px 间隔。 */
+body:has(.chat-float-ball, .chat-float-sheet) .mobile-layout :deep(.back-to-top) {
+  right: calc(64px + var(--safe-area-inset-right, env(safe-area-inset-right, 0px)));
+  bottom: calc(85px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 </style>

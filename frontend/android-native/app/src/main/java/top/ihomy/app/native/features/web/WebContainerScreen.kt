@@ -88,6 +88,7 @@ fun WebContainerScreen(
     path: String,
     title: String,
     onBack: () -> Unit,
+    onOfficeDraft: ((String) -> Boolean)? = null,
     onPathChanged: (String) -> Unit = {},
     onTouchCook: ((Long) -> Boolean)? = null,
 ) {
@@ -116,6 +117,21 @@ fun WebContainerScreen(
     var supportsHost by remember(url) { mutableStateOf(false) }
     var errorText by remember(url) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val officeDraft by rememberUpdatedState(onOfficeDraft)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var export by remember(url) { mutableStateOf<Pair<Long,ByteArray>?>(null) }
+    val saveOffice = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
+        val item = export
+        export = null
+        if (uri != null && item != null && item.first == env.session.sessionGeneration && env.session.isLoggedIn) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { requireNotNull(context.contentResolver.openOutputStream(uri)).use { it.write(item.second) } }.isSuccess
+                }
+                android.widget.Toast.makeText(context, if(ok) "文件已保存" else "保存失败", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
     var currentPath by remember(url) { mutableStateOf(path) }
     // WebView 在部分系统会首次加载 Chromium。先画出本页和返回控件，再初始化内核。
     LaunchedEffect(url) {
@@ -312,6 +328,29 @@ fun WebContainerScreen(
                                                     current.startsWith("$origin/") && Uri.parse(current).path == "/touch" &&
                                                     generation == env.session.sessionGeneration && env.session.isLoggedIn
                                             }, reply = { reply.postMessage(it) })
+                                        } else if (request.optString("action") in setOf("officeDraft","officeExport")) {
+                                            val current = Uri.parse(view.url.orEmpty())
+                                            val ok = isCurrent(view) && view.isShown && officeDraft != null &&
+                                                current.path == "/tools/ai-playground" && current.getQueryParameter("office") == "1" &&
+                                                generation == env.session.sessionGeneration && env.session.isLoggedIn
+                                            val handled = ok && runCatching {
+                                                if (request.optString("action") == "officeDraft") {
+                                                    val text = request.getString("text")
+                                                    text.length in 1..8000 && officeDraft?.invoke(text) == true
+                                                } else {
+                                                    val ext=request.getString("ext")
+                                                    require(ext in setOf("docx","xlsx","png","txt","md","csv","pdf"))
+                                                    val raw=request.getString("data")
+                                                    require(raw.length in 1..12_000_000 && export == null)
+                                                    val bytes=withContext(Dispatchers.Default) { android.util.Base64.decode(raw,android.util.Base64.NO_WRAP) }
+                                                    require(generation == env.session.sessionGeneration && isCurrent(view))
+                                                    export = generation to bytes
+                                                    try { saveOffice.launch("ihomy-${System.currentTimeMillis()}.$ext") }
+                                                    catch(e:Exception) { export=null; throw e }
+                                                    true
+                                                }
+                                            }.getOrDefault(false)
+                                            reply.postMessage(JSONObject().put("id",request.optLong("id")).put("handled",handled).toString())
                                         } else if (request.optString("action") in setOf("mealDevice", "mealAlerts")) {
                                             val current = view.url.orEmpty()
                                             val target = current.startsWith("$origin/") && Uri.parse(current).path == "/kitchen/meal" &&

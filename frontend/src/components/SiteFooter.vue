@@ -36,15 +36,15 @@ onMounted(() => {
 <style scoped>
 .site-footer {
   position: fixed;
-  right: 16px;
-  bottom: 8px;
+  right: calc(16px + var(--safe-area-inset-right));
+  bottom: calc(8px + var(--safe-area-inset-bottom));
   z-index: var(--z-footer);
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 11px;
   color: var(--color-text-secondary, rgba(58, 46, 34, 0.65));
-  font-family: Georgia, serif;
+  line-height: 1.3;
   pointer-events: auto;
   text-shadow: 0 1px 2px rgba(255, 255, 255, 0.5);
 }

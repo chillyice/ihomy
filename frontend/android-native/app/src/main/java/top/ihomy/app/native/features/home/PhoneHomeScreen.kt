@@ -1,5 +1,10 @@
 package top.ihomy.app.nativeclient.features.home
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.flow.collect
+import top.ihomy.app.nativeclient.features.main.TAB_MORE
+import top.ihomy.app.nativeclient.core.design.EpGlyph
+import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -111,9 +116,20 @@ internal fun PhoneHomeScreen(
     var loading by remember(user?.id, user?.familyId) { mutableStateOf(true) }
     var loadError by remember(user?.id, user?.familyId) { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
-    var activeFilter by remember { mutableStateOf("all") }
+    var activeFilter by rememberSaveable(user?.id, user?.familyId) { mutableStateOf("all") }
     var family by remember { mutableStateOf<PublicHomeFamily?>(null) }
     val listState = rememberLazyListState()
+    val scrollRequests = top.ihomy.app.nativeclient.features.main.LocalRootScrollRequest.current
+    LaunchedEffect(scrollRequests) {
+        scrollRequests.collect { listState.scrollToItem(0) }
+    }
+    var restorePosition by remember { mutableStateOf(listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset) }
+    LaunchedEffect(loading, feeds.size) {
+        if (!loading && feeds.isNotEmpty() && restorePosition.first > 0) {
+            listState.scrollToItem(restorePosition.first, restorePosition.second)
+            restorePosition = 0 to 0
+        }
+    }
 
     // 家庭门脸数据:与 web appStore.family 同源,均为 GET /public/home 的 family
     LaunchedEffect(user?.id, user?.familyId) {
@@ -181,16 +197,23 @@ internal fun PhoneHomeScreen(
                     }
                 }
             }
-            if (warm) {
-                item(key = "feed-heading") {
-                    Text(
-                        text = "家人动态",
-                        color = palette.text,
-                        fontSize = 17.sp,
-                        lineHeight = 23.8.sp,
-                        fontWeight = FontWeight(600),
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 8.dp),
-                    )
+            item(key = "feed-heading") {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("家人动态", color = palette.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Row(
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                            .clickable { onOpenTab(TAB_MORE) }
+                            .heightIn(min = 48.dp)
+                            .padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        EpGlyphIcon(glyph = EpGlyph.Search, tint = palette.brand, size = 17.dp)
+                        Text("全部功能", color = palette.brand, fontSize = 15.sp)
+                    }
                 }
             }
             stickyHeader(key = "feed-filters") {
@@ -303,7 +326,7 @@ private fun PhoneFilterBar(
                 val selected = filter.key == active
                 val textColor = when {
                     selected -> if (dark) Color(0xFFE8DCC8) else palette.text
-                    dark -> Color(0xFF9AA0A8)
+                    dark -> Color(0xFFB8B8BC)
                     else -> palette.text2
                 }
                 val chipModifier = if (warm) {
@@ -478,7 +501,7 @@ private fun PhoneFeedHead(item: FeedItem, palette: Palette) {
                 Text(
                     text = (authorName ?: "U").take(1),
                     color = palette.brandText,
-                    fontSize = 13.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight(500),
                 )
             }
@@ -501,7 +524,7 @@ private fun PhoneFeedHead(item: FeedItem, palette: Palette) {
             Text(
                 text = feedTypeLabel(item.type),
                 color = if (dark) palette.brand else palette.primary,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 lineHeight = 15.sp,
                 maxLines = 1,
                 modifier = Modifier
@@ -534,7 +557,7 @@ private fun PhoneFeedText(
             Text(
                 text = item.title.orEmpty(),
                 color = if (dark) Color(0xFFE8DCC8) else palette.text,
-                fontSize = 15.sp,
+                fontSize = 16.sp,
                 lineHeight = 20.sp,
                 fontWeight = FontWeight(600),
                 maxLines = 2,
@@ -546,9 +569,9 @@ private fun PhoneFeedText(
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = summary,
-                    color = if (dark) Color(0xFFAAAAAA) else palette.text2,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    color = if (dark) Color(0xFFD6C7AC) else palette.text2,
+                    fontSize = 14.sp,
+                    lineHeight = 21.sp,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
@@ -557,9 +580,9 @@ private fun PhoneFeedText(
         } else {
             Text(
                 text = feedSummary(item, 60),
-                color = if (dark) Color(0xFFAAAAAA) else palette.text2,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                color = if (dark) Color(0xFFD6C7AC) else palette.text2,
+                fontSize = 14.sp,
+                lineHeight = 21.sp,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.fillMaxWidth(),

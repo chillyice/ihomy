@@ -71,9 +71,12 @@ class SignatureInputs(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "HealthKit"):
                 self.validate()
             ent[HEALTH] = True
-        self.info["NSHealthShareUsageDescription"] = " "
-        with self.assertRaisesRegex(ValueError, "HealthKit"):
-            self.validate()
+        for key in ("NSHealthShareUsageDescription", "NSHealthUpdateUsageDescription"):
+            original = self.info[key]
+            self.info[key] = " "
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "HealthKit"):
+                self.validate()
+            self.info[key] = original
 
     def test_push_is_opt_in_and_requires_production(self):
         self.validate()

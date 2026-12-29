@@ -1,5 +1,14 @@
 package top.ihomy.app.nativeclient.features.main
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.flow.collect
 import top.ihomy.app.nativeclient.features.settings.isModuleEnabled
 
 import androidx.compose.foundation.background
@@ -47,25 +56,51 @@ internal fun MobileMoreScreen(
     modules: List<HomeModule>,
     hasOps: Boolean,
     onPickPath: (String, String) -> Unit,
+    inPanel: Boolean = false,
+    onDismiss: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     val gates = LocalNavGates.current
     val entries = remember(modules, hasOps, gates) {
         NavCatalog.entries(modules, hasOps).filter { isModuleEnabled(gates, it.code) }
     }
-    val groups = remember(entries) { NavCatalog.groups(entries) }
+    val scroll = rememberScrollState()
+    val scrollRequests = top.ihomy.app.nativeclient.features.main.LocalRootScrollRequest.current
+    LaunchedEffect(scrollRequests) {
+        scrollRequests.collect { scroll.scrollTo(0) }
+    }
+    val columns = if (LocalConfiguration.current.fontScale >= 1.4f) 2 else 4
+    var keyword by rememberSaveable { mutableStateOf("") }
+    val groups = remember(entries, keyword) {
+        val query = keyword.trim()
+        NavCatalog.groups(entries.filter { query.isEmpty() || it.title.contains(query, true) || it.code.contains(query, true) })
+    }
+    LaunchedEffect(keyword) { if (keyword.isNotBlank()) scroll.scrollTo(0) }
     val iconBg = palette.brand.copy(alpha = if (palette.isDark) 0.12f else 0.08f)
     val iconTint = if (palette.isDark) palette.brand else palette.primary
     val labelColor = if (palette.isDark) Color(0xFFE8DCC8) else palette.text
-    val titleColor = if (palette.isDark) Color(0xFFE8DCC8).copy(alpha = 0.5f) else palette.text2
+    val titleColor = palette.text2
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding()
-            .verticalScroll(rememberScrollState())
+            .then(if (inPanel) Modifier else Modifier.statusBarsPadding())
+            .verticalScroll(scroll)
             .padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp),
     ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = keyword,
+                onValueChange = { keyword = it },
+                label = { Text("搜索功能") },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.weight(1f),
+            )
+            if (onDismiss != null) TextButton(onClick = onDismiss) { Text("关闭") }
+        }
+        Spacer(Modifier.height(16.dp))
+        if (keyword.isNotBlank() && groups.isEmpty()) Text("没有匹配的功能", color = palette.text2)
         groups.forEach { (category, items) ->
             Column(
                 modifier = Modifier
@@ -81,7 +116,7 @@ internal fun MobileMoreScreen(
                     fontWeight = FontWeight(600),
                     modifier = Modifier.padding(start = 4.dp, bottom = 12.dp),
                 )
-                items.chunked(4).forEachIndexed { rowIndex, rowItems ->
+                items.chunked(columns).forEachIndexed { rowIndex, rowItems ->
                     if (rowIndex > 0) Spacer(Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -124,14 +159,14 @@ internal fun MobileMoreScreen(
                                     text = entry.title,
                                     color = labelColor,
                                     fontSize = 12.sp,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
-                        repeat(4 - rowItems.size) {
+                        repeat(columns - rowItems.size) {
                             Spacer(Modifier.weight(1f))
                         }
                     }

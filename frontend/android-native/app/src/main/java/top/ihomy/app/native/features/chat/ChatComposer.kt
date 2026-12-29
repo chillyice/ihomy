@@ -1,5 +1,9 @@
 package top.ihomy.app.nativeclient.features.chat
 
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
@@ -105,6 +109,7 @@ internal fun ChatComposer(
 
     var uploading by remember { mutableStateOf(false) }
     var emojiOpen by remember { mutableStateOf(false) }
+    var extrasOpen by remember { mutableStateOf(false) }
     var fontOpen by remember { mutableStateOf(false) }
     var objectsVisible by remember { mutableStateOf(false) }
     var gameVisible by remember { mutableStateOf(false) }
@@ -355,15 +360,6 @@ internal fun ChatComposer(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             ComposerIconButton(
-                label = "字体设置",
-                enabled = true,
-                active = fontOpen,
-                palette = palette,
-                onClick = { fontOpen = !fontOpen },
-            ) { tint ->
-                ChatIconView(ChatIcon.Brush, tint, size = 17.dp)
-            }
-            ComposerIconButton(
                 label = "表情",
                 enabled = connected,
                 active = emojiOpen,
@@ -382,24 +378,6 @@ internal fun ChatComposer(
                 ChatIconView(ChatIcon.Picture, tint, size = 17.dp)
             }
             ComposerIconButton(
-                label = "分享站内内容",
-                enabled = connected,
-                active = objectsVisible,
-                palette = palette,
-                onClick = { if (connected) objectsVisible = true },
-            ) { tint ->
-                ChatIconView(ChatIcon.Folder, tint, size = 17.dp)
-            }
-            ComposerIconButton(
-                label = "游戏邀请",
-                enabled = connected,
-                active = gameVisible,
-                palette = palette,
-                onClick = { if (connected) gameVisible = true },
-            ) { tint ->
-                ChatIconView(ChatIcon.Trophy, tint, size = 17.dp)
-            }
-            ComposerIconButton(
                 label = "通话",
                 enabled = connected,
                 active = callVisible,
@@ -408,14 +386,37 @@ internal fun ChatComposer(
             ) { tint ->
                 ChatIconView(ChatIcon.Phone, tint, size = 17.dp)
             }
-            ComposerIconButton(
-                label = "站外链接",
-                enabled = connected,
-                active = linkVisible,
-                palette = palette,
-                onClick = { if (connected) openLinkDialog() },
-            ) { tint ->
-                ChatIconView(ChatIcon.Link, tint, size = 17.dp)
+            Box {
+                ComposerIconButton(
+                    label = "更多",
+                    enabled = true,
+                    active = extrasOpen || fontOpen || objectsVisible || gameVisible || linkVisible,
+                    palette = palette,
+                    onClick = { extrasOpen = true },
+                ) { tint ->
+                    Text("⋯", color = tint, fontSize = 20.sp)
+                }
+                DropdownMenu(expanded = extrasOpen, onDismissRequest = { extrasOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("分享站内内容") },
+                        enabled = connected,
+                        onClick = { extrasOpen = false; objectsVisible = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("站外链接") },
+                        enabled = connected,
+                        onClick = { extrasOpen = false; openLinkDialog() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("游戏邀请") },
+                        enabled = connected,
+                        onClick = { extrasOpen = false; gameVisible = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("字体设置") },
+                        onClick = { extrasOpen = false; fontOpen = !fontOpen },
+                    )
+                }
             }
         }
 
@@ -688,7 +689,8 @@ private fun ComposerIconButton(
     val tint = if (active) palette.accent else palette.text2
     Box(
         modifier = Modifier
-            .size(32.dp)
+            .size(48.dp)
+            .semantics { contentDescription = label }
             .alpha(if (enabled) 1f else 0.4f)
             .clip(RoundedCornerShape(8.dp))
             .epClickable(enabled = enabled, onClick = onClick),
@@ -737,7 +739,8 @@ private fun PendingCardRow(
         )
         Box(
             modifier = Modifier
-                .size(24.dp)
+                .size(48.dp)
+                .semantics { contentDescription = "移除待发送内容" }
                 .clip(RoundedCornerShape(6.dp))
                 .epClickable(onClick = onRemove),
             contentAlignment = Alignment.Center,
@@ -771,13 +774,13 @@ private fun EmojiPanel(palette: Palette, onPick: (String) -> Unit) {
                 .heightIn(max = 200.dp)
                 .verticalScroll(rememberScrollState()),
         ) {
-            CHAT_EMOJIS.chunked(8).forEach { rowEmojis ->
+            CHAT_EMOJIS.chunked(5).forEach { rowEmojis ->
                 Row(modifier = Modifier.fillMaxWidth()) {
                     rowEmojis.forEach { emoji ->
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .height(34.dp)
+                                .height(48.dp)
                                 .clip(RoundedCornerShape(8.dp))
                                 .epClickable { onPick(emoji) },
                             contentAlignment = Alignment.Center,
@@ -790,7 +793,7 @@ private fun EmojiPanel(palette: Palette, onPick: (String) -> Unit) {
                             )
                         }
                     }
-                    repeat(8 - rowEmojis.size) {
+                    repeat(5 - rowEmojis.size) {
                         Spacer(Modifier.weight(1f))
                     }
                 }

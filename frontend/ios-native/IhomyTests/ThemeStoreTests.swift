@@ -10,11 +10,14 @@ final class ThemeStoreTests: XCTestCase {
         let defaults = ["home", "more", "capture", "album", "me"]
         let valid = defaults + ["plan", "blog"]
         XCTAssertEqual(MobileNavigation.defaultTabs, defaults)
-        XCTAssertEqual(MobileNavigation.normalizeMobileTabs(["home", "album", "capture", "plan", "me"], validCodes: valid), defaults)
-        XCTAssertEqual(MobileNavigation.normalizeMobileTabs(["album", "me", "more", "home", "capture"], validCodes: valid), defaults)
+        let legacy = ["home", "album", "capture", "plan", "me"]
+        XCTAssertEqual(MobileNavigation.parseMobileTabs(#"["home","album","capture","plan","me"]"#), defaults)
+        XCTAssertEqual(MobileNavigation.parseMobileTabs(MobileNavigation.serializeMobileTabs(legacy)), legacy)
+        XCTAssertEqual(MobileNavigation.normalizeMobileTabs(legacy, validCodes: valid), legacy)
+        XCTAssertEqual(MobileNavigation.normalizeMobileTabs(["album", "me", "more", "home", "capture"], validCodes: valid), ["home", "capture", "more", "album", "me"])
         XCTAssertEqual(
             MobileNavigation.normalizeMobileTabs(["blog", "album", "blog", "plan", "capture"], validCodes: valid),
-            ["home", "more", "blog", "plan", "me"]
+            ["home", "album", "blog", "plan", "me"]
         )
     }
 
@@ -106,7 +109,7 @@ final class ThemeStoreTests: XCTestCase {
         }
         for width: CGFloat in [320, 390, 744] {
             for glass in [true, false] {
-                let bar = MobileTabBarView(items: tabs, activeCode: "home", capturing: !glass,
+                let bar = MobileTabBarView(items: tabs, activeCode: "home", capturing: !glass, pull: MobileMorePull(),
                                            onPick: { _ in }, onEdit: {})
                     .environment(env)
                     .environment(\.ihomyGlassEnabled, glass)

@@ -85,6 +85,21 @@ class WindowDeskObjectsTest {
     }
 
     @Test
+    fun portraitWorkPagesLeaveAllContentAndPhotoTitlesClear() {
+        val items = deskObjects(prefs, modules, gates, false, 5, morning, 42L)
+        for (seed in 0..50) {
+            val plan = sampleDeskSlots(Random(seed), minimumCount = 1)
+            val seats = deskSeats(items, plan, 820f, 980f, 0f, 48f, withinMargin = true)
+            assertTrue(seats.isNotEmpty())
+            for (seat in seats) {
+                assertTrue(seat.hitWidth >= 48f)
+                assertTrue(seat.centerX + seat.hitWidth / 2 <= 48f || seat.centerX - seat.hitWidth / 2 >= 772f)
+            }
+            assertTrue(deskSeats(items, plan, 820f, 980f, 0f, 20f, withinMargin = true).isEmpty())
+        }
+    }
+
+    @Test
     fun phoneOnlyPeeksFromTheEdgeOnBrowsingPages() {
         val items = deskObjects(prefs, modules, gates, false, 5, morning, 42L)
         val plan = sampleDeskSlots(Random(42), minimumCount = 1)

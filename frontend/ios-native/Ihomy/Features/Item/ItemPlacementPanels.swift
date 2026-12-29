@@ -39,10 +39,12 @@ struct ItemPlacementPanel: View {
     }
 
     var body: some View {
+        let overlaps = ItemGeometry.furnitureOverlaps(box, room: draft.room, type: draft.type,
+            id: draft.furniture?.id, in: store.allFurnitures)
         let valid =
             !locked && ItemGeometry.fits(box, outline) && !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         ItemPlanPanel(
-            store: store, title: draft.furniture?.displayName ?? "摆放家具", confirm: "放在这里", disabled: !valid,
+            store: store, title: draft.furniture?.displayName ?? "摆放家具", confirm: overlaps.isEmpty ? "放在这里" : "确认叠放", disabled: !valid,
             apply: {
                 var next = draft
                 next.box = box
@@ -76,8 +78,14 @@ struct ItemPlacementPanel: View {
             }
             let paths =
                 draft.room == 0 ? candidates.map { ItemGeometry.parse($0.geometry).map(ItemGeometry.toCG) } : [outline]
-            ItemShapePreview(paths: paths, box: box, invalid: !locked && draft.room != 0 && !valid)
+            let occupied = overlaps.prefix(4).compactMap(\.box).map { ItemGeometry.corners($0) }
+            ItemShapePreview(paths: paths + occupied, box: box, invalid: !locked && draft.room != 0 && !valid)
             if !locked {
+                if !overlaps.isEmpty {
+                    let names = overlaps.prefix(3).map(\.displayName).joined(separator: "、")
+                    Text("与\(names)\(overlaps.count > 3 ? "等家具" : "")重叠。可以微调或确认叠放。")
+                        .font(.subheadline)
+                }
                 if draft.room != 0 && !valid { Text("请输入名称和有效尺寸，并让家具完全位于房间内。").font(.subheadline) }
                 positionControls
                 if draft.furniture != nil { Text("只调整家具归属和位置，柜内物品会保留。").font(.footnote) }
@@ -108,18 +116,19 @@ struct ItemPlacementPanel: View {
 
     @ViewBuilder private var positionControls: some View {
         HStack {
-            Button("交换宽深") {
+            Button("旋转 90° · 当前 \(draft.orientation)°") {
                 let old = width; width = depth; depth = old
+                draft.rotation = (draft.orientation + 90) % 360
             }
             Spacer()
             Button("放到房间中部") { center() }.disabled(room == nil)
         }.frame(minHeight: 44)
-        if let nearest = ItemGeometry.nearestFurnitureWall(box, outline) {
+        ForEach(ItemGeometry.nearbyFurnitureWalls(box, outline), id: \.side) { wall in
             HStack {
-                Text("距最近可贴墙面 \(ItemGeometry.measure(nearest.distance/scale)) m").font(.subheadline)
+                Text("距\(wall.side)墙 \(ItemGeometry.measure(wall.distance/scale)) m").font(.subheadline)
                 Spacer()
-                Button(nearest.distance < 0.001 ? "已贴墙" : "贴墙") { draft.box = nearest.box }
-                    .disabled(nearest.distance < 0.001)
+                Button(wall.distance < 0.001 ? "已贴墙" : "贴\(wall.side)墙") { draft.box = wall.box }
+                    .disabled(wall.distance < 0.001)
             }.frame(minHeight: 44)
         }
         Button("在图上重选位置") {

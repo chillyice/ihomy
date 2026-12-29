@@ -1,6 +1,19 @@
 <template>
-  <section ref="panel" class="plan-inspect" :class="{ expanded, autoSize, compact }" :aria-label="$t('windowTools.inspect')">
-    <header>
+  <section
+    ref="panel"
+    class="plan-inspect"
+    :class="{ expanded, autoSize, compact, folded, dragging }"
+    :style="panelStyle"
+    :aria-label="$t('windowTools.inspect')"
+  >
+    <header @pointerdown="startGrip">
+      <button
+        class="sheet-grip"
+        @pointerdown.stop="startGrip"
+        :aria-label="$t(folded ? 'planStudio.expand' : 'planStudio.collapse')"
+        :aria-expanded="!folded"
+        @click="toggleFold"
+      ></button>
       <div>
         <small>{{ title }}</small
         ><strong :class="{ wrap: showName }" :title="name" v-a11y-click @click="showName = !showName" :aria-expanded="showName">{{
@@ -19,18 +32,60 @@
         <svg viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6" /></svg>
       </button>
     </header>
-    <div class="inspector-scroll" @focusin="ensureInput"><slot /></div>
+    <div class="inspector-scroll" @focusin="ensureInput" @input="refitForm"><slot /></div>
   </section>
 </template>
 <script setup>
-import { ref, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useDragResize } from '@/utils/useDragResize'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 defineProps({ name: String, title: String })
 defineEmits(['close'])
 const panel = ref(null)
 const compact = ref(false)
 const expanded = ref(false)
 const autoSize = ref(false)
+const folded = ref(false)
+const { pos, dragging, onDragStart, cancelPendingDrag } = useDragResize({ w: 44, h: 44, x: 0, y: 0 })
+let startY = 0,
+  startHeight = 0,
+  limit = 0,
+  ignoreTap = false
+function startGrip(e) {
+  if (
+    !window.matchMedia('(max-width:899px) and (orientation:portrait),(max-width:600px) and (min-height:470px)').matches ||
+    e.target.closest?.('button:not(.sheet-grip),strong')
+  )
+    return
+  startY = e.clientY
+  startHeight = panel.value.getBoundingClientRect().height
+  limit = panel.value.parentElement.clientHeight
+  ignoreTap = false
+  onDragStart(e, { x: 0, y: startY })
+}
+const currentHeight = () => Math.min(limit * 0.81, Math.max(58, startHeight + startY - pos.value.y))
+const panelStyle = computed(() => (dragging.value ? { flexBasis: currentHeight() + 'px' } : null))
+watch(dragging, (yes, was) => {
+  if (!was || yes || !limit) return
+  const h = currentHeight()
+  ignoreTap = true
+  folded.value = h < Math.max(94, limit * 0.22)
+  expanded.value = h > limit * 0.59
+  autoSize.value = false
+})
+function toggleFold(e) {
+  if (ignoreTap && e.detail) {
+    ignoreTap = false
+    return
+  }
+  expanded.value = false
+  autoSize.value = false
+  folded.value = !folded.value
+}
 function toggleHeight() {
+  if (folded.value) {
+    folded.value = false
+    return
+  }
   expanded.value = !expanded.value
   autoSize.value = false
 }
@@ -45,7 +100,13 @@ function revealField() {
   const action = focused.form?.querySelector('button[type="submit"]')?.getBoundingClientRect()
   const bottom = action && action.bottom - field.top < bounds.height - 12 ? action.bottom : field.bottom
   if (field.top < bounds.top + 5) scroller.scrollTop += field.top - bounds.top - 5
-  else if (bottom > bounds.bottom - 5) scroller.scrollTop += bottom - bounds.bottom + 5
+  else if (action && focused.closest('.room-dims') && field.bottom > action.top - 6) {
+    scroller.scrollTop += Math.min(field.top - bounds.top - 5, field.bottom - action.top + 6)
+  } else if (bottom > bounds.bottom - 5) scroller.scrollTop += bottom - bounds.bottom + 5
+}
+function refitForm(e) {
+  // 尺寸变化后才出现操作栏。短屏键盘不能让它盖住当前输入框。
+  if (e.target.closest('.room-dims')) nextTick(revealField)
 }
 function fitKeyboard() {
   const viewport = window.visualViewport
@@ -69,11 +130,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', fitKeyboard)
   window.visualViewport?.removeEventListener('resize', fitKeyboard)
   window.visualViewport?.removeEventListener('scroll', fitKeyboard)
+  cancelPendingDrag()
   page?.style.removeProperty('--fp-ime-inset')
 })
 function ensureInput(e) {
   if (!e.target.matches('input:not([type=radio],[type=checkbox]),textarea')) return
   if (!expanded.value && window.matchMedia('(pointer:coarse) and (max-width:899px)').matches) {
+    folded.value = false
     expanded.value = true
     autoSize.value = true
   }
@@ -154,7 +217,8 @@ header .expander {
 .inspector-scroll {
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 14px 16px 18px;
+  --inspector-inset: 18px;
+  padding: 14px 16px var(--inspector-inset);
   min-height: 0;
   flex: 1;
   scrollbar-width: thin;
@@ -261,7 +325,8 @@ header .expander {
     transform: rotate(180deg);
   }
   .inspector-scroll {
-    padding: 10px 14px max(16px, env(safe-area-inset-bottom));
+    --inspector-inset: max(16px, env(safe-area-inset-bottom));
+    padding: 10px 14px var(--inspector-inset);
   }
   header button {
     width: 44px;
@@ -279,7 +344,7 @@ header .expander {
     place-items: center;
   }
   .inspector-scroll :deep(.prop-buttons .el-button) {
-    min-height: 42px;
+    min-height: 44px;
   }
   .inspector-scroll :deep(.prop-group) {
     gap: 10px;
@@ -293,7 +358,8 @@ header .expander {
     padding-block: 0;
   }
   .inspector-scroll {
-    padding-block: 6px;
+    --inspector-inset: 6px;
+    padding-block: var(--inspector-inset);
   }
   .inspector-scroll :deep(.prop-group) {
     gap: 7px;
@@ -313,7 +379,8 @@ header .expander {
     font-size: 15px;
   }
   .inspector-scroll {
-    padding: 8px 10px;
+    --inspector-inset: 8px;
+    padding: var(--inspector-inset) 10px;
   }
 }
 .plan-inspect.compact,
@@ -343,7 +410,8 @@ header .expander {
   height: 44px;
 }
 .compact .inspector-scroll {
-  padding: 6px 12px max(6px, env(safe-area-inset-bottom));
+  --inspector-inset: max(6px, env(safe-area-inset-bottom));
+  padding: 6px 12px var(--inspector-inset);
 }
 .compact .inspector-scroll :deep(.prop-group) {
   gap: 7px;
@@ -356,5 +424,63 @@ header .expander {
 }
 .compact .inspector-scroll :deep(.el-input__inner) {
   font-size: 16px;
+}
+header .sheet-grip {
+  display: none;
+}
+@media (min-width: 1200px) {
+  .plan-inspect {
+    flex-basis: 288px;
+  }
+}
+@media (max-width: 899px) and (orientation: portrait), (max-width: 600px) and (min-height: 470px) {
+  .plan-inspect header {
+    position: relative;
+    touch-action: none;
+    min-height: 58px;
+    padding-top: 10px;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .plan-inspect header .sheet-grip {
+    display: grid;
+    position: absolute;
+    inset: 0 auto auto calc(50% - 27px);
+    width: 54px;
+    height: 44px;
+    background: transparent;
+    align-items: start;
+    touch-action: none;
+    padding: 5px 0 0;
+  }
+  .sheet-grip::before {
+    content: '';
+    width: 36px;
+    height: 4px;
+    border-radius: 4px;
+    background: var(--color-text-secondary);
+    opacity: 0.48;
+    pointer-events: none;
+  }
+  header strong {
+    max-width: 44%;
+  }
+  .plan-inspect.folded {
+    flex-basis: 58px;
+  }
+  .plan-inspect.folded .inspector-scroll {
+    display: none;
+  }
+  .plan-inspect.dragging {
+    max-height: none;
+  }
+  .plan-inspect:not(.dragging) {
+    transition: flex-basis 0.19s ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan-inspect:not(.dragging) {
+    transition: none;
+  }
 }
 </style>

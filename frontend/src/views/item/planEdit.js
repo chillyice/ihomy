@@ -2,9 +2,32 @@ import { samePt, segOverlap, projectToSegment, segsIntersect } from '@/utils/flo
 import { parseGeom, polyArea, polysOverlap, insideOrOn, rectCorners, signedArea } from './floorPlanCanvasUtil'
 import { distance, validOutline, resizeEdge, moveMatchingCorners } from './roomDraft'
 
+// 只保留新快照里仍可见、能被定位的对象，不把删除或已失去权限的名称带回界面。
+export function updatedLayoutObjects(before, after) {
+  if (!before || !after || String(before.houseId) !== String(after.houseId) || before.floor !== after.floor) return []
+  const changed = []
+  function append(kind, old, rows, keys, drawn) {
+    const previous = new Map((old ?? []).map((row) => [String(row.id), row]))
+    for (const row of rows ?? []) {
+      const value = previous.get(String(row.id))
+      if ((!value || keys.some((k) => (row[k] ?? null) !== (value[k] ?? null))) && drawn(row)) {
+        changed.push({ kind, id: row.id, name: row.name })
+      }
+    }
+  }
+  append('room', before.rooms, after.rooms, ['name', 'note', 'geometry', 'design'], (r) => outlineOf(r).length >= 3)
+  append('furn', before.furnitures, after.furnitures, ['name', 'note', 'roomId', 'x', 'y', 'w', 'h', 'rotation', 'type'], placed)
+  return changed
+}
+
 export const roundCoord = (v) => Math.round(v * 1e6) / 1e6
 export const outlineOf = (r) => r.poly ?? parseGeom(r.geometry)
 const asPoint = ({ x, y }) => ({ x: roundCoord(x), y: roundCoord(y) })
+// 已保存的顶点可以比六位小数更精细，未编辑的轴必须逐字保留。否则单纯选中房间也会触发共墙调整。
+const changedPoint = (old, next) => ({
+  x: Math.abs(old.x - next.x) < 1e-8 ? old.x : roundCoord(next.x),
+  y: Math.abs(old.y - next.y) < 1e-8 ? old.y : roundCoord(next.y),
+})
 const exact = (a, b) => samePt(a, b, 0.001)
 const pair = (a, b, c, d) => (exact(a, c) && exact(b, d)) || (exact(a, d) && exact(b, c))
 
@@ -40,7 +63,7 @@ export function wallLinks(rooms, source, indices, onlyEdges = null) {
       for (const at of [i, j]) {
         if (!interested.has(at)) continue
         const idx = exact(p[at], poly[k]) ? k : l
-        pending.push({ room, idx, at, original: { ...poly[idx] }, start: { ...p[at] } })
+        pending.push({ room, idx, at, wall: i, original: { ...poly[idx] }, start: { ...p[at] } })
       }
     }
   }
@@ -57,12 +80,12 @@ export function translatedEdge(a, b, delta) {
   const nx = (a.y - b.y) / len,
     ny = (b.x - a.x) / len
   const offset = delta.x * nx + delta.y * ny
-  return [a, b].map((p) => asPoint({ x: p.x + nx * offset, y: p.y + ny * offset }))
+  return [a, b].map((p) => changedPoint(p, { x: p.x + nx * offset, y: p.y + ny * offset }))
 }
 export function resizeOutline(poly, i, metres, scale, fixed) {
   const moves = resizeEdge(poly, i, metres * scale, fixed)
   if (!moves.length) return []
-  return moveMatchingCorners(poly, moves).map(asPoint)
+  return moveMatchingCorners(poly, moves).map((next, i) => changedPoint(poly[i], next))
 }
 export function adjustVertex(poly, i, remove, at = 0.5) {
   const next = poly.slice()
@@ -77,15 +100,24 @@ export function adjustVertex(poly, i, remove, at = 0.5) {
   }
   return next
 }
-export function editPreview(rooms, source, after, detach = false, moving = false) {
+export function editPreview(rooms, source, after, detach = false, moving = false, normalOnly = false) {
   const before = outlineOf(source)
   const sameCount = after.length === before.length
   const indices = before.flatMap((p, i) => (!sameCount || distance(p, after[i]) > 1e-7 ? [i] : []))
   const changes = [{ id: source.id, name: source.name, before, after }]
   // An inserted or removed point only changes the adjacent segments. The
   // opposite side of the room does not need to be detached or reviewed.
+  // 输入矩形宽深时只有沿法线位移的墙需要带动邻房。平行方向端点滑动不能拉歪另一排房间。
   const changedEdges = sameCount
-    ? null
+    ? normalOnly
+      ? new Set(
+          before.flatMap((p, i) => {
+            const b = before[(i + 1) % before.length],
+              q = after[i]
+            return Math.abs((b.x - p.x) * (q.y - p.y) - (b.y - p.y) * (q.x - p.x)) > 1e-6 ? [i] : []
+          }),
+        )
+      : null
     : new Set(
         indices.filter((i) => !after.some((p, j) => pair(before[i], before[(i + 1) % before.length], p, after[(j + 1) % after.length]))),
       )
@@ -93,14 +125,17 @@ export function editPreview(rooms, source, after, detach = false, moving = false
   const review = new Set(partial)
   if (detach || moving || !sameCount) whole.forEach((r) => review.add(r))
   else
-    for (const { room, idx, at } of links) {
+    for (const { room, idx, at, wall } of links) {
       let entry = changes.find((c) => c.id === room.id)
       if (!entry) {
         const original = outlineOf(room)
         entry = { id: room.id, name: room.name, before: original, after: original.slice() }
         changes.push(entry)
       }
-      entry.after[idx] = { ...after[at] }
+      if (normalOnly) {
+        const key = before[wall].x === before[(wall + 1) % before.length].x ? 'x' : 'y'
+        entry.after[idx] = { ...entry.after[idx], [key]: after[at][key] }
+      } else entry.after[idx] = { ...after[at] }
     }
   if (changes.length > 2) changes.slice(1).forEach((c) => review.add(rooms.find((r) => r.id === c.id)))
   const overlap = new Set()
@@ -171,7 +206,7 @@ export function projectFurniture(input, rooms, preferred) {
   return { box: chosen || box, options, room, valid: !!chosen }
 }
 
-export function nearestWall(box, poly) {
+export function nearbyWalls(box, poly) {
   const options = []
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i],
@@ -183,9 +218,74 @@ export function nearestWall(box, poly) {
         continue
       for (const off of [0, key === 'x' ? box.w : box.h]) {
         const target = { ...box, [key]: a[key] - off }
-        if (fitsRoom(target, poly)) options.push({ target, distance: Math.abs(box[key] - target[key]) })
+        if (fitsRoom(target, poly)) options.push({ target, axis: key, distance: Math.abs(box[key] - target[key]) })
       }
     }
   }
-  return options.sort((a, b) => a.distance - b.distance)[0]
+  options.sort((a, b) => a.distance - b.distance)
+  return options.filter((o, i) => options.findIndex((other) => other.axis === o.axis) === i)
+}
+export function nearestWall(box, poly) {
+  return nearbyWalls(box, poly)[0]
+}
+export function furnitureOverlaps(box, rows) {
+  if (!box.roomId || box.type === '地毯') return []
+  return rows.filter(
+    (other) =>
+      other.roomId === box.roomId &&
+      other.id !== box.id &&
+      placed(other) &&
+      other.type !== '地毯' &&
+      Math.min(other.x + other.w, box.x + box.w) - Math.max(other.x, box.x) > 0.001 &&
+      Math.min(other.y + other.h, box.y + box.h) - Math.max(other.y, box.y) > 0.001,
+  )
+}
+export function rotatePlacement(draft) {
+  return { ...draft, width: draft.depth, depth: draft.width, rotation: ((draft.rotation ?? 0) + 90) % 360 }
+}
+
+// 只对正交矩形开放整间宽深。优先固定没有邻房的一端，另一侧按共墙关系联动。
+export function rectangleFrame(room, rooms, scale) {
+  const poly = outlineOf(room)
+  if (poly.length !== 4 || !validOutline(poly) || !(scale > 0)) return null
+  const xs = [...new Set(poly.map((p) => p.x))].sort((a, b) => a - b),
+    ys = [...new Set(poly.map((p) => p.y))].sort((a, b) => a - b)
+  if (xs.length !== 2 || ys.length !== 2) return null
+  const all = rooms.flatMap(outlineOf)
+  const far = (axis, values) => {
+    const edges = poly.flatMap((p, i) => (p[axis] === poly[(i + 1) % 4][axis] ? [i] : []))
+    const counts = values.map((value) => {
+      const i = edges.find((e) => poly[e][axis] === value)
+      const { whole, partial } = wallLinks(rooms, room, [i, (i + 1) % 4], new Set([i]))
+      return whole.length * 2 + partial.length
+    })
+    const valuesAll = all.map((p) => p[axis])
+    return counts[0] === counts[1] ? values[0] + values[1] > Math.min(...valuesAll) + Math.max(...valuesAll) : counts[0] > counts[1]
+  }
+  return {
+    poly,
+    x: xs[0],
+    y: ys[0],
+    right: xs[1],
+    bottom: ys[1],
+    fixRight: far('x', xs),
+    fixBottom: far('y', ys),
+    width: (xs[1] - xs[0]) / scale,
+    depth: (ys[1] - ys[0]) / scale,
+  }
+}
+
+export function resizeRectangle(frame, width, depth, scale) {
+  if (!frame || ![width, depth, scale].every((v) => Number.isFinite(v) && v > 0) || width > 1000 || depth > 1000) return []
+  const x = frame.fixRight ? frame.right - width * scale : frame.x
+  const y = frame.fixBottom ? frame.bottom - depth * scale : frame.y
+  return frame.poly.map((p) => changedPoint(p, { x: p.x === frame.x ? x : x + width * scale, y: p.y === frame.y ? y : y + depth * scale }))
+}
+
+export function strandedFurniture(changes, furnitures) {
+  const map = new Map(changes.map((c) => [c.id, c]))
+  return furnitures.filter((f) => {
+    const c = map.get(f.roomId)
+    return c && placed(f) && fitsRoom(f, c.before) && !fitsRoom(f, c.after)
+  })
 }

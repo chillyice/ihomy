@@ -53,6 +53,7 @@ private struct SharedAlbumBrowser: View {
 /// 宽屏双栏时由 AlbumListView 以 inline 方式嵌入右栏。
 struct AlbumDetailView: View {
     @Environment(AppEnvironment.self) private var env
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let albumId: Int64?
     let shareToken: String
@@ -415,7 +416,7 @@ struct AlbumDetailView: View {
     private func header(_ album: AlbumEntity, palette: ThemePalette) -> some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         let base = Group {
-            if mobile || inline {
+            if mobile || inline || selectMode {
                 VStack(alignment: .leading, spacing: 10) {
                     headerInfo(album, palette: palette)
                     headerActions(album, palette: palette)
@@ -558,7 +559,7 @@ struct AlbumDetailView: View {
                     }
                 }
 
-                if !mobile {
+                if !mobile && !inline {
                     if canManageAlbum {
                         hButton("设置封面", loading: coverUploading, palette: palette, disabled: coverUploading || dropBusy) {
                             openCoverPicker()
@@ -575,7 +576,7 @@ struct AlbumDetailView: View {
                         }
                     }
                 } else {
-                    mobileMoreMenu(album, palette: palette)
+                    compactMoreMenu(album, palette: palette)
                 }
 
                 if canUpload {
@@ -586,7 +587,7 @@ struct AlbumDetailView: View {
                     .accessibilityFocused($uploadFocused)
                     .accessibilityHint("也可将图片拖入当前相册，确认后上传")
                 }
-                if canTakePhoto {
+                if canTakePhoto && !captureInMenu {
                     hButton("拍照上传", loading: capturing, palette: palette, disabled: capturing || dropBusy) {
                         onCapture()
                     }
@@ -598,12 +599,16 @@ struct AlbumDetailView: View {
         }
     }
 
+    private var captureInMenu: Bool {
+        canTakePhoto && mobile && env.layout.size.width < 375
+    }
+
     @ViewBuilder
-    private func mobileMoreMenu(_ album: AlbumEntity, palette: ThemePalette) -> some View {
+    private func compactMoreMenu(_ album: AlbumEntity, palette: ThemePalette) -> some View {
         let showCover = canManageAlbum
         let showSelect = canSelectContent
         let showShare = !shareBase.isEmpty
-        if showCover || showSelect || showShare {
+        if showCover || showSelect || showShare || captureInMenu {
             IhomyMenu("相册操作") {
                 if showCover {
                     IhomyMenuButton("设置封面") { openCoverPicker() }
@@ -611,6 +616,9 @@ struct AlbumDetailView: View {
                 }
                 if showSelect {
                     IhomyMenuButton("选择") { toggleSelect() }
+                }
+                if captureInMenu {
+                    IhomyMenuButton("拍照上传") { onCapture() }.disabled(capturing)
                 }
                 if showShare {
                     IhomyMenuButton("分享") { copyAlbumShare() }
@@ -620,7 +628,8 @@ struct AlbumDetailView: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.text)
                     .padding(.horizontal, 10)
-                    .frame(minHeight: 44)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                     .background(palette.card, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 9, style: .continuous)
@@ -781,8 +790,8 @@ struct AlbumDetailView: View {
                     .strokeBorder(palette.leaf, lineWidth: 2)
             }
         }
-        .offset(y: hovered ? -3 : 0)
-        .animation(.easeOut(duration: 0.16), value: hovered)
+        .offset(y: hovered && !reduceMotion ? -3 : 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
         .contentShape(Rectangle())
         .onTapGesture {
             if selectMode {
@@ -862,8 +871,8 @@ struct AlbumDetailView: View {
                     .strokeBorder(palette.leaf, lineWidth: 2)
             }
         }
-        .offset(y: hovered ? -2 : 0)
-        .animation(.easeOut(duration: 0.16), value: hovered)
+        .offset(y: hovered && !reduceMotion ? -2 : 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: hovered)
         .contentShape(Rectangle())
         .onTapGesture {
             if selectMode {
@@ -990,6 +999,7 @@ struct AlbumDetailView: View {
                     .accessibilityFocused($focusedPhoto, equals: photo.id)
             }
         }
+        .scrollTargetLayout()
     }
 
     @ViewBuilder
@@ -997,11 +1007,11 @@ struct AlbumDetailView: View {
         let selected = selectMode && selectedIds.contains(photo.id)
         let hovered = hoveredPhotoId == photo.id && !mobile
         let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-        let image = Color.clear
+        let cover = Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 AlbumThumbnailView(url: photo.url, alt: photoAlt(photo), size: 64, publicAccess: publicAccess)
-                    .scaleEffect(hovered ? 1.05 : 1)
+                    .scaleEffect(hovered && !reduceMotion ? 1.05 : 1)
             }
             .overlay(alignment: .topTrailing) {
                 if let live = photo.liveVideoUrl, !live.isEmpty {
@@ -1015,12 +1025,7 @@ struct AlbumDetailView: View {
                         .padding(8)
                 }
             }
-        let cover = photoEntry(image, photo: photo, selected: selected)
-            .overlay {
-                if hovered && !selectMode {
-                    photoHoverOverlay(photo, palette: palette)
-                }
-            }
+
             .clipped()
             .clipShape(shape)
             .overlay {
@@ -1030,21 +1035,17 @@ struct AlbumDetailView: View {
                         .strokeBorder(palette.leaf, lineWidth: 2)
                 }
             }
-            .onHover { inside in
-                if inside {
-                    hoveredPhotoId = photo.id
-                } else if hoveredPhotoId == photo.id {
-                    hoveredPhotoId = nil
-                }
-            }
 
         VStack(alignment: .leading, spacing: 0) {
-            cover
-                .animation(.easeOut(duration: 0.2), value: hovered)
+            photoEntry(cover, photo: photo, selected: selected)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: hovered)
+                .overlay(alignment: .bottomTrailing) {
+                    photoMenu(photo, overImage: true, palette: palette)
+                }
 
             if let title = photo.title, !title.isEmpty {
                 Text(title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(palette.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -1053,7 +1054,7 @@ struct AlbumDetailView: View {
 
             if let desc = photo.description, !desc.isEmpty {
                 Text(desc)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(palette.textSecondary)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -1077,10 +1078,17 @@ struct AlbumDetailView: View {
             .background(Color.black.opacity(0.45), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
-    // 只给缩略图或列表主区域添加手势，悬浮按钮与行尾操作独立响应。
+    // 菜单与打开照片是两个独立的可访问元素。手势只作用于缩略图或列表主区域。
     private func photoEntry<Content: View>(_ content: Content, photo: PhotoItem, selected: Bool) -> some View {
         content
             .contentShape(Rectangle())
+            .onHover { inside in
+                if inside {
+                    hoveredPhotoId = photo.id
+                } else if hoveredPhotoId == photo.id {
+                    hoveredPhotoId = nil
+                }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(photoRowTitle(photo))
             .accessibilityValue(photoRowMeta(photo))
@@ -1092,52 +1100,31 @@ struct AlbumDetailView: View {
             ))
     }
 
-    private func photoHoverOverlay(_ photo: PhotoItem, palette: ThemePalette) -> some View {
-        ZStack {
-            Color.black.opacity(0.45)
-                .allowsHitTesting(false)
-            AlbumFlowLayout(spacing: 6) {
-                if canManagePhoto(photo) {
-                    hoverChip(icon: "pencil", title: "备注") {
-                        openDesc(photo)
-                    }
-                }
-                if canManagePhoto(photo) && aiAvailable {
-                    hoverChip(icon: "sparkles", title: "AI 生成") {
-                        openAiCaption(photo)
-                    }
+    @ViewBuilder
+    private func photoMenu(_ photo: PhotoItem, overImage: Bool, palette: ThemePalette) -> some View {
+        if !selectMode && canManagePhoto(photo) && !publicAccess {
+            IhomyMenu("照片操作") {
+                IhomyMenuButton("备注", systemImage: "pencil") { openDesc(photo) }
+                if aiAvailable {
+                    IhomyMenuButton("AI 生成", systemImage: "sparkles") { openAiCaption(photo) }
                 }
                 if canEditPhotoAudience(photo) {
-                    hoverChip(icon: "square.and.arrow.up", title: "分享") {
-                        openPhotoAudience(photo)
-                    }
+                    IhomyMenuButton("分享", systemImage: "square.and.arrow.up") { openPhotoAudience(photo) }
                 }
-                if canManagePhoto(photo) {
-                    hoverChip(icon: "trash", title: "删除") {
-                        requestPhotoDelete(photo)
-                    }
-                }
+                Divider()
+                IhomyMenuButton("删除", systemImage: "trash", role: .destructive) { requestPhotoDelete(photo) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(overImage ? Color.white : palette.text)
+                    .frame(width: 28, height: 28)
+                    .background(overImage ? Color.black.opacity(0.6) : palette.cardSecondary, in: Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
-            .padding(6)
+            .accessibilityLabel("更多操作")
+            .accessibilityHint(photoAlt(photo))
         }
-    }
-
-    private func hoverChip(icon: String, title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 12))
-            }
-            .foregroundStyle(.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(Color.white.opacity(0.18), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
     }
 
     private func photoMetaRow(_ photo: PhotoItem, palette: ThemePalette) -> some View {
@@ -1178,6 +1165,7 @@ struct AlbumDetailView: View {
                     .accessibilityFocused($focusedPhoto, equals: photo.id)
             }
         }
+        .scrollTargetLayout()
     }
 
     @ViewBuilder
@@ -1203,12 +1191,12 @@ struct AlbumDetailView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(photoRowTitle(photo))
-                    .font(.system(size: 14))
+                    .font(.subheadline)
                     .foregroundStyle(palette.text)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(photoRowMeta(photo))
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(palette.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -1218,19 +1206,7 @@ struct AlbumDetailView: View {
 
         HStack(spacing: 12) {
             photoEntry(entry, photo: photo, selected: selected)
-            if !selectMode && canManagePhoto(photo) {
-                Button {
-                    requestPhotoDelete(photo)
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 13))
-                        .foregroundStyle(palette.danger)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("删除")
-            }
+            photoMenu(photo, overImage: false, palette: palette)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
@@ -1250,13 +1226,6 @@ struct AlbumDetailView: View {
         .overlay(
             shape.strokeBorder(selected ? palette.leaf : palette.border, lineWidth: selected ? 1.5 : 1)
         )
-        .onHover { inside in
-            if inside {
-                hoveredPhotoId = photo.id
-            } else if hoveredPhotoId == photo.id {
-                hoveredPhotoId = nil
-            }
-        }
     }
 
     private func photoRowTitle(_ photo: PhotoItem) -> String {

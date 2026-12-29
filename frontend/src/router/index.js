@@ -33,10 +33,15 @@ const routes = [
   { path: '/', redirect: '/home' },
   { path: '/home', name: 'Home', component: () => import('@/views/HomeRoute.vue'), meta: { public: true } },
   { path: '/blog', name: 'BlogList', component: () => import('@/views/blog/BlogList.vue'), meta: { public: true } },
-  { path: '/blog/:id', name: 'BlogDetail', component: () => import('@/views/blog/BlogDetail.vue'), meta: { public: true } },
+  { path: '/blog/:id', name: 'BlogDetail', component: () => import('@/views/blog/BlogDetail.vue'), meta: { public: true, zoomable: true } },
   { path: '/blog/edit/:id?', name: 'BlogEdit', component: () => import('@/views/blog/BlogEdit.vue'), meta: { requiresAuth: true } },
   { path: '/diary', name: 'DiaryList', component: () => import('@/views/diary/DiaryList.vue'), meta: { public: true } },
-  { path: '/diary/book/:authorId', name: 'DiaryBook', component: () => import('@/views/diary/DiaryBook.vue'), meta: { public: true } },
+  {
+    path: '/diary/book/:authorId',
+    name: 'DiaryBook',
+    component: () => import('@/views/diary/DiaryBook.vue'),
+    meta: { public: true, zoomable: true },
+  },
   { path: '/diary/edit/:id?', name: 'DiaryEdit', component: () => import('@/views/diary/DiaryEdit.vue'), meta: { requiresAuth: true } },
   // 提醒/纪念日已并入「家庭计划」页签,旧书签与导航统一跳过去
   { path: '/anniversary', redirect: { path: '/plan', query: { tab: 'anniversary' } } },
@@ -158,7 +163,7 @@ const routes = [
   {
     path: '/tools/ai-playground',
     name: 'AiPlayground',
-    component: () => import('@/views/tools/AiPlayground.vue'),
+    component: () => import('@/views/tools/AiWorkspace.vue'),
     meta: { requiresAuth: true },
   },
   // 3D 光影实验台(临时):Three.js 太阳模拟+真实阴影,未来场景主题的 3D 基础模型
@@ -227,7 +232,12 @@ const routes = [
     meta: { public: true },
   },
   // Markdown 阅读器:本地阅读 .md 文件，支持标题 / 代码块 / 列表 / 链接等语法
-  { path: '/tools/markdown', name: 'MarkdownReader', component: () => import('@/views/tools/MarkdownReader.vue'), meta: { public: true } },
+  {
+    path: '/tools/markdown',
+    name: 'MarkdownReader',
+    component: () => import('@/views/tools/MarkdownReader.vue'),
+    meta: { public: true, zoomable: true },
+  },
   // 旧的比特口袋在线工具页:工具已搬进 bit_pouch 自己的页面(/bit-pouch/tools),旧链接保持可用
   { path: '/tools/bit-pouch', redirect: '/bit-pouch/tools' },
   // 贷款计算器:纯前端试算(等额本息/等额本金、商业/公积金/组合贷、提前还款对比),不依赖后端

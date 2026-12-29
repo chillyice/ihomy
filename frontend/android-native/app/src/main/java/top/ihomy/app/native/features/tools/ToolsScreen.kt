@@ -451,9 +451,9 @@ private val TOOLBOX_TOOLS = listOf(
     ToolboxTool(
         id = "ai-playground",
         path = "/tools/ai-playground",
-        title = "AI 测试台",
+        title = "AI 聊天",
         tag = "AI",
-        desc = "对话 / 图片 / 语音模型输入输出调试",
+        desc = "私密对话、写作、代码与语音输入",
         category = "dev",
         glyph = ToolboxGlyph.MagicStick,
     ),

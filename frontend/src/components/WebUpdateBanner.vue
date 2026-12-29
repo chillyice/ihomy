@@ -7,7 +7,14 @@
 -->
 <template>
   <transition name="web-update">
-    <div v-if="visible" class="web-update paper-surface" role="status" aria-live="polite">
+    <div
+      v-if="visible && !suspended"
+      ref="banner"
+      class="web-update paper-surface"
+      :class="{ 'above-tabs': mobile }"
+      role="status"
+      aria-live="polite"
+    >
       <span class="web-update__text">{{ $t('appUpdate.webReady', { version: serverVersion }) }}</span>
       <el-button size="small" type="primary" @click="reload">{{ $t('appUpdate.webReload') }}</el-button>
       <el-button size="small" text @click="dismiss">{{ $t('appUpdate.later') }}</el-button>
@@ -16,7 +23,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { webRefreshNeeded } from '@/utils/appUpdate'
 import { serverUrl } from '@/utils/assetUrl'
 
@@ -27,7 +34,27 @@ const MIN_GAP_MS = 60 * 1000
 /** 首查延迟:让首屏请求先走完,别和首页聚合抢带宽 */
 const FIRST_DELAY_MS = 15 * 1000
 
+const props = defineProps({ mobile: Boolean, suspended: Boolean })
+const emit = defineEmits(['visibility', 'inset'])
+const banner = ref(null)
+// 提示会因字号或语言换行，浮标按实际占用高度避让。测量不包含入场动画的位移。
+watch(
+  [banner, () => props.mobile],
+  ([el, mobile], _, clean) => {
+    if (!el || !mobile) return
+    const measure = () => emit('inset', el.offsetHeight + (parseFloat(getComputedStyle(el).bottom) || 0) + 12)
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
+    observer?.observe(el)
+    measure()
+    clean(() => {
+      observer?.disconnect()
+      emit('inset', 0)
+    })
+  },
+  { flush: 'post' },
+)
 const visible = ref(false)
+watch(visible, (pending) => emit('visibility', pending))
 const serverVersion = ref('')
 let timer = null
 let firstTimer = null
@@ -123,6 +150,17 @@ onUnmounted(() => {
 .web-update-leave-to {
   opacity: 0;
   transform: translateZ(0) translateX(-50%) translateY(12px);
+}
+/* 给浮起的拍摄键和底部安全区留空间，兼容横屏手机与悬浮底栏。 */
+.web-update.above-tabs {
+  bottom: calc(90px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
+  width: min(460px, calc(100vw - 32px - var(--safe-area-inset-left, 0px) - var(--safe-area-inset-right, 0px)));
+  max-height: calc(100dvh - 166px - var(--safe-area-inset-top, 0px) - var(--safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+}
+.web-update.above-tabs .el-button {
+  min-height: 44px;
+  margin-inline-start: 0;
 }
 @media (max-width: 640px) {
   .web-update {

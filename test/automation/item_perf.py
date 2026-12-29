@@ -69,6 +69,7 @@ DRAG = """async length=>{
  const lastWrite=qa.log.length
  move('pointerdown',start.x,start.y)
  const begin=await next()
+ last=begin
  // Keep the first 200 ms too. A single stall at the start can disappear in a 20 s percentile.
  const times=[],cost=[],startup=[],allFrames=[]
  let changed=0
@@ -129,8 +130,7 @@ def summary(values):
 def mount(page, frontend, dist, width, height, path="/item"):
     mode = "mobile-sub-content" if width < 769 else "gc-main"
     page.set_default_timeout(30000)
-    page.route("**/*", lambda route: route.abort())
-    page.set_content(f'<html class="theme-warm"><head>'
+    ui.offline_page(page, f'<html class="theme-warm"><head>'
                      '<meta name="viewport" content="width=device-width, initial-scale=1"></head><body>'
                      f'<main id="app" class="{mode}" style="height:{height - 24}px"></main></body></html>')
     page.evaluate("path=>{window.qaPath=path;window.qaLang='zh';window.process={env:{NODE_ENV:'production'}}}", path)
@@ -146,6 +146,7 @@ def drag(page, output, seconds):
     page.wait_for_timeout(860)
     page.screenshot(path=output)
     data = page.evaluate(DRAG, seconds * 1000)
+    output.with_suffix(".samples.json").write_text(json.dumps(data),encoding="utf-8")
     for name in ("baseline", "times", "cost", "startup", "allFrames"):
         data[name] = summary(data[name])
     if data["buttons"]:
@@ -170,6 +171,7 @@ def search(page, term):
         data = page.evaluate(QUERY, term)
         assert data.get("first") and "/item/list" in data["paths"], (term, data)
         row.append(data["dt"])
+        assert data["paths"].count("/item/list") == 1, data
     return row
 
 
@@ -205,7 +207,7 @@ def run(frontend, output, seconds, queries):
                     rows.append(search(page, TERMS[i % len(TERMS)]))
                     page.context.close()
                 save("query", {"cold": summary([r[0] for r in rows]), "warm": summary([r[1] for r in rows]),
-                               "sample_ms": rows, "rtt": 100, "series": TERMS})
+                               "sample_ms": rows, "rtt": 100, "series": TERMS, "list_requests": 2*len(rows)})
                 assert not errors, errors[:2]
             finally:
                 browser.close()

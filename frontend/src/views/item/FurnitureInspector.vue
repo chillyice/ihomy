@@ -19,7 +19,13 @@
           <span v-if="!placement?.valid" class="prop-alert">{{
             $t(placement?.options.length > 1 && !placement.room ? 'windowTools.furnWhere' : 'windowTools.furnOut')
           }}</span>
-          <span v-if="placement?.wall && placement.valid" class="prop-note">{{
+          <span v-if="placement?.overlaps.length" class="prop-alert">{{
+            $t('planStudio.overlap', { names: placement.overlaps.slice(0, 3).join($t('windowTools.nameSeparator')) })
+          }}</span>
+          <span v-if="placement?.walls.length === 2 && placement.valid" class="prop-note">{{
+            $t('planStudio.fromWalls', { a: fmtM(placement.walls[0].distance, scale), b: fmtM(placement.walls[1].distance, scale) })
+          }}</span>
+          <span v-else-if="placement?.wall && placement.valid" class="prop-note">{{
             $t('windowTools.furnDist', { m: fmtM(placement.wall.distance, scale) })
           }}</span>
         </template>
@@ -54,7 +60,9 @@
         </label>
       </div>
       <div class="prop-buttons">
-        <el-button @click="swap">{{ $t('windowTools.furnTurn') }}</el-button>
+        <el-button @click="swap"
+          >{{ $t('windowTools.furnTurn') }}<span v-if="facing"> · {{ draft.rotation }}°</span></el-button
+        >
         <el-button :disabled="!placement?.wall" @click="draft.center = centerOf(placement.wall.target)">{{
           $t('windowTools.furnWall')
         }}</el-button>
@@ -73,6 +81,7 @@
           <span>{{ room?.name }}</span
           ><b>{{ fmtM(furn.w, scale) }} × {{ fmtM(furn.h, scale) }} m</b>
         </div>
+        <span v-if="facing">{{ $t('planStudio.facing', { n: furn.rotation ?? 0 }) }}</span>
         <span v-if="!room || !fitsRoom(furn, outlineOf(room))" class="prop-alert">{{ $t('windowTools.furnOut') }}</span>
         <span v-if="locked" class="prop-note">{{ $t('windowTools.furnLocked') }}</span>
         <div class="prop-buttons">
@@ -109,9 +118,10 @@
 <script setup>
 import PlanInspector from './PlanInspector.vue'
 import NudgePad from './NudgePad.vue'
-import { centerOf, outlineOf, fitsRoom } from './planEdit'
+import { centerOf, outlineOf, fitsRoom, rotatePlacement } from './planEdit'
 import { fmtM } from './floorPlanCanvasUtil'
 defineProps({
+  facing: Boolean,
   furn: Object,
   room: Object,
   scale: Number,
@@ -126,8 +136,7 @@ defineProps({
 const draft = defineModel('draft', { default: null })
 defineEmits(['close', 'confirm', 'nudge', 'level', 'adjust', 'lock', 'contents', 'record', 'edit', 'unplace', 'remove'])
 function swap() {
-  const d = draft.value
-  ;[d.width, d.depth] = [d.depth, d.width]
+  draft.value = rotatePlacement(draft.value)
 }
 </script>
 <style scoped>

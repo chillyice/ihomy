@@ -511,6 +511,7 @@ class IhomyCallPlugin: CAPPlugin, CAPBridgedPlugin {
                 "camera": media(.video), "microphone": media(.audio), "calendar": calendar,
                 "photos": photos == .authorized ? "granted" : photos == .limited ? "limited" : photos == .notDetermined ? "prompt" : "denied",
                 "scale": Double(UIFont.preferredFont(forTextStyle: .body).pointSize / 17),
+                "motion": UIAccessibility.isReduceMotionEnabled,
                 "live": "unsupported", "widget": "unsupported"
             ]
             #if IHOMY_PERSONAL

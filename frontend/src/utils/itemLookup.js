@@ -1,3 +1,5 @@
+import { isFloorNumber } from './itemFloor'
+
 export const sameId = (a, b) => a != null && b != null && String(a) === String(b)
 export const canSeePlan = (row) => hasFloor(row) && Number(row.can_map) !== 0
 export function orderMatches(rows, query, houseId) {
@@ -25,7 +27,7 @@ export function orderMatches(rows, query, houseId) {
     .map(({ r }) => r)
 }
 export function hasFloor(item) {
-  return item.house_id != null && item.floor != null && String(item.floor).trim() !== '' && Number.isInteger(Number(item.floor))
+  return item.house_id != null && isFloorNumber(item.floor)
 }
 export function placePath(item) {
   return [item.house_name, hasFloor(item) ? item.floor + 'F' : '', item.room_name, item.furniture_name].filter(Boolean).join(' › ')

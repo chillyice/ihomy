@@ -3,6 +3,9 @@
 package top.ihomy.app.nativeclient.features.schedule
 
 import android.os.SystemClock
+import java.time.LocalDateTime
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
@@ -87,6 +89,7 @@ private const val QUICK_UNDO_MS = 6000L
 
 @Composable
 internal fun QuickRecordDialog(
+    initialDate: String,
     initialTab: String,
     initialItemKey: String,
     initialItemName: String,
@@ -99,8 +102,15 @@ internal fun QuickRecordDialog(
     val scope = rememberCoroutineScope()
     val device = LocalDeviceLayout.current
 
-    val todayDate = remember { LocalDate.now() }
-    val today = todayDate.toString()
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    var day by remember { mutableStateOf(quickRecordDate(initialDate, today)) }
+    val dayKey = day.toString()
+    val isToday = day == today
+    var chooseDate by remember { mutableStateOf(false) }
+    var pickTime by remember(day) { mutableStateOf(!isToday) }
+    var backfill by remember { mutableStateOf<QuickItem?>(null) }
+    var failedDay by remember { mutableStateOf(false) }
+    var failedReport by remember { mutableStateOf(false) }
 
     val userId = env.session.currentUserSnapshot()?.id
     var items by remember(userId) {
@@ -111,7 +121,7 @@ internal fun QuickRecordDialog(
     var range by remember { mutableStateOf("7") }
     var selectedItemKey by remember { mutableStateOf(initialItemKey) }
 
-    var todayRecords by remember { mutableStateOf<List<RecordItem>>(emptyList()) }
+    var dayRecords by remember { mutableStateOf<List<RecordItem>>(emptyList()) }
     var report by remember { mutableStateOf<RecordReport?>(null) }
     var reportLoading by remember { mutableStateOf(false) }
     var filterItems by remember { mutableStateOf<List<RecordItemStat>>(emptyList()) }
@@ -132,10 +142,11 @@ internal fun QuickRecordDialog(
     var savingTime by remember { mutableStateOf(false) }
     var pendingDeleteRecord by remember { mutableStateOf<RecordItem?>(null) }
 
-    var todaySeq by remember { mutableStateOf(0) }
+    var daySeq by remember { mutableStateOf(0) }
     var reportSeq by remember { mutableStateOf(0) }
 
-    val todayCounts = countRecordsByItem(todayRecords)
+    val dayCounts = countRecordsByItem(dayRecords)
+    val latest = dayRecords.groupBy { it.itemKey }.mapValues { (_, rows) -> rows.maxOf { it.recordedAt } }
     val filterChips = buildList {
         filterItems.forEach { add(it.itemKey to it.itemName) }
         if (selectedItemKey.isNotEmpty() && none { it.first == selectedItemKey }) {
@@ -156,20 +167,22 @@ internal fun QuickRecordDialog(
         }
         .orEmpty()
 
-    fun loadToday() {
-        todaySeq += 1
-        val seq = todaySeq
+    fun loadDay() {
+        failedDay = false
+        val requestedDay = day.toString()
+        daySeq += 1
+        val seq = daySeq
         scope.launch {
             try {
                 val list = env.api.get<List<RecordItem>>(
                     "/schedule/record/list",
-                    mapOf("from" to today, "to" to today),
+                    mapOf("from" to requestedDay, "to" to requestedDay),
                 )
-                if (seq == todaySeq) todayRecords = list
+                if (seq == daySeq) dayRecords = list
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                // 与 Web 一致:加载失败保留当前展示
+                if (seq == daySeq) failedDay = true
             }
         }
     }
@@ -178,12 +191,15 @@ internal fun QuickRecordDialog(
         reportSeq += 1
         val seq = reportSeq
         reportLoading = true
+        failedReport = false
+        report = null
+        val endDate = day
         hoverIndex = -1
         val currentRange = range
         val key = selectedItemKey
         scope.launch {
             try {
-                val (from, to) = quickRangeOf(currentRange, todayDate)
+                val (from, to) = quickRangeOf(currentRange, endDate)
                 val baseQuery = mapOf("from" to from, "to" to to)
                 val base = env.api.get<RecordReport>("/schedule/record/report", baseQuery)
                 if (seq != reportSeq) return@launch
@@ -201,7 +217,7 @@ internal fun QuickRecordDialog(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Throwable) {
-                // 失败保留上一份展示
+                if (seq == reportSeq) failedReport = true
             } finally {
                 if (seq == reportSeq) reportLoading = false
             }
@@ -262,7 +278,7 @@ internal fun QuickRecordDialog(
     fun switchTab(next: String) {
         if (next == tab) return
         tab = next
-        if (next == "report") loadReport() else loadToday()
+        if (next == "report") loadReport() else loadDay()
     }
 
     fun pickItem(key: String) {
@@ -271,23 +287,23 @@ internal fun QuickRecordDialog(
         loadReport()
     }
 
-    fun onTap(item: QuickItem) {
+    fun saveRecord(item: QuickItem, recordedAt: String? = null) {
         if (item.key in pendingKeys) return
         pendingKeys = pendingKeys + item.key
         val started = SystemClock.elapsedRealtime()
         scope.launch {
             try {
-                val created = createScheduleRecord(env, item.key, item.name)
+                val created = createScheduleRecord(env, item.key, item.name, recordedAt)
                 if (created.id != 0L) {
-                    if (todayRecords.none { it.id == created.id }) {
-                        val createdDate = splitRecordedAt(created.recordedAt).first
-                        if (createdDate == today) {
-                            todayRecords = listOf(created) + todayRecords
-                        }
+                    if (splitRecordedAt(created.recordedAt).first == dayKey && dayRecords.none { it.id == created.id }) {
+                        dayRecords = (dayRecords + created).sortedByDescending { it.recordedAt }
                     }
-                    if (report != null) loadReport()
+                    // 正在加载的日明细可能早于本次写入，重取后用序号挡掉旧响应。
+                    loadDay()
+                    if (tab == "report") loadReport()
                     onChanged()
-                    undoRecord = created
+                    undoRecord = if (created.created) created else null
+                    if (!created.created) showToast(context, "已记过这笔，没有重复添加")
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -306,26 +322,11 @@ internal fun QuickRecordDialog(
         scope.launch {
             try {
                 env.api.delete<Unit>("/schedule/record/${record.id}")
-                todayRecords = todayRecords.filter { it.id != record.id }
-                if (report != null) loadReport()
+                dayRecords = dayRecords.filter { it.id != record.id }
+                loadDay()
+                if (tab == "report") loadReport()
                 onChanged()
                 showToast(context, "已撤回")
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                showToast(context, apiMessage(e))
-            }
-        }
-    }
-
-    fun deleteToday(record: RecordItem) {
-        scope.launch {
-            try {
-                env.api.delete<Unit>("/schedule/record/${record.id}")
-                todayRecords = todayRecords.filter { it.id != record.id }
-                if (report != null) loadReport()
-                onChanged()
-                showToast(context, "已删除")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -356,7 +357,7 @@ internal fun QuickRecordDialog(
                 cancelEditTime()
                 showToast(context, "时间已更新")
                 onChanged()
-                loadToday()
+                loadDay()
                 if (report != null) loadReport()
             } catch (e: CancellationException) {
                 throw e
@@ -373,9 +374,10 @@ internal fun QuickRecordDialog(
         scope.launch {
             try {
                 env.api.delete<Unit>("/schedule/record/${record.id}")
+                if (undoRecord?.id == record.id) undoRecord = null
                 showToast(context, "已删除")
                 onChanged()
-                loadToday()
+                loadDay()
                 if (report != null) loadReport()
             } catch (e: CancellationException) {
                 throw e
@@ -393,7 +395,24 @@ internal fun QuickRecordDialog(
     }
 
     LaunchedEffect(Unit) {
-        loadToday()
+        while (true) {
+            delay(60_000)
+            val actual = LocalDate.now()
+            if (actual != today) {
+                if (day == today && backfill == null && pendingKeys.isEmpty()) day = actual
+                today = actual
+            }
+        }
+    }
+
+    LaunchedEffect(day) {
+        dayRecords = emptyList()
+        reportSeq++
+        reportLoading = false
+        report = null
+        filterItems = emptyList()
+        cancelEditTime()
+        loadDay()
         if (tab == "report") loadReport()
     }
 
@@ -419,9 +438,36 @@ internal fun QuickRecordDialog(
             ) {
                 QuickTabPill(text = "记一笔", selected = tab == "record") { switchTab("record") }
                 QuickTabPill(text = "报表", selected = tab == "report") { switchTab("report") }
+                Spacer(Modifier.weight(1f))
+                Text("仅自己可见", color = palette.text2, fontSize = 12.sp)
             }
             QuickDashedDivider()
-            Spacer(Modifier.height(12.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ScheduleFormFieldButton(
+                    value = if (isToday) "今天 · $dayKey" else dayKey,
+                    placeholder = "选择日期", modifier = Modifier.weight(1f),
+                    enabled = pendingKeys.isEmpty() && !savingTime, onClick = { chooseDate = true },
+                )
+                if (!isToday) EpButton(
+                    text = "今天", kind = EpButtonKind.Text,
+                    enabled = pendingKeys.isEmpty() && !savingTime, onClick = { day = today },
+                ) else if (tab == "record" && !managing) {
+                    EpButton(
+                        text = if (pickTime) "记现在" else "补记", kind = EpButtonKind.Text,
+                        onClick = { pickTime = !pickTime },
+                    )
+                }
+            }
+            if ((tab == "record" && failedDay) || (tab == "report" && failedReport)) {
+                EpButton(
+                    text = "加载失败，点此重试", kind = EpButtonKind.Text,
+                    onClick = { if (tab == "report") loadReport() else loadDay() },
+                )
+            }
 
             val activeUndo = undoRecord
             if (activeUndo != null) {
@@ -437,7 +483,7 @@ internal fun QuickRecordDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        text = "已记录「${activeUndo.itemName}」${quickTimeOf(activeUndo.recordedAt)}",
+                        text = "已记录「${activeUndo.itemName}」${quickEditTimeDisplay(activeUndo.recordedAt)}",
                         color = palette.text,
                         fontSize = 13.sp,
                         modifier = Modifier.weight(1f),
@@ -480,53 +526,44 @@ internal fun QuickRecordDialog(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                         )
                     } else {
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items.forEach { item ->
-                                val pending = item.key in pendingKeys
-                                val count = todayCounts[item.key] ?: 0
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(palette.card)
-                                        .border(1.dp, palette.border, RoundedCornerShape(999.dp))
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null,
-                                            enabled = !pending,
-                                        ) { onTap(item) }
-                                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                                        .alpha(if (pending) 0.55f else 1f),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                ) {
-                                    Text(
-                                        text = item.name,
-                                        color = palette.text,
-                                        fontSize = 13.sp,
-                                    )
-                                    if (count > 0) {
-                                        Box(
-                                            modifier = Modifier
-                                                .heightIn(min = 18.dp)
-                                                .clip(CircleShape)
-                                                .background(palette.brand.copy(alpha = 0.18f))
-                                                .padding(horizontal = 6.dp),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Text(
-                                                text = count.toString(),
-                                                color = palette.brand,
-                                                fontSize = 11.sp,
-                                                lineHeight = 12.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
-                                        }
+                        Text(
+                            if (pickTime || !isToday) "补记 · 选择事件后确认时间" else "点一下，记在现在",
+                            color = palette.text2, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp),
+                        )
+                        items.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { item ->
+                                    val pending = item.key in pendingKeys
+                                    val count = dayCounts[item.key] ?: 0
+                                    val last = latest[item.key]?.let(::quickTimeOf)
+                                    val shape = RoundedCornerShape(if (palette.isWarm) 16.dp else 12.dp)
+                                    Column(
+                                        modifier = Modifier.weight(1f).clip(shape)
+                                            .background(if (count > 0) palette.leafWash else palette.card)
+                                            .border(1.dp, palette.border, shape)
+                                            .epClickable(enabled = !pending) {
+                                                if (pickTime || day != LocalDate.now()) backfill = item else saveRecord(item)
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                                            .alpha(if (pending) 0.6f else 1f),
+                                        verticalArrangement = Arrangement.spacedBy(5.dp),
+                                    ) {
+                                        Text(
+                                            item.name, fontSize = 15.sp, color = palette.text, fontWeight = FontWeight.SemiBold,
+                                            maxLines = 2, overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            when {
+                                                pending -> "记录中…"
+                                                failedDay -> "次数暂不可用"
+                                                last != null -> "${count} 次 · 上次 $last"
+                                                else -> "还没记录"
+                                            },
+                                            fontSize = 12.sp, color = if (count > 0) palette.leafInk else palette.text2,
+                                        )
                                     }
                                 }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -536,7 +573,7 @@ internal fun QuickRecordDialog(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        SectionLabel(text = "今日记录")
+                        SectionLabel(text = if (isToday) "今日记录" else "当日记录")
                         EpButton(
                             text = "管理事件",
                             onClick = { startManage() },
@@ -550,15 +587,15 @@ internal fun QuickRecordDialog(
                             .heightIn(max = 190.dp)
                             .verticalScroll(rememberScrollState()),
                     ) {
-                        if (todayRecords.isEmpty()) {
+                        if (dayRecords.isEmpty()) {
                             Text(
-                                text = "今天还没有记录",
+                                text = if (failedDay) "暂时无法查看记录" else "这一天还没有记录",
                                 color = palette.text2,
                                 fontSize = 12.sp,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                             )
                         } else {
-                            todayRecords.forEachIndexed { index, record ->
+                            dayRecords.forEachIndexed { index, record ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -583,9 +620,10 @@ internal fun QuickRecordDialog(
                                     )
                                     Box(
                                         modifier = Modifier
-                                            .size(26.dp)
+                                            .size(40.dp)
+                                            .semantics { contentDescription = "删除${record.itemName}" }
                                             .clip(RoundedCornerShape(7.dp))
-                                            .epClickable { deleteToday(record) },
+                                            .epClickable { pendingDeleteRecord = record },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         EpGlyphIcon(
@@ -595,19 +633,24 @@ internal fun QuickRecordDialog(
                                         )
                                     }
                                 }
-                                if (index < todayRecords.lastIndex) QuickDashedDivider()
+                                if (index < dayRecords.lastIndex) QuickDashedDivider()
                             }
                         }
                     }
                 }
             } else {
                 // ------------------------------ 报表 ------------------------------
+                val (from, to) = quickRangeOf(range, day)
+                Text(
+                    "$from 至 $to", fontSize = 12.sp, color = palette.text2,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf("7" to "近 7 天", "30" to "近 30 天", "month" to "本月").forEach { (key, label) ->
+                    listOf("7" to "近 7 天", "30" to "近 30 天", "month" to "月初至当日").forEach { (key, label) ->
                         ChoiceChip(
                             text = label,
                             selected = range == key,
@@ -698,6 +741,9 @@ internal fun QuickRecordDialog(
                     val available = maxWidth - gap * (count - 1).coerceAtLeast(0)
                     val colWidth = if (count <= 0) minColWidth else maxOf(minColWidth, available / count.toFloat())
                     val chartScroll = rememberScrollState()
+                    LaunchedEffect(bars, chartScroll.maxValue) {
+                        if (bars.isNotEmpty()) chartScroll.scrollTo(chartScroll.maxValue)
+                    }
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier
@@ -753,7 +799,7 @@ internal fun QuickRecordDialog(
                             }
                         }
                         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(palette.border))
-                        if ((report?.total ?: 0) == 0) {
+                        if (!failedReport && !reportLoading && report?.total == 0) {
                             Text(
                                 text = "这段时间还没有记录",
                                 color = palette.text2,
@@ -886,13 +932,51 @@ internal fun QuickRecordDialog(
         }
     }
 
+    if (chooseDate) {
+        ScheduleDatePickerDialog(
+            title = "记录日期", value = dayKey, allowClear = false, maxDate = today.toString(),
+            onDismiss = { chooseDate = false },
+            onConfirm = { next ->
+                if (next != null && canLogDay(next, schedToday())) {
+                    day = LocalDate.parse(next)
+                    chooseDate = false
+                } else {
+                    showToast(context, "请选择今天或更早的日期")
+                }
+            },
+        )
+    }
+
+    backfill?.let { item ->
+        ScheduleTimePickerDialog(
+            title = "补记${item.name} · $dayKey",
+            value = java.time.LocalTime.now().toString().take(5),
+            onDismiss = { backfill = null },
+            onConfirm = { time ->
+                val recordedAt = quickBackfillTime(day, time, LocalDateTime.now())
+                if (recordedAt == null) {
+                    showToast(context, "不能记录未来的时间")
+                } else {
+                    backfill = null
+                    saveRecord(item, recordedAt)
+                }
+            },
+        )
+    }
+
     if (showTimePicker) {
         ScheduleDateTimePickerDialog(
             value = editingTime,
             onDismiss = { showTimePicker = false },
             onConfirm = { next ->
-                editingTime = next
-                showTimePicker = false
+                val (date, time) = splitRecordedAt(next)
+                val normalized = quickBackfillTime(LocalDate.parse(date), time, LocalDateTime.now())
+                if (normalized == null) {
+                    showToast(context, "记录时间不能晚于当前时间")
+                } else {
+                    editingTime = normalized
+                    showTimePicker = false
+                }
             },
         )
     }
@@ -1172,11 +1256,13 @@ private suspend fun createScheduleRecord(
     env: AppEnvironment,
     itemKey: String,
     itemName: String,
+    recordedAt: String?,
 ): RecordItem {
     val idempotencyKey = UUID.randomUUID().toString().replace("-", "").lowercase()
     val body = buildJsonObject {
         put("itemKey", itemKey)
         put("itemName", itemName)
+        if (recordedAt != null) put("recordedAt", recordedAt)
     }.toString()
     return env.api.authorized<RecordItem> { token ->
         val request = Request.Builder()

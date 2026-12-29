@@ -14,6 +14,7 @@ struct ScheduleDialogView: View {
 
     @State private var form: ScheduleDialogForm
     @State private var saving = false
+    @State private var showMore = false
     @State private var pendingShare: ScheduleSavedRef?
     @State private var noticeText: String?
     @State private var noticeTask: Task<Void, Never>?
@@ -232,26 +233,37 @@ struct ScheduleDialogView: View {
     @ViewBuilder
     private var formContent: some View {
         titleField
-        contentField
-        calendarSection
         Group {
             if showDatePicker { dateSection }
             if !lunar && showMonthDay { solarMonthDaySection }
             if lunar { lunarSection }
         }
         .disabled(pendingCalendar != nil)
-        repeatSection.disabled(pendingCalendar != nil)
-        if kind == "ANNIVERSARY" { membersSection }
         remindSection
         if form.remind != "NONE" { remindTimeSection }
-        if showNotifyChannels { notifyChannelsSection }
         if !planReminderHint.isEmpty {
             fieldHint(planReminderHint, color: env.theme.palette.textSecondary)
         }
-        if shareable && audienceLoaded { audienceSection }
+        contentField
         if isEdit {
+            additionalFields
             fieldHint("保存后不能修改类型和提醒方式")
+        } else {
+            DisclosureGroup("更多选项", isExpanded: $showMore) {
+                VStack(alignment: .leading, spacing: 14) { additionalFields }
+                    .padding(.top, 12)
+            }
+            .tint(env.theme.palette.leafInk)
         }
+    }
+
+    @ViewBuilder
+    private var additionalFields: some View {
+        calendarSection
+        repeatSection.disabled(pendingCalendar != nil)
+        if kind == "ANNIVERSARY" { membersSection }
+        if showNotifyChannels { notifyChannelsSection }
+        if shareable && audienceLoaded { audienceSection }
     }
 
     // MARK: - 基础字段

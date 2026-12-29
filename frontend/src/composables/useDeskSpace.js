@@ -14,6 +14,8 @@ const CONTROL =
   'button,a[href],label,input,select,textarea,[role="button"],[role="tab"],[role="link"],[tabindex="0"],[contenteditable="true"]'
 const BUSY = [
   '.photo-viewer',
+  // 直接进入详情和分屏后保留的详情都要给每一行照片菜单留出完整的点击范围。
+  '.mobile-sub-content .album-detail-view',
   '.el-image-viewer__wrapper',
   '.morning-overlay',
   '.call-overlay',
@@ -95,7 +97,9 @@ export function useDeskSpace(items, plan) {
       return
     }
     const board = nodes.board.find(visibleRect)
-    const host = nodes.centers.find(visibleRect) || (!board && (isTablet.value || isMobile.value) && nodes.tabletPages.find(visibleRect))
+    // 单独显示看板时没有中心栏。保持 host 为节点或空值，避免切到寻物页时对 false 读取元素属性。
+    let host = nodes.centers.find(visibleRect)
+    if (!host && !board && (isTablet.value || isMobile.value)) host = nodes.tabletPages.find(visibleRect)
     const center = host && visibleRect(host)
     if (!center && !board) {
       clearScene()
@@ -108,8 +112,10 @@ export function useDeskSpace(items, plan) {
     const objects = toValue(items)
     const slots = toValue(plan)
     const keys = JSON.stringify(objects.map((item) => item.key))
+    const withinMargin = !!host?.closest('.gc-wrap.desk-edges')
     const sameSeats =
       layout &&
+      layout.withinMargin === withinMargin &&
       layout.plan === slots &&
       layout.keys === keys &&
       layout.width === width &&
@@ -128,7 +134,7 @@ export function useDeskSpace(items, plan) {
       measuredPlan = slots
       sceneRevision.value++
     }
-    const lanes = deskLanes(width, height, navRight, center)
+    const lanes = deskLanes(width, height, navRight, center, undefined, withinMargin)
     const cards = nodes.cards.map(visibleRect).filter(Boolean)
     const objectObstacles = nodes.floats.concat(nodes.rails).map(visibleRect).filter(Boolean)
     for (const node of controls) {
@@ -142,7 +148,9 @@ export function useDeskSpace(items, plan) {
     const objectLanes = board && !center ? deskLanes(width, height, navRight, null, width) : lanes
     const seats = sameSeats ? layout.seats : placeDeskItems(objects, slots, objectLanes, objectObstacles, cards)
     const visible = sameSeats ? seats.filter((seat) => deskSeatFits(seat, objectLanes, objectObstacles, cards)) : seats
-    layout = seats.length ? { path: route.fullPath, host: host || board, width, height, navRight, plan: slots, keys, objects, seats } : null
+    layout = seats.length
+      ? { path: route.fullPath, host: host || board, width, height, navRight, withinMargin, plan: slots, keys, objects, seats }
+      : null
     const byKey = new Map(objects.map((item) => [item.key, item]))
     placements.value = visible.map((seat) => ({ ...seat, item: byKey.get(seat.item.key), width, height, navRight }))
   }

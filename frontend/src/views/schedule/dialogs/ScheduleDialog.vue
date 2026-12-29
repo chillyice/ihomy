@@ -8,7 +8,7 @@
     :show-close="!saving"
     :close-on-click-modal="!saving"
     :close-on-press-escape="!saving && !contentExpanded"
-    width="480px"
+    width="min(480px, calc(100% - 24px))"
   >
     <div class="type-line">
       <span class="type-text">{{ $t('schedule.dialog.typeBadge', { type: typeText }) }}</span>
@@ -20,115 +20,9 @@
       <el-form-item :label="$t('schedule.dialog.title')">
         <el-input v-model="form.title" maxlength="100" :placeholder="$t('schedule.dialog.titlePlaceholder')" />
       </el-form-item>
-      <el-form-item :label="$t('schedule.dialog.content')">
-        <ScheduleContentEditor
-          ref="contentEditorRef"
-          v-model="form.content"
-          :maxlength="500"
-          :placeholder="$t('schedule.dialog.contentPlaceholder')"
-          @expanded-change="contentExpanded = $event"
-        />
-      </el-form-item>
-
-      <el-form-item :label="$t('schedule.dialog.calendar')">
-        <el-radio-group v-model="form.calendar" @change="onCalendarChange">
-          <el-radio value="solar">{{ $t('schedule.dialog.solar') }}</el-radio>
-          <el-radio value="lunar">{{ $t('schedule.dialog.lunar') }}</el-radio>
-        </el-radio-group>
-        <div class="field-hint">{{ $t('schedule.dialog.lunarScopeHint') }}</div>
-      </el-form-item>
-
       <el-form-item v-if="showDatePicker" :label="$t('schedule.dialog.date')">
         <el-date-picker v-model="form.date" type="date" value-format="YYYY-MM-DD" style="width: 100%" />
         <div class="field-hint">{{ $t('schedule.dialog.dateOptional') }}</div>
-      </el-form-item>
-
-      <!-- 阳历:每年用月日选择器,每月只选日号（每月同日重复） -->
-      <template v-if="form.calendar === 'solar' && showMonthDay">
-        <div v-if="!monthlyDayOnly" class="form-row">
-          <el-form-item :label="$t('schedule.dialog.monthLabel')">
-            <el-select v-model="form.month" style="width: 100%" @change="clampDay">
-              <el-option v-for="m in 12" :key="m" :label="$t('schedule.dialog.monthOption', { n: m })" :value="m" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="$t('schedule.dialog.dayLabel')">
-            <el-select v-model="form.day" style="width: 100%">
-              <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
-            </el-select>
-          </el-form-item>
-        </div>
-        <el-form-item v-else :label="$t('schedule.dialog.dayLabel')">
-          <el-select v-model="form.day" style="width: 100%">
-            <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
-          </el-select>
-        </el-form-item>
-      </template>
-
-      <!-- 农历:按农历年月日选择并换算公历;每月只选农历日号(遇闰月不触发) -->
-      <template v-if="form.calendar === 'lunar'">
-        <div v-if="showLunarYear" class="form-row">
-          <el-form-item :label="$t('schedule.dialog.lunarYearLabel')">
-            <el-select v-model="form.lunarYear" filterable style="width: 100%" @change="onLunarFieldChange">
-              <el-option v-for="y in lunarYearOptions" :key="y" :label="$t('schedule.dialog.lunarYearOption', { n: y })" :value="y" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="$t('schedule.dialog.monthLabel')">
-            <el-select v-model="form.month" style="width: 100%" @change="onLunarMonthChange">
-              <el-option v-for="m in 12" :key="m" :label="$t('schedule.dialog.monthOption', { n: m })" :value="m" />
-            </el-select>
-          </el-form-item>
-        </div>
-        <el-form-item v-if="showLunarYear" :label="$t('schedule.dialog.dayLabel')">
-          <el-select v-model="form.day" style="width: 100%" @change="onLunarFieldChange">
-            <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
-          </el-select>
-        </el-form-item>
-        <div v-else-if="!monthlyDayOnly" class="form-row">
-          <el-form-item :label="$t('schedule.dialog.monthLabel')">
-            <el-select v-model="form.month" style="width: 100%" @change="clampDay">
-              <el-option v-for="m in 12" :key="m" :label="$t('schedule.dialog.monthOption', { n: m })" :value="m" />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="$t('schedule.dialog.dayLabel')">
-            <el-select v-model="form.day" style="width: 100%">
-              <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
-            </el-select>
-          </el-form-item>
-        </div>
-        <el-form-item v-else :label="$t('schedule.dialog.dayLabel')">
-          <el-select v-model="form.day" style="width: 100%">
-            <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
-          </el-select>
-        </el-form-item>
-        <el-form-item v-if="showLunarLeap" :label="$t('schedule.dialog.leapMonth')">
-          <el-switch v-model="form.isLeap" :active-value="1" :inactive-value="0" @change="onLunarFieldChange" />
-        </el-form-item>
-        <div v-if="showLunarYear && form.date" class="field-hint">
-          {{ $t('schedule.dialog.lunarConverted', { date: form.date }) }}
-        </div>
-      </template>
-
-      <el-form-item :label="$t('schedule.dialog.repeat')">
-        <el-select v-model="form.repeat" style="width: 100%" @change="onRepeatChange">
-          <el-option v-for="r in repeatOptions" :key="r" :label="repeatText(r)" :value="r" />
-        </el-select>
-        <div v-if="form.repeat !== 'NONE'" class="field-hint">
-          {{ $t(form.calendar === 'lunar' ? 'schedule.dialog.repeatHintLunar' : 'schedule.dialog.repeatHint') }}
-        </div>
-      </el-form-item>
-
-      <el-form-item v-if="kind === 'ANNIVERSARY'" :label="$t('schedule.dialog.members')">
-        <el-select
-          v-model="form.memberIds"
-          multiple
-          collapse-tags
-          collapse-tags-tooltip
-          clearable
-          :placeholder="$t('schedule.dialog.membersPlaceholder')"
-          style="width: 100%"
-        >
-          <el-option v-for="m in members" :key="m.id" :label="m.nickname || m.username" :value="m.id" />
-        </el-select>
       </el-form-item>
 
       <el-form-item :label="$t('schedule.dialog.remind')">
@@ -148,22 +42,133 @@
         </el-form-item>
       </div>
 
-      <!-- 提醒方式:仅「提醒/每日任务」可配,默认不选=App 内提醒,记住上次选择 -->
-      <el-form-item v-if="showNotifyChannels" :label="$t('schedule.dialog.notifyChannels')">
-        <el-checkbox-group v-model="form.notifyChannels">
-          <el-checkbox value="EMAIL" :label="$t('schedule.dialog.notifyEmail')" />
-          <el-checkbox value="APP" :label="$t('schedule.dialog.notifyApp')" />
-        </el-checkbox-group>
-        <div class="field-hint">{{ $t('schedule.dialog.notifyHint') }}</div>
-      </el-form-item>
+      <el-button v-if="!isEdit" class="extra-toggle" text :aria-expanded="extra" @click="extra = !extra">
+        {{ $t(extra ? 'schedule.agenda.less' : 'schedule.agenda.more') }} <el-icon><ArrowUp v-if="extra" /><ArrowDown v-else /></el-icon>
+      </el-button>
+      <div v-show="isEdit || extra">
+        <el-form-item :label="$t('schedule.dialog.content')">
+          <ScheduleContentEditor
+            ref="contentEditorRef"
+            v-model="form.content"
+            :maxlength="500"
+            :placeholder="$t('schedule.dialog.contentPlaceholder')"
+            @expanded-change="contentExpanded = $event"
+          />
+        </el-form-item>
 
-      <div v-if="planReminderHint" class="field-hint">{{ planReminderHint }}</div>
-      <!-- 「给谁看」:纪念日/提醒可分享到亲友圈;计划与待办(计划本身)不参与分享 -->
-      <div v-if="shareable && audience.state.loaded" class="audience-block">
-        <AudiencePicker v-if="audience.state.canShare" v-model="audience.state.selected" :families="audience.state.families" />
-        <p v-else class="field-hint">{{ $t('audience.canShareFalse') }}</p>
+        <el-form-item :label="$t('schedule.dialog.calendar')">
+          <el-radio-group v-model="form.calendar" @change="onCalendarChange">
+            <el-radio value="solar">{{ $t('schedule.dialog.solar') }}</el-radio>
+            <el-radio value="lunar">{{ $t('schedule.dialog.lunar') }}</el-radio>
+          </el-radio-group>
+          <div class="field-hint">{{ $t('schedule.dialog.lunarScopeHint') }}</div>
+        </el-form-item>
+
+        <!-- 阳历:每年用月日选择器,每月只选日号（每月同日重复） -->
+        <template v-if="form.calendar === 'solar' && showMonthDay">
+          <div v-if="!monthlyDayOnly" class="form-row">
+            <el-form-item :label="$t('schedule.dialog.monthLabel')">
+              <el-select v-model="form.month" style="width: 100%" @change="clampDay">
+                <el-option v-for="m in 12" :key="m" :label="$t('schedule.dialog.monthOption', { n: m })" :value="m" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="$t('schedule.dialog.dayLabel')">
+              <el-select v-model="form.day" style="width: 100%">
+                <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
+              </el-select>
+            </el-form-item>
+          </div>
+          <el-form-item v-else :label="$t('schedule.dialog.dayLabel')">
+            <el-select v-model="form.day" style="width: 100%">
+              <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
+            </el-select>
+          </el-form-item>
+        </template>
+
+        <!-- 农历:按农历年月日选择并换算公历;每月只选农历日号(遇闰月不触发) -->
+        <template v-if="form.calendar === 'lunar'">
+          <div v-if="showLunarYear" class="form-row">
+            <el-form-item :label="$t('schedule.dialog.lunarYearLabel')">
+              <el-select v-model="form.lunarYear" filterable style="width: 100%" @change="onLunarFieldChange">
+                <el-option v-for="y in lunarYearOptions" :key="y" :label="$t('schedule.dialog.lunarYearOption', { n: y })" :value="y" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="$t('schedule.dialog.monthLabel')">
+              <el-select v-model="form.month" style="width: 100%" @change="onLunarMonthChange">
+                <el-option v-for="m in 12" :key="m" :label="$t('schedule.dialog.monthOption', { n: m })" :value="m" />
+              </el-select>
+            </el-form-item>
+          </div>
+          <el-form-item v-if="showLunarYear" :label="$t('schedule.dialog.dayLabel')">
+            <el-select v-model="form.day" style="width: 100%" @change="onLunarFieldChange">
+              <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
+            </el-select>
+          </el-form-item>
+          <div v-else-if="!monthlyDayOnly" class="form-row">
+            <el-form-item :label="$t('schedule.dialog.monthLabel')">
+              <el-select v-model="form.month" style="width: 100%" @change="clampDay">
+                <el-option v-for="m in 12" :key="m" :label="$t('schedule.dialog.monthOption', { n: m })" :value="m" />
+              </el-select>
+            </el-form-item>
+            <el-form-item :label="$t('schedule.dialog.dayLabel')">
+              <el-select v-model="form.day" style="width: 100%">
+                <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
+              </el-select>
+            </el-form-item>
+          </div>
+          <el-form-item v-else :label="$t('schedule.dialog.dayLabel')">
+            <el-select v-model="form.day" style="width: 100%">
+              <el-option v-for="d in dayOptions" :key="d" :label="$t('schedule.dialog.dayOption', { n: d })" :value="d" />
+            </el-select>
+          </el-form-item>
+          <el-form-item v-if="showLunarLeap" :label="$t('schedule.dialog.leapMonth')">
+            <el-switch v-model="form.isLeap" :active-value="1" :inactive-value="0" @change="onLunarFieldChange" />
+          </el-form-item>
+          <div v-if="showLunarYear && form.date" class="field-hint">
+            {{ $t('schedule.dialog.lunarConverted', { date: form.date }) }}
+          </div>
+        </template>
+
+        <el-form-item :label="$t('schedule.dialog.repeat')">
+          <el-select v-model="form.repeat" style="width: 100%" @change="onRepeatChange">
+            <el-option v-for="r in repeatOptions" :key="r" :label="repeatText(r)" :value="r" />
+          </el-select>
+          <div v-if="form.repeat !== 'NONE'" class="field-hint">
+            {{ $t(form.calendar === 'lunar' ? 'schedule.dialog.repeatHintLunar' : 'schedule.dialog.repeatHint') }}
+          </div>
+        </el-form-item>
+
+        <el-form-item v-if="kind === 'ANNIVERSARY'" :label="$t('schedule.dialog.members')">
+          <el-select
+            v-model="form.memberIds"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            clearable
+            :placeholder="$t('schedule.dialog.membersPlaceholder')"
+            style="width: 100%"
+          >
+            <el-option v-for="m in members" :key="m.id" :label="m.nickname || m.username" :value="m.id" />
+          </el-select>
+        </el-form-item>
+
+        <!-- 提醒方式:仅「提醒/每日任务」可配,默认不选=App 内提醒,记住上次选择 -->
+        <el-form-item v-if="showNotifyChannels" :label="$t('schedule.dialog.notifyChannels')">
+          <el-checkbox-group v-model="form.notifyChannels">
+            <el-checkbox value="EMAIL" :label="$t('schedule.dialog.notifyEmail')" />
+            <el-checkbox value="APP" :label="$t('schedule.dialog.notifyApp')" />
+          </el-checkbox-group>
+          <div class="field-hint">{{ $t('schedule.dialog.notifyHint') }}</div>
+        </el-form-item>
+
+        <div v-if="planReminderHint" class="field-hint">{{ planReminderHint }}</div>
+        <!-- 「给谁看」:纪念日/提醒可分享到亲友圈;计划与待办(计划本身)不参与分享 -->
+        <div v-if="shareable && audience.state.loaded" class="audience-block">
+          <AudiencePicker v-if="audience.state.canShare" v-model="audience.state.selected" :families="audience.state.families" />
+          <p v-else class="field-hint">{{ $t('audience.canShareFalse') }}</p>
+        </div>
+        <div v-if="isEdit" class="field-hint">{{ $t('schedule.dialog.lockType') }}</div>
       </div>
-      <div v-if="isEdit" class="field-hint">{{ $t('schedule.dialog.lockType') }}</div>
     </el-form>
 
     <template #footer>
@@ -179,6 +184,7 @@
 // 表单始终只保留「标题/内容/日期/循环/提醒」这些原始开关,分类由 computed 推导;
 // 编辑态锁住循环与提醒方式的可选范围,避免跨表搬迁导致数据丢失
 import { computed, reactive, ref, watch } from 'vue'
+import { ArrowDown, ArrowUp } from '@element-plus/icons-vue'
 import { useScheduleSave } from '@/composables/useScheduleSave'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
@@ -192,6 +198,7 @@ import ScheduleContentEditor from '../ScheduleContentEditor.vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
+  initialDraft: { type: Object, default: null },
   /** 编辑:{ kind, record };新建为 null */
   item: { type: Object, default: null },
   /** 新建时的默认日期(点某日新增时带入) */
@@ -318,6 +325,16 @@ const fill = (it) => {
   }
 }
 
+const extra = ref(false)
+const readDraft = () =>
+  saving.value || pendingShare.value
+    ? null
+    : {
+        values: { ...form, memberIds: [...form.memberIds], notifyChannels: [...form.notifyChannels] },
+        extra: extra.value,
+        selected: [...audience.state.selected],
+      }
+defineExpose({ readDraft })
 watch(
   () => props.modelValue,
   async (open) => {
@@ -327,9 +344,15 @@ watch(
       contentExpanded.value = false
       return
     }
+    extra.value = false
     reset()
     Object.assign(form, fill(props.item))
     if (!props.item && props.initialTitle) form.title = props.initialTitle
+    const draft = !props.item && props.initialDraft
+    if (draft) {
+      extra.value = draft.extra
+      Object.assign(form, draft.values)
+    }
     // 农历记录回显:完整日期按原公历日换算出农历年月日;每年/每月只补当前农历年(每月还补隐藏月份)
     if (form.calendar === 'lunar') {
       if (isFullLunar.value) await hydrateLunarFromDate()
@@ -338,6 +361,7 @@ watch(
     // 编辑时载入该条已选的圈;新建只载圈列表(类型可能随表单变化,保存时再定)
     const editingType = !props.item ? 'reminder' : props.item.kind === 'ANNIVERSARY' ? 'anniversary' : 'reminder'
     await audience.load(props.item ? form.id : null, editingType)
+    if (draft && audience.state.canShare) audience.state.selected = draft.selected
   },
 )
 
@@ -694,5 +718,10 @@ async function saveAudience(k, savedId) {
 }
 .audience-block {
   margin: 4px 0 10px;
+}
+.extra-toggle {
+  min-height: 44px;
+  color: var(--leaf-ink);
+  margin-bottom: 8px;
 }
 </style>

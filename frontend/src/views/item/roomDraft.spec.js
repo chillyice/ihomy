@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { isRectangle, resizeEdge, moveMatchingCorners, roomTemplate, placeTemplate, draftPoint, validOutline } from './roomDraft'
+import { isRectangle, resizeEdge, moveMatchingCorners, roomTemplate, placeTemplate, draftSnap, draftPoint, validOutline } from './roomDraft'
 const p = (x, y) => ({ x, y })
 const tri = [p(0, 0), p(200, 0), p(200, 100)]
 describe('room outline', () => {
@@ -18,6 +18,24 @@ describe('room outline', () => {
       [p(0, 0), p(100, 100), p(0, 80), p(150, 0)],
     ])
       expect(validOutline(bad)).toBe(false)
+  })
+  it('enters and leaves the same wall in screen pixels and releases on opt-out', () => {
+    const rooms = [{ poly: [p(0, 0), p(600, 0), p(600, 600), p(0, 600)] }]
+    for (const k of [0.25, 1, 4])
+      for (const touch of [false, true]) {
+        const px = touch ? 12 : 7
+        const at = (d, last, enabled = true) => draftSnap(p(300, d / k), [], rooms, k, enabled, touch, last)
+        expect(at(px + 0.5).kind).toBeUndefined()
+        const on = at(px)
+        expect(on.kind).toBe('edge')
+        expect(at(px * 1.45, on).point).toEqual(p(300, 0))
+        expect(at(px * 1.55, on).kind).toBeUndefined()
+        expect(at(1, on, false).point).toEqual(p(300, 1 / k))
+        expect(draftSnap(p(1, 1), [], rooms, k, true, touch, on).kind).toBe('vertex')
+        expect(draftSnap(p(300, (px * 1.25) / k), [], [], k, true, touch, on).kind).toBeUndefined()
+      }
+    expect(draftSnap(p(101, 99), [], rooms, 1, true, false, null, 20).point).toEqual(p(100, 100))
+    expect(draftSnap(p(101, 99), [p(98, 0)], rooms, 1, true, false, null, 20).point).toEqual(p(98, 99))
   })
   it('snaps to walls and axes using screen pixels, with an opt-out', () => {
     const rooms = [{ poly: tri }]

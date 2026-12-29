@@ -66,6 +66,8 @@ import { isHostedPage } from '@/native/hostSession'
 import { useThemeStore } from '@/stores/theme'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
+import { useLayoutState } from '@/composables/useLayoutState'
+import { chatKeyboardFrame } from '@/utils/adaptiveLayout'
 import { useFloatsStore } from '@/stores/floats'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import ChatPanel from '@/components/chat/ChatPanel.vue'
@@ -78,7 +80,7 @@ const route = useRoute()
 const router = useRouter()
 const user = useUserStore()
 const theme = useThemeStore()
-const { isWide, isMobile, isLandscape } = useDevice()
+const { isWide, isMobile, isLandscape, isPhone, isTablet } = useDevice()
 // 手机壳(纯 OPS 走旧控制台,没有手机页头)才把标题并进顶栏、挂浮窗开关
 const mobileShell = computed(() => isMobile.value && !user.isPureOps)
 const windowSinglePane = computed(() => theme.theme === 'window' && !isWide.value)
@@ -86,14 +88,26 @@ const windowSinglePane = computed(() => theme.theme === 'window' && !isWide.valu
 const portraitPane = computed(() => isMobile.value && !isLandscape.value)
 const singlePane = computed(() => windowSinglePane.value || portraitPane.value)
 const familyScope = computed(() => [user.userInfo?.id, user.userInfo?.familyId].join('/'))
-const showContacts = computed(() => singlePane.value && !['assistant', 'conversation'].includes(route.query.target))
+// 首次进竖屏仍展示联系人。双栏收窄时保留眼前的对话，草稿继续由聊天 store 按会话管理。
+const fromWide = ref(false)
+useLayoutState({ fromWide })
+watch(
+  singlePane,
+  (single) => {
+    if (!single) fromWide.value = true
+  },
+  { immediate: true },
+)
+watch([familyScope, () => route.query.target], () => {
+  fromWide.value = !singlePane.value
+})
+const continuedChat = computed(() => singlePane.value && fromWide.value && !route.query.target)
+const showContacts = computed(() => singlePane.value && !continuedChat.value && !['assistant', 'conversation'].includes(route.query.target))
 const chatBox = ref(null)
 const keyboardFrame = ref(null)
 let restingHeight = 0
 let restingWidth = 0
 function fitKeyboard() {
-  const viewport = window.visualViewport
-  const height = viewport?.height || window.innerHeight
   const width = window.innerWidth
   const editing =
     chatBox.value?.contains(document.activeElement) &&
@@ -102,14 +116,18 @@ function fitKeyboard() {
     restingWidth = width
     restingHeight = window.innerHeight
   }
-  const reduced = Math.max(restingHeight, window.innerHeight) - height > 90
-  const open = windowSinglePane.value && (editing || keyboardFrame.value) && reduced && (!viewport || viewport.scale === 1)
-  keyboardFrame.value = open ? { '--keyboard-top': (viewport?.offsetTop || 0) + 'px', '--keyboard-height': height + 'px' } : null
-  document.documentElement.classList.toggle('window-chat-keyboard', !!open)
+  keyboardFrame.value = chatKeyboardFrame({
+    active: !showContacts.value && (editing || !!keyboardFrame.value),
+    touch: isPhone.value || isTablet.value,
+    restingHeight,
+    layoutHeight: window.innerHeight,
+    viewport: window.visualViewport,
+  })
+  document.documentElement.classList.toggle('window-chat-keyboard', !!keyboardFrame.value)
 }
 function selected() {
   // 桌面暖居是并排双栏,选对象不切路由;窗边主题与竖屏单栏才走 target 切换
-  if (theme.theme !== 'window' && !singlePane.value) return
+  if (theme.theme !== 'window' && !singlePane.value && !route.query.target) return
   const target = chatStore.activeKey === 'ai' ? 'assistant' : 'conversation'
   if (showContacts.value) chatStore.chatPageActive = true
   if (chatStore.activeKey == null && chatStore.unread) chatStore.loadHistory({ force: true, markRead: true })
@@ -117,6 +135,11 @@ function selected() {
   router[showContacts.value ? 'push' : 'replace']({ path: '/chat', query: { target } })
 }
 function backToContacts() {
+  if (continuedChat.value) {
+    fromWide.value = false
+    if (chatStore.activeKey === 'ai') chatStore.closeDm()
+    return
+  }
   // 竖屏会话是从会话列表 push 进来的:能回退就回退,深链直达时替换成列表
   if (portraitPane.value) {
     if (window.history.state?.back === '/chat') router.back()
@@ -132,11 +155,18 @@ watch(
   () => [route.query.target, familyScope.value],
   ([target]) => {
     if (target === 'assistant' && chatStore.activeKey !== 'ai') chatStore.openAssistant()
-    else if (target !== 'assistant' && chatStore.activeKey === 'ai' && (theme.theme === 'window' || singlePane.value)) chatStore.closeDm()
+    else if (
+      target !== 'assistant' &&
+      !continuedChat.value &&
+      chatStore.activeKey === 'ai' &&
+      (theme.theme === 'window' || singlePane.value)
+    )
+      chatStore.closeDm()
   },
   { immediate: true },
 )
 watch(showContacts, (show) => {
+  if (show) fitKeyboard()
   chatStore.chatPageActive = !show
 })
 
@@ -184,7 +214,12 @@ onBeforeUnmount(() => {
 :global(html.window-chat-keyboard .chat-float-ball) {
   visibility: hidden;
 }
-:global(html.theme-window .chat-box.keyboard-open) {
+/* 输入区固定到可见视口。平板侧栏与桌沿在外层，聚焦时让键盘上方的会话完整显示。 */
+:global(html.window-chat-keyboard :is(.gc-wrap, .app-main)) {
+  z-index: var(--z-immersive);
+}
+html.window-chat-keyboard .chat-page .chat-box.keyboard-open {
+  transform: none;
   --keyboard-top: 0px;
   --keyboard-height: 100dvh;
   position: fixed;
@@ -194,12 +229,13 @@ onBeforeUnmount(() => {
   min-height: 0;
   border-radius: 0;
   padding: 6px max(10px, env(safe-area-inset-right)) 6px max(10px, env(safe-area-inset-left));
+  padding-top: max(6px, calc(var(--safe-area-inset-top, env(safe-area-inset-top, 0px)) - var(--keyboard-top)));
   z-index: var(--z-overlay);
 }
 .keyboard-open .chat-title {
   display: none;
 }
-@media (orientation: landscape) {
+@media (orientation: landscape) and (max-height: 500px) {
   .keyboard-open :deep(.composer-toolbar) {
     display: none;
   }
@@ -368,6 +404,20 @@ html.theme-warm .chat-page :deep(.assistant-bubble.mine) {
     padding: 4px 8px 8px;
     background-color: transparent;
     border-radius: 0;
+  }
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  .header-float-toggle {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+  }
+  html .chat-page :deep(.chat-main-head),
+  html.theme-warm .chat-page :deep(.chat-main-head) {
+    padding-block: 2px;
+  }
+  .chat-page :deep(.assistant-compose textarea) {
+    font-size: max(1rem, 16px);
   }
 }
 </style>

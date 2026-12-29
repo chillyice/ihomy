@@ -90,14 +90,41 @@
         <div class="prop-summary">
           <div class="prop-row">
             <span>{{ $t('windowTools.area') }}</span
-            ><b>{{ areaM(poly, scale) }} m²</b>
+            ><b class="room-area" :class="{ 'has-preview': projectedArea != null }" aria-live="polite">
+              <span>{{ areaM(poly, scale) }}</span>
+              <template v-if="projectedArea != null"> → {{ projectedArea }}</template>
+              m²
+            </b>
           </div>
-          <div class="prop-row">
-            <span>{{ $t('windowTools.roomContents') }}</span
-            ><b>{{ contents.length }}</b>
-          </div>
+          <details v-if="contents.length">
+            <summary>{{ $t('windowTools.roomContents') }} · {{ contents.length }}</summary>
+            <button
+              type="button"
+              class="inside-row"
+              v-for="f in contents"
+              :key="f.id"
+              :disabled="!placed(f)"
+              @click="emit('pick', { kind: 'furn', id: f.id })"
+            >
+              <span>{{ f.name }}</span
+              ><small v-if="placed(f)">{{ (f.w / scale).toFixed(2) }} × {{ (f.h / scale).toFixed(2) }} m</small>
+            </button>
+          </details>
           <p v-if="outside" class="prop-alert">{{ $t('windowTools.roomIssue', { n: outside }) }}</p>
         </div>
+        <RoomDimensions
+          v-if="frame"
+          :key="room.id"
+          :frame="frame"
+          :rooms="rooms"
+          :room="room"
+          :scale="scale"
+          :furnitures="furnitures"
+          v-model:isolated="isolated"
+          @preview="showDimensions"
+          @transform="emit('transform', $event)"
+          @pick="emit('pick', $event)"
+        />
         <div class="edges">
           <button v-for="(p, i) in poly" :key="i" @click="$emit('pick', { kind: 'edge', id: room.id, index: i })">
             <span>{{ $t('windowTools.edgeNumber', { n: i + 1 }) }}</span
@@ -107,6 +134,9 @@
         <p class="prop-note">{{ $t('windowTools.stayRoom') }}</p>
       </template>
       <NudgePad :disabled="removing" @move="(dx, dy) => $emit('nudge', dx, dy)" />
+      <el-button v-if="canDesign && !corner" @click="$emit('design')"
+        >{{ $t('planStudio.materials') }}<span v-if="review"> · {{ $t('planStudio.pendingReview') }}</span></el-button
+      >
       <button v-if="edge || corner" type="button" class="return-room" @click="$emit('pick', { kind: 'room', id: room.id })">
         {{ $t('windowTools.inspectRoom') }}
       </button>
@@ -129,8 +159,12 @@ import PlanInspector from './PlanInspector.vue'
 import NudgePad from './NudgePad.vue'
 import { editPreview, resizeOutline, adjustVertex, areaM, outlineOf, placed, fitsRoom } from './planEdit'
 import { distance } from './roomDraft'
-const props = defineProps({ rooms: Array, room: Object, selected: Object, furnitures: Array, scale: Number })
-const emit = defineEmits(['pick', 'preview', 'transform', 'nudge', 'rename', 'copy', 'clear', 'record', 'again'])
+import RoomDimensions from './RoomDimensions.vue'
+import { rectangleFrame } from './planEdit'
+import { roomDesign } from './roomDesign'
+const review = computed(() => roomDesign(props.room).review)
+const props = defineProps({ canDesign: Boolean, rooms: Array, room: Object, selected: Object, furnitures: Array, scale: Number })
+const emit = defineEmits(['pick', 'preview', 'transform', 'nudge', 'design', 'rename', 'copy', 'clear', 'record', 'again'])
 const isolated = defineModel('isolated', { type: Boolean, default: false })
 const { t } = useI18n()
 const length = ref(''),
@@ -138,7 +172,14 @@ const length = ref(''),
   fixed = ref('start')
 const showInsert = ref(false),
   removing = ref(false)
+const frame = computed(() => rectangleFrame(props.room, props.rooms, props.scale))
 const poly = computed(() => outlineOf(props.room))
+const projectedArea = ref(null)
+function showDimensions(changes) {
+  const shape = changes.find((change) => change.id === props.room.id)?.after
+  projectedArea.value = shape ? areaM(shape, props.scale) : null
+  emit('preview', changes)
+}
 const index = computed(() => props.selected.index ?? 0)
 const edge = computed(() => props.selected.kind === 'edge' && !!poly.value[index.value])
 const corner = computed(() => props.selected.kind === 'vertex')
@@ -187,7 +228,7 @@ const removal = computed(() =>
 const result = computed(() => {
   if (!edge.value || !validLength.value) return null
   const after =
-    length.value === original.value.toFixed(3)
+    parse(length.value) === formatMetres(original.value)
       ? poly.value
       : resizeOutline(poly.value, index.value, parse(length.value), props.scale, fixed.value)
   return editPreview(props.rooms, props.room, after, isolated.value)
@@ -279,5 +320,43 @@ function bend(remove) {
 }
 .return-room {
   text-align: center;
+}
+.prop-summary details summary {
+  cursor: pointer;
+  padding: 7px 0;
+}
+.inside-row {
+  display: flex;
+  width: 100%;
+  background: none;
+  border: none;
+  justify-content: space-between;
+  align-items: center;
+  color: inherit;
+  min-height: 44px;
+  text-align: start;
+  gap: 4px;
+  cursor: pointer;
+}
+.inside-row small {
+  white-space: nowrap;
+}
+.inside-row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.prop-summary .prop-row:first-child b {
+  font-size: 1.28rem;
+  font-variant-numeric: tabular-nums;
+}
+.prop-summary .prop-row:first-child .room-area.has-preview {
+  color: var(--color-brand);
+  font-size: 1.05rem;
+  text-align: end;
+  flex: 0 1 auto;
+}
+.room-area.has-preview span {
+  color: var(--color-text-secondary);
+  font-weight: 500;
 }
 </style>

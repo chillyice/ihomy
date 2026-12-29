@@ -235,13 +235,29 @@ watch(
   overflow: clip;
 }
 .rail-slot.open {
-  width: calc(var(--rail-width) + 14px);
+  width: calc(var(--rail-visible-width, var(--rail-width)) + 14px);
 }
 .rail-slot > .chat-rail {
-  width: var(--rail-width);
+  width: var(--rail-visible-width, var(--rail-width));
 }
 .rail-slot > .rail-resizer {
   margin-left: 2px;
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  /* 仅头像时右侧还要放 1px 内边距与 1px 分隔线。保留鼠标端保存的宽度。 */
+  .rail-slot {
+    --rail-visible-width: max(46px, var(--rail-width));
+  }
+  .rail-slot :deep(.rail-item),
+  .head-toggle,
+  .head-back {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .head-toggle,
+  .head-back {
+    justify-content: center;
+  }
 }
 @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
   .rail-slot {

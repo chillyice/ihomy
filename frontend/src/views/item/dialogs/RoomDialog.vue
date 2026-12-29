@@ -7,6 +7,7 @@
     :close-on-click-modal="!form._geometry && !saving"
     :close-on-press-escape="!saving"
     :show-close="!saving"
+    :before-close="beforeClose"
     @opened="nameInput?.focus()"
   >
     <el-form label-position="top" :disabled="saving" @submit.prevent>
@@ -16,6 +17,7 @@
         </svg>
         <div>
           <strong>{{ (polyArea(outline) / (scale * scale)).toFixed(2) }} m²</strong>
+          <div>{{ extent }}</div>
           <div>{{ houseName }} · {{ form.floor }}F</div>
         </div>
         <el-button v-if="form._drawing" text type="primary" @click="resume">{{ $t('windowTools.resumeShape') }}</el-button>
@@ -29,7 +31,12 @@
       <el-form-item v-if="form._drawing && unplaced.length" :label="$t('windowTools.roomTarget')">
         <el-select v-model="existingId" class="room-target">
           <el-option :value="0" :label="$t('item.addRoom')" />
-          <el-option v-for="room in unplaced" :key="room.id" :value="room.id" :label="room.name" />
+          <el-option
+            v-for="room in unplaced"
+            :key="room.id"
+            :value="room.id"
+            :label="[room.name, labels?.get(room.id)].filter(Boolean).join(' · ')"
+          />
         </el-select>
       </el-form-item>
       <p v-if="existingId" class="room-help">{{ $t('windowTools.linkExisting') }}</p>
@@ -58,8 +65,11 @@
       <p v-if="failed" role="alert" class="room-failure">{{ $t('windowTools.roomSaveFailed') }}</p>
     </el-form>
     <template #footer>
-      <el-button :disabled="saving" @click="visible = false">{{ $t('common.cancel') }}</el-button>
-      <el-button type="primary" :loading="saving" @click="save">{{ $t(failed ? 'common.retry' : 'common.confirm') }}</el-button>
+      <el-button :disabled="saving" @click="cancel">{{ $t('common.cancel') }}</el-button>
+      <el-button v-if="form._drawing" :disabled="saving" class="continue-room" @click="save(true)">{{
+        $t('planStudio.continue')
+      }}</el-button>
+      <el-button type="primary" :loading="saving" @click="save()">{{ $t(failed ? 'common.retry' : 'common.confirm') }}</el-button>
     </template>
   </el-dialog>
 </template>
@@ -75,6 +85,7 @@ const props = defineProps({
   houses: { type: Array, default: () => [] },
   rooms: { type: Array, default: () => [] },
   unplaced: { type: Array, default: () => [] },
+  labels: Map,
   scale: { type: Number, default: 100 },
 })
 const emit = defineEmits(['saved', 'resume'])
@@ -94,6 +105,11 @@ const bounds = computed(() => {
     y = Math.min(...ys)
   return [x, y, Math.max(...xs) - x, Math.max(...ys) - y].join(' ')
 })
+const extent = computed(() => {
+  const [, , w, h] = bounds.value.split(' ').map(Number)
+  const metres = (v) => Number((v / props.scale).toFixed(3))
+  return metres(w) + ' × ' + metres(h) + ' m'
+})
 const open = (f) => {
   if (saving.value) return
   form.value = { ...f, _sourceFloor: f.floor }
@@ -104,7 +120,28 @@ const open = (f) => {
 function resume() {
   if (saving.value) return
   visible.value = false
-  emit('resume', outline.value, existingId.value, form.value.name)
+  emit('resume', outline.value, existingId.value, form.value.name, form.value.note)
+}
+function beforeClose(done) {
+  if (saving.value) return
+  if (form.value._drawing) resume()
+  else done()
+}
+async function cancel() {
+  if (saving.value) return
+  if (form.value._drawing) {
+    const confirmed = await ElMessageBox.confirm(t('windowTools.discardOutline'), t('item.editFloorPlan'), {
+      confirmButtonText: t('windowTools.discardDrawing'),
+      cancelButtonText: t('windowTools.keepDrawing'),
+      closeOnClickModal: false,
+      type: 'warning',
+    }).then(
+      () => true,
+      () => false,
+    )
+    if (!confirmed) return
+  }
+  visible.value = false
 }
 function onEnter(e) {
   // 输入法确认候选词时不提交。按住回车也只响应第一次按下。
@@ -112,7 +149,7 @@ function onEnter(e) {
   e.preventDefault()
   if (!e.repeat) save()
 }
-async function save() {
+async function save(again = false) {
   if (saving.value || !visible.value) return
   const { id, houseId, floor, note, _geometry: geometry } = form.value
   const name = form.value.name?.trim()
@@ -150,7 +187,7 @@ async function save() {
       ? await writes.write('drawRoom', { geometry }, existingId.value, { houseId })
       : await writes.write(id ? 'updateRoom' : 'addRoom', payload, id, { houseId })
     visible.value = false
-    emit('saved', { floor, houseId, id: existingId.value || id || saved.id, drawn: !!geometry })
+    emit('saved', { floor, houseId, id: existingId.value || id || saved.id, drawn: !!geometry, again: again ? form.value._tool : null })
   } catch {
     failed.value = true
   } finally {
@@ -221,5 +258,30 @@ defineExpose({ open })
 }
 .room-failure {
   color: var(--el-color-danger);
+}
+:deep(.el-dialog__footer) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+:deep(.el-dialog__footer .el-button + .el-button) {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .room-presets button,
+  .room-summary .el-button,
+  :deep(.el-dialog__footer .el-button) {
+    min-height: 44px;
+  }
+  .room-summary {
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+  .room-summary > div {
+    flex: 1;
+    min-width: 94px;
+  }
 }
 </style>

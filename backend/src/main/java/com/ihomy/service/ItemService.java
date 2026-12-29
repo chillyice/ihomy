@@ -146,6 +146,8 @@ public class ItemService {
         r.setNote(dto.getNote());
         if (dto.getGeometry() != null && !dto.getGeometry().isBlank()) new FloorPlanShape(mapper, dto.getGeometry());
         r.setGeometry(dto.getGeometry());
+        if (dto.getDesign() != null) r.setDesign(RoomDesign.checked(mapper, dto.getDesign(),
+                r.getGeometry(), PlanLevels.scale(mapper, house, r.getFloor())));
         r.setCreatedBy(viewer.userId());
         roomMapper.insert(r);
         return r;
@@ -160,6 +162,10 @@ public class ItemService {
         }
         if (dto.getSortOrder() != null) r.setSortOrder(dto.getSortOrder());
         if (dto.getNote() != null) r.setNote(dto.getNote());
+        if (dto.getDesign() != null) {
+            House house = houseShareService.requireWritable(r.getHouseId(), viewer);
+            r.setDesign(RoomDesign.checked(mapper, dto.getDesign(), r.getGeometry(), PlanLevels.scale(mapper, house, r.getFloor())));
+        }
         // 楼层和轮廓由写服务在经过影响检查后独立处理。
         roomMapper.updateById(r);
     }
@@ -201,7 +207,12 @@ public class ItemService {
         if (delete) detach.set(Item::getRoomId, null);
         itemMapper.update(null, detach);
         if (delete) roomMapper.deleteByIds(ids);
-        else roomMapper.update(null, new LambdaUpdateWrapper<Room>().in(Room::getId, ids).set(Room::getGeometry, null));
+        else {
+            roomMapper.update(null, new LambdaUpdateWrapper<Room>().in(Room::getId, ids)
+                    .set(Room::getGeometry, null).setIncrBy(Room::getMountVersion, 1));
+            for (Room r : rooms) if (r.getDesign() != null) roomMapper.update(null, new LambdaUpdateWrapper<Room>()
+                    .eq(Room::getId, r.getId()).set(Room::getDesign, RoomDesign.review(mapper, r.getDesign())));
+        }
     }
 
     // ---------- 家具 ----------
@@ -293,6 +304,7 @@ public class ItemService {
         f.setY(dto.getY());
         f.setW(dto.getW());
         f.setH(dto.getH());
+        f.setRotation(ItemLocations.rotation(dto.getRotation()));
         f.setNote(dto.getNote());
         f.setCreatedBy(viewer.userId());
         ItemLocations.validatePlacement(mapper, f, f.getRoomId() == null ? null : requireRoom(f.getRoomId()));
@@ -407,6 +419,7 @@ public class ItemService {
         i.setShelfLifeUnit(dto.getShelfLifeUnit());
         i.setCreatedBy(viewer.userId());
         itemMapper.insert(i);
+        ItemLocations.rotatePin(i, target, false);
         return i;
     }
 
@@ -599,7 +612,7 @@ public class ItemService {
         result.put("houseId", h.getId());
         result.put("houseName", h.getName());
         result.put("planVersion", ItemLocations.version(h.getPlanVersion()));
-        result.put("capabilities", List.of("ATOMIC_GEOMETRY", "LEVELS", "PLACEMENT", "LOCATIONS", "UNDO_RESHAPE", "ITEM_REQUEST_V1"));
+        result.put("capabilities", List.of("ATOMIC_GEOMETRY", "LEVELS", "PLACEMENT", "LOCATIONS", "UNDO_RESHAPE", "ITEM_REQUEST_V1", "FACING", "ROOM_DESIGN"));
         result.put("floor", fl);
 
         String imageUrl = null;
@@ -656,7 +669,12 @@ public class ItemService {
                     .or().ne(Item::getVisibility, DictConst.VIS_PRIVATE));
         }
         List<Item> visible = itemMapper.selectList(iq.orderByAsc(Item::getId));
-        for (Item item : visible) if (item.getFurnitureId() != null) item.setRoomId(null);
+        Map<Long, Furniture> byId = new LinkedHashMap<>();
+        for (Furniture f : furnitures) byId.put(f.getId(), f);
+        for (Item item : visible) if (item.getFurnitureId() != null) {
+            item.setRoomId(null);
+            ItemLocations.rotatePin(item, byId.get(item.getFurnitureId()), false);
+        }
         result.put("items", visible);
         return result;
     }
@@ -698,6 +716,7 @@ public class ItemService {
             patch.setY(change.y());
             patch.setW(change.w());
             patch.setH(change.h());
+            patch.setRotation(ItemLocations.rotation(change.rotation()));
             furnitureChanges.add(patch);
         }
 
@@ -727,7 +746,18 @@ public class ItemService {
         Map<Long, Room> before = new LinkedHashMap<>();
         rooms.forEach(r -> before.put(r.getId(), r));
         Map<Long, FloorPlanShape> after = new LinkedHashMap<>();
-        for (Room patch : roomChanges) after.put(patch.getId(), new FloorPlanShape(mapper, patch.getGeometry()));
+        for (Room patch : roomChanges) {
+            FloorPlanShape shape = new FloorPlanShape(mapper, patch.getGeometry());
+            after.put(patch.getId(), shape);
+            Room prior = before.get(patch.getId());
+            if (prior.getDesign() != null) {
+                boolean remapped = prior.getGeometry() == null || mapper.readTree(prior.getGeometry()).size() != shape.edges();
+                if (remapped || !RoomDesign.stillFits(mapper, prior.getDesign(), patch.getGeometry(),
+                        PlanLevels.scale(mapper, house, dto.floor()))) {
+                    patch.setDesign(RoomDesign.review(mapper, prior.getDesign()));
+                }
+            }
+        }
         for (Furniture patch : furnitureChanges) {
             Furniture original = current.get(patch.getId());
             Long targetId = patch.getRoomId() == null ? original.getRoomId() : patch.getRoomId();
@@ -861,6 +891,8 @@ public class ItemService {
         retained.setName(dto.targets().getFirst().name().trim());
         retained.setNote(dto.targets().getFirst().note());
         retained.setGeometry(dto.targets().getFirst().geometry());
+        retained.setDesign(RoomDesign.review(mapper, first.getDesign()));
+        retained.setMountVersion(ItemLocations.version(first.getMountVersion()) + 1);
         roomMapper.updateById(retained);
         List<Long> targetIds = new ArrayList<>();
         targetIds.add(first.getId());
@@ -951,11 +983,13 @@ public class ItemService {
         Room target = placementTarget(f, dto.getRoomId() != null ? dto.getRoomId() : f.getRoomId(), viewer);
         f.setRoomId(target.getId());
         f.setX(dto.getX()); f.setY(dto.getY()); f.setW(dto.getW()); f.setH(dto.getH());
+        if (dto.getRotation() != null) f.setRotation(ItemLocations.rotation(dto.getRotation()));
         if (FloorPlanShape.center(f) == null) throw new BizException(ResultCode.BAD_REQUEST, "请先选择摆放位置");
         ItemLocations.validatePlacement(mapper, f, target);
         furnitureMapper.update(null, new LambdaUpdateWrapper<Furniture>().eq(Furniture::getId, id)
                 .set(Furniture::getX, f.getX()).set(Furniture::getY, f.getY())
                 .set(Furniture::getW, f.getW()).set(Furniture::getH, f.getH())
+                .set(dto.getRotation() != null, Furniture::getRotation, f.getRotation())
                 .set(Furniture::getRoomId, f.getRoomId()));
     }
 

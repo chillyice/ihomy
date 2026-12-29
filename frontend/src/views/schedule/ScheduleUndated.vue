@@ -5,7 +5,7 @@
     <div class="section-label">{{ $t('schedule.undatedCount', { n: items.length }) }}</div>
     <div class="u-list">
       <div v-for="p in items" :key="p.kind + '-' + p.id" class="u-row" :class="{ done: p.done }">
-        <el-checkbox :model-value="!!p.done" @change="$emit('toggle', p)" />
+        <el-checkbox :aria-label="p.title" :model-value="!!p.done" @change="$emit('toggle', p)" />
         <span class="u-title">{{ p.title }}</span>
         <span v-if="p.kind === 'PLAN_TASK'" class="u-plan">{{ $t('schedule.undatedPlan', { name: p.planTitle || '' }) }}</span>
         <span v-else class="u-meta">{{ $t('schedule.createdAt', { date: p.createdAt || '—' }) }}</span>
@@ -14,17 +14,17 @@
             $t('schedule.arrange')
           }}</el-button>
           <el-tooltip v-if="p.kind === 'PLAN_TASK'" :content="$t('schedule.viewPlan')" placement="top" :show-after="300">
-            <el-button size="small" text @click="$emit('open-plan', p)"
+            <el-button :aria-label="$t('schedule.viewPlan')" size="small" text @click="$emit('open-plan', p)"
               ><el-icon><View /></el-icon
             ></el-button>
           </el-tooltip>
           <el-tooltip v-if="p.kind !== 'PLAN_TASK'" :content="$t('common.edit')" placement="top" :show-after="300">
-            <el-button size="small" text @click="$emit('edit', p)"
+            <el-button :aria-label="$t('common.edit')" size="small" text @click="$emit('edit', p)"
               ><el-icon><Edit /></el-icon
             ></el-button>
           </el-tooltip>
           <el-tooltip :content="$t('common.delete')" placement="top" :show-after="300">
-            <el-button size="small" text type="danger" @click="$emit('delete', p)"
+            <el-button :aria-label="$t('common.delete')" size="small" text type="danger" @click="$emit('delete', p)"
               ><el-icon><Delete /></el-icon
             ></el-button>
           </el-tooltip>
@@ -98,6 +98,18 @@ defineEmits(['arrange', 'edit', 'delete', 'toggle', 'open-plan'])
   .u-actions {
     width: 100%;
     justify-content: flex-end;
+  }
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  .u-actions :deep(.el-button),
+  .u-row :deep(.el-checkbox) {
+    min-height: 44px;
+    min-width: 44px;
+    justify-content: center;
+    margin: 0;
+  }
+  .u-row {
+    flex-wrap: wrap;
   }
 }
 </style>

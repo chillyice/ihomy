@@ -4,10 +4,16 @@
     <div v-if="showDoorSign" class="m-door-sign">
       <FamilyCoverBanner :family="appStore.family" />
     </div>
-    <h2 v-if="isWarm" class="feed-heading">
-      {{ $t('home.familyFeed') }}
-      <span v-if="holiday" class="feed-greeting">{{ $t('warm.holiday.' + holiday) }}</span>
-    </h2>
+    <div class="feed-head">
+      <h2 class="feed-heading">
+        {{ $t('home.familyFeed') }}
+        <span v-if="holiday" class="feed-greeting">{{ $t('warm.holiday.' + holiday) }}</span>
+      </h2>
+      <SearchTrigger compact />
+      <button type="button" class="feed-directory" @click="$emit('show-all')">
+        <el-icon aria-hidden="true"><Grid /></el-icon>{{ $t('mobile.allFeatures') }}
+      </button>
+    </div>
     <!-- 顶部筛选栏 -->
     <div class="filter-bar">
       <div v-horizontal-wheel class="filter-scroll">
@@ -89,6 +95,8 @@ import { useI18n } from 'vue-i18n'
 import { useUserStore } from '@/stores/user'
 import { useAppStore } from '@/stores/app'
 import { useThemeStore } from '@/stores/theme'
+import { Grid } from '@element-plus/icons-vue'
+import SearchTrigger from '@/components/SearchTrigger.vue'
 import FamilyCoverBanner from '@/components/FamilyCoverBanner.vue'
 import { useHomeFeed } from '@/composables/useHomeFeed'
 import { feedPath, feedTypeLabel as feedTypeLabelOf, feedSummary as feedSummaryOf } from '@/utils/feed'
@@ -100,6 +108,7 @@ import { cardPaper } from '@/utils/warmMaterials'
 import { WARM_HOLIDAY_KEY } from '@/composables/useWarmHoliday'
 import { useWarmOrnaments } from '@/composables/useWarmOrnaments'
 
+defineEmits(['show-all'])
 const router = useRouter()
 const userStore = useUserStore()
 const appStore = useAppStore()
@@ -195,8 +204,8 @@ watch(
 
 .filter-scroll {
   display: flex;
-  gap: 22px;
-  padding: 12px 20px;
+  gap: 12px;
+  padding: 0 var(--phone-gutter, 12px);
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
@@ -211,7 +220,9 @@ watch(
   flex-shrink: 0;
   position: relative;
   padding: 4px 0;
-  font-size: 15px;
+  min-width: 44px;
+  min-height: 36px;
+  font-size: 0.9375rem;
   color: var(--color-text-secondary, #8a8378);
   background: transparent;
   cursor: pointer;
@@ -261,9 +272,30 @@ html.dark .filter-chip::after {
 .warm-feed {
   display: flow-root;
 }
+.feed-head {
+  display: flex;
+  align-items: center;
+  padding: 6px var(--phone-gutter, 12px) 4px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.feed-directory {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px;
+  min-height: 36px;
+  background: none;
+  border: 0;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--leaf-ink);
+  cursor: pointer;
+}
 .feed-heading {
-  margin: 18px 16px 8px;
-  font-size: 17px;
+  margin: 0 auto 0 0;
+  font-size: 1.125rem;
   line-height: 1.4;
   color: var(--color-text);
 }
@@ -271,10 +303,6 @@ html.dark .filter-chip::after {
   gap: 8px;
   padding: 0 var(--phone-gutter, 12px);
   mask-image: linear-gradient(to right, transparent, black 8px, black calc(100% - 8px), transparent);
-}
-.warm-feed .filter-chip {
-  min-width: 44px;
-  min-height: 36px;
 }
 .warm-feed .filter-chip::after {
   bottom: 4px;
@@ -345,12 +373,15 @@ html.dark .feed-card {
 
 .feed-card-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 10px;
 }
 .feed-author {
-  font-size: 14px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  font-size: 0.9375rem;
   font-weight: 500;
   color: var(--color-text-primary, #333);
 }
@@ -358,7 +389,7 @@ html.dark .feed-author {
   color: #e8dcc8;
 }
 .feed-type-tag {
-  font-size: 11px;
+  font-size: 0.8125rem;
   padding: 2px 8px;
   border-radius: 6px;
   background: rgba(184, 140, 110, 0.1);
@@ -370,7 +401,7 @@ html.dark .feed-type-tag {
 }
 .feed-time {
   margin-left: auto;
-  font-size: 12px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary, #999);
 }
 
@@ -413,7 +444,8 @@ html.dark .feed-type-tag {
   min-width: 0;
 }
 .feed-title {
-  font-size: 15px;
+  font-size: 1rem;
+  line-height: 1.45;
   font-weight: 600;
   margin-bottom: 4px;
   color: var(--color-text-primary, #333);
@@ -426,15 +458,23 @@ html.dark .feed-title {
   color: #e8dcc8;
 }
 .feed-summary {
-  font-size: 13px;
-  color: var(--color-text-secondary, #666);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  color: var(--color-text);
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-html.dark .feed-summary {
-  color: #aaa;
+@media (max-width: 23rem) {
+  .feed-card-body {
+    flex-direction: column;
+  }
+  .feed-title,
+  .feed-summary {
+    -webkit-line-clamp: unset;
+  }
 }
 
 .feed-empty {

@@ -259,6 +259,12 @@ fun AiPlaygroundScreen(
     onOpenWeb: (String, String) -> Unit,
     initialAnchor: String? = null,
 ) {
+    var lab by remember { mutableStateOf(initialAnchor != null) }
+    if (!lab) {
+        AiWorkspace(onBack) { lab = true }
+        return
+    }
+    androidx.activity.compose.BackHandler(enabled = initialAnchor == null) { lab = false }
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
     val context = LocalContext.current

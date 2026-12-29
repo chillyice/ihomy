@@ -314,7 +314,20 @@ public class AiService {
         }
     }
 
+    Map<String,Object> privatePicture(Long familyId, FamilyAiConfigService.AiConfig config, String prompt, String source) {
+        var dto = new AiImageDTO();
+        dto.setPrompt(prompt);
+        dto.setN(1);
+        dto.setSize("1920x1920");
+        if (source != null) dto.setImageUrls(List.of(source));
+        return doImages(familyId,AiConst.FEATURE_IMAGE,config,dto,false).getFirst();
+    }
+
     private List<Map<String, Object>> doImages(Long familyId, String featureCode, FamilyAiConfigService.AiConfig c, AiImageDTO dto) {
+        return doImages(familyId,featureCode,c,dto,true);
+    }
+
+    private List<Map<String, Object>> doImages(Long familyId, String featureCode, FamilyAiConfigService.AiConfig c, AiImageDTO dto, boolean allowRetry) {
         if (c == null || !notBlank(c.baseUrl()) || !notBlank(c.apiKey()) || !notBlank(c.model())) {
             throw new BizException(ResultCode.BAD_REQUEST, "AI 图片生成未配置,请家长在设置-家庭 AI 配置中填写");
         }
@@ -381,7 +394,7 @@ public class AiService {
             ThirdPartyHttp.Resp resp = ThirdPartyHttp.request("ai", "POST", url, headers,
                     mapper.writeValueAsBytes(body), c.timeoutMs());
             // 个别端点不支持 response_format,400 且报文提到该字段时去掉重试一次
-            if (resp.status() == 400 && resp.body() != null && resp.body().contains("response_format")) {
+            if (allowRetry && resp.status() == 400 && resp.body() != null && resp.body().contains("response_format")) {
                 body.remove("response_format");
                 requireConsent(familyId, featureCode, c);
                 resp = ThirdPartyHttp.request("ai", "POST", url, headers,
@@ -617,7 +630,7 @@ public class AiService {
     }
 
     /** 密钥支持 ENC(...) 密文(盐值 sys_parameter.aes-salt) */
-    private String decryptIfEnc(String value) {
+    String decryptIfEnc(String value) {
         String v = value == null ? "" : value.trim();
         if (v.startsWith("ENC(") && v.endsWith(")")) {
             return parameterService.decrypt(v);
@@ -626,7 +639,7 @@ public class AiService {
     }
 
     /** 记录 AI 调用日志(report_ai):同步落库,失败不影响主流程(同 QWeatherProvider.logCall 套路)。 */
-    private void logCall(Long familyId, String featureCode, FamilyAiConfigService.AiConfig c,
+    void logCall(Long familyId, String featureCode, FamilyAiConfigService.AiConfig c,
                          String status, int costMs, String errorMsg) {
         try {
             AiLog entry = new AiLog();

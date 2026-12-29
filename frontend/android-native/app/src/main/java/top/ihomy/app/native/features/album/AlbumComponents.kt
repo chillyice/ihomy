@@ -8,10 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -25,6 +23,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -134,11 +133,13 @@ private fun ViewToggleButton(active: Boolean, title: String, listIcon: Boolean, 
     val tint = if (active) palette.brand else palette.text2
     Box(
         modifier = Modifier
-            .height(28.dp)
-            .width(32.dp)
+            .size(48.dp)
             .clip(shape)
             .background(if (active) palette.brand.copy(alpha = 0.12f) else Color.Transparent)
-            .semantics { contentDescription = title }
+            .semantics {
+                contentDescription = title
+                selected = active
+            }
             .epClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

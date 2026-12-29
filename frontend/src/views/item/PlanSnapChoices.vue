@@ -19,7 +19,13 @@
           :class="{ chosen: room.id === active.id }"
           :points="room.poly.map((p) => project(p).join(',')).join(' ')"
         />
-        <circle v-for="(opt, i) in choice.options" :key="i" :cx="project(opt.point)[0]" :cy="project(opt.point)[1]" r="4" />
+        <circle
+          v-for="(opt, i) in choice.objects ? [] : choice.options"
+          :key="i"
+          :cx="project(opt.point)[0]"
+          :cy="project(opt.point)[1]"
+          r="4"
+        />
         <g :transform="'translate(' + project(active.point).join(',') + ')'">
           <circle r="10" class="selected" />
           <text y="4">{{ index + 1 }}</text>
@@ -37,8 +43,10 @@
         >
           <span>{{ i + 1 }}</span>
           <div>
-            {{ opt.name
-            }}<small>{{ $t(opt.kind === 'edge' ? 'windowTools.edgeNumber' : 'windowTools.pointNumber', { n: opt.index + 1 }) }}</small>
+            {{ opt.name }}<small v-if="choice.objects">{{ opt.hint }}</small
+            ><small v-else>{{
+              $t(opt.kind === 'edge' ? 'windowTools.edgeNumber' : 'windowTools.pointNumber', { n: opt.index + 1 })
+            }}</small>
           </div>
         </button>
         <button v-if="!choice.selecting" type="button" @click="$emit('choose', null)">{{ $t('windowTools.rawPoint') }}</button>
@@ -53,14 +61,21 @@ import { useI18n } from 'vue-i18n'
 const { t } = useI18n()
 const props = defineProps({ choice: { type: Object, required: true }, rooms: { type: Array, required: true } })
 defineEmits(['choose', 'cancel'])
-const heading = computed(() => t(props.choice.selecting ? 'windowTools.pickFeature' : 'windowTools.snapChoice'))
+const heading = computed(() =>
+  t(props.choice.objects ? 'planStudio.pickOverlap' : props.choice.selecting ? 'windowTools.pickFeature' : 'windowTools.snapChoice'),
+)
 const index = ref(0)
 const active = computed(() => props.choice.options[index.value] || props.choice.options[0])
-const candidates = computed(() => props.rooms.filter((r) => props.choice.options.some((o) => o.id === r.id)))
+const candidates = computed(() =>
+  props.choice.objects
+    ? [...props.choice.options.filter((o) => o !== active.value), active.value]
+    : props.rooms.filter((r) => props.choice.options.some((o) => o.id === r.id)),
+)
 const project = (p) => [60 + (p.x - props.choice.origin.x) * props.choice.k, 60 + (p.y - props.choice.origin.y) * props.choice.k]
 </script>
 <style scoped>
 .snap-choices {
+  z-index: var(--z-content);
   position: absolute;
   inset: 8px 8px auto auto;
   max-height: calc(100% - 16px);

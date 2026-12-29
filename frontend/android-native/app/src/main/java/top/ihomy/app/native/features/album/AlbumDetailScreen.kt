@@ -5,6 +5,8 @@
 
 package top.ihomy.app.nativeclient.features.album
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -258,7 +260,7 @@ internal fun AlbumDetailContent(
     }
 
     fun enterSelectWithPhoto(p: PhotoRow) {
-        if (!device.isPhone || readOnly || selectMode) return
+        if (!loggedIn || readOnly || selectMode) return
         selectedPhotoIds.clear()
         selectedPhotoIds.add(p.id)
         selectedChildIds.clear()
@@ -751,11 +753,16 @@ internal fun AlbumDetailContent(
         onPhotoKeyHandled()
     }
 
+    val scroll = rememberScrollState()
+    val positions = rememberPhotoPositions(
+        albumId, photos, photoView, scroll,
+        if (inline && !sharedView && !sharedMode) LocalAlbumBrowse.current?.photo else null,
+    )
     Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .then(
                     when {
                         inline -> Modifier
@@ -769,7 +776,7 @@ internal fun AlbumDetailContent(
                 modifier = if (!inline && device.isTablet) {
                     Modifier.widthIn(max = 1100.dp).fillMaxWidth()
                 } else {
-                    Modifier.fillMaxWidth()
+                    Modifier.fillMaxWidth().then(positions?.content ?: Modifier)
                 },
             ) {
                 if (!inline && !device.isPhone && !palette.isWarm) {
@@ -847,7 +854,11 @@ internal fun AlbumDetailContent(
                         }
                     }
 
-                    val headerActions: @Composable () -> Unit = {
+                    val headerActions: @Composable (Dp) -> Unit = { available ->
+                        val compact = device.isPhone || available < 680.dp
+                        val canCopyLink = albumVis == "PUBLIC" && !album.shareToken.isNullOrBlank()
+                        val captureAllowed = canCapture && loggedIn && !isMapped && !readOnly
+                        val cameraInMenu = captureAllowed && available < (if (paneActions != null) 560.dp else 354.dp)
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(if (device.isPhone) 6.dp else 8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -863,12 +874,14 @@ internal fun AlbumDetailContent(
                                     modifier = Modifier.padding(end = 4.dp, top = 4.dp),
                                 )
                                 EpButton(
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     text = AlbumText.SELECT_ALL,
                                     onClick = { selectAllPhotos() },
                                     small = device.isPhone,
                                     enabled = !batchDeleting && !moveMoving,
                                 )
                                 EpButton(
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     text = AlbumText.CANCEL_SELECT,
                                     onClick = { toggleSelect() },
                                     small = device.isPhone,
@@ -876,6 +889,7 @@ internal fun AlbumDetailContent(
                                 )
                                 if (!isMapped && !readOnly) {
                                     EpButton(
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         text = AlbumText.MOVE_SELECTED,
                                         onClick = { openMoveDialog() },
                                         small = device.isPhone,
@@ -885,6 +899,7 @@ internal fun AlbumDetailContent(
                                 }
                                 if (aiAvailable && !isMapped && !readOnly) {
                                     EpButton(
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         text = AlbumText.AI_CAPTION_SELECTED,
                                         onClick = { runAiCaptionBatch() },
                                         small = device.isPhone,
@@ -893,6 +908,7 @@ internal fun AlbumDetailContent(
                                     )
                                 }
                                 EpButton(
+                                    modifier = Modifier.heightIn(min = 48.dp),
                                     text = AlbumText.DELETE_SELECTED,
                                     onClick = { batchConfirmVisible = true },
                                     kind = EpButtonKind.Danger,
@@ -925,34 +941,39 @@ internal fun AlbumDetailContent(
                                 }
                                 if (isMapped && isOwner && !sharedView && !sharedMode) {
                                     EpButton(
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         text = AlbumText.REFRESH,
                                         onClick = { refreshMapped() },
                                         small = device.isPhone,
                                         loading = refreshing,
                                     )
                                 }
-                                if (!device.isPhone) {
+                                if (!compact) {
                                     if (canManageAlbum) {
                                         EpButton(
+                                            modifier = Modifier.heightIn(min = 48.dp),
                                             text = AlbumText.SET_COVER,
                                             onClick = { coverPicker.launch("image/*") },
                                         )
                                     }
                                     if (canManageAlbum && ((photos.isNotEmpty() && !isMapped) || children.isNotEmpty())) {
                                         EpButton(
+                                            modifier = Modifier.heightIn(min = 48.dp),
                                             text = AlbumText.SELECT,
                                             onClick = { toggleSelect() },
                                         )
                                     }
-                                    if (albumVis == "PUBLIC" && !album.shareToken.isNullOrBlank()) {
+                                    if (canCopyLink) {
                                         EpButton(
+                                            modifier = Modifier.heightIn(min = 48.dp),
                                             text = AlbumText.SHARE,
                                             onClick = { copyAlbumShare() },
                                         )
                                     }
-                                } else {
+                                } else if (canManageAlbum || canCopyLink || cameraInMenu) {
                                     Box {
                                         EpButton(
+                                            modifier = Modifier.heightIn(min = 48.dp),
                                             text = AlbumText.MORE,
                                             onClick = { moreMenuOpen = true },
                                             small = true,
@@ -979,7 +1000,17 @@ internal fun AlbumDetailContent(
                                                     },
                                                 )
                                             }
-                                            if (albumVis == "PUBLIC" && !album.shareToken.isNullOrBlank()) {
+                                            if (cameraInMenu) {
+                                                DropdownMenuItem(
+                                                    text = { Text(AlbumText.TAKE_PHOTO, fontSize = 13.sp) },
+                                                    enabled = !capturing,
+                                                    onClick = {
+                                                        moreMenuOpen = false
+                                                        launchCapture()
+                                                    },
+                                                )
+                                            }
+                                            if (canCopyLink) {
                                                 DropdownMenuItem(
                                                     text = { Text(AlbumText.SHARE, fontSize = 13.sp) },
                                                     onClick = {
@@ -993,6 +1024,7 @@ internal fun AlbumDetailContent(
                                 }
                                 if (loggedIn && !isMapped && !readOnly) {
                                     EpButton(
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         text = AlbumText.UPLOAD_PHOTOS,
                                         onClick = { photoPicker.launch(arrayOf("image/*", "video/*")) },
                                         kind = EpButtonKind.Primary,
@@ -1000,8 +1032,9 @@ internal fun AlbumDetailContent(
                                         loading = uploading,
                                     )
                                 }
-                                if (canCapture && loggedIn && !isMapped && !readOnly) {
+                                if (captureAllowed && !cameraInMenu) {
                                     EpButton(
+                                        modifier = Modifier.heightIn(min = 48.dp),
                                         text = AlbumText.TAKE_PHOTO,
                                         onClick = { launchCapture() },
                                         small = device.isPhone,
@@ -1021,23 +1054,24 @@ internal fun AlbumDetailContent(
                         ),
                     ) {
                         BoxWithConstraints(Modifier.fillMaxWidth()) {
-                            if (device.isPhone || maxWidth < 680.dp || selectMode) {
+                            val panelWidth = maxWidth
+                            if (device.isPhone || panelWidth < 740.dp || selectMode) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
                                     headerInfo()
-                                    headerActions()
+                                    headerActions(panelWidth)
                                 }
                             } else {
-                                val actionWidth = maxWidth - 180.dp
+                                val actionWidth = panelWidth - 180.dp
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                                 ) {
                                     Box(modifier = Modifier.weight(1f)) { headerInfo() }
-                                    Box(Modifier.widthIn(max = actionWidth)) { headerActions() }
+                                    Box(Modifier.widthIn(max = actionWidth)) { headerActions(actionWidth) }
                                 }
                             }
                         }
@@ -1088,14 +1122,20 @@ internal fun AlbumDetailContent(
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 photos.forEach { p ->
                                     DetailPhotoListRow(
+                                        modifier = positions?.item(p.id) ?: Modifier,
                                         photo = p,
                                         selected = selectMode && p.id in selectedPhotoIds,
                                         selectMode = selectMode,
                                         canManage = !selectMode && canManagePhoto(p),
-                                        canLongPress = device.isPhone && !readOnly,
+                                        aiAvailable = aiAvailable,
+                                        canSharePhotos = canSharePhotos,
+                                        canLongPress = loggedIn && !readOnly,
                                         onClick = { openPhoto(p) },
                                         onLongClick = { enterSelectWithPhoto(p) },
                                         onTogglePick = { togglePickPhoto(p.id) },
+                                        onEditNote = { openDesc(p) },
+                                        onAiCaption = { openAiCaption(p) },
+                                        onShare = { openPhotoAudience(p) },
                                         onDelete = { askDeletePhoto(p) },
                                     )
                                 }
@@ -1103,6 +1143,7 @@ internal fun AlbumDetailContent(
                         } else if (photos.isNotEmpty()) {
                             val cardContent: @Composable (PhotoRow) -> Unit = { p ->
                                 DetailPhotoGridCard(
+                                    modifier = positions?.item(p.id) ?: Modifier,
                                     photo = p,
                                     albumName = displayName,
                                     selected = selectMode && p.id in selectedPhotoIds,
@@ -1110,7 +1151,7 @@ internal fun AlbumDetailContent(
                                     canManage = canManagePhoto(p),
                                     aiAvailable = aiAvailable,
                                     canSharePhotos = canSharePhotos,
-                                    canLongPress = device.isPhone && !readOnly,
+                                    canLongPress = loggedIn && !readOnly,
                                     onClick = { openPhoto(p) },
                                     onLongClick = { enterSelectWithPhoto(p) },
                                     onEditNote = { openDesc(p) },
@@ -1541,10 +1582,16 @@ private fun DetailChildListRow(
 
 @Composable
 private fun DetailPhotoListRow(
+    modifier: Modifier,
     photo: PhotoRow,
     selected: Boolean,
     selectMode: Boolean,
     canManage: Boolean,
+    aiAvailable: Boolean,
+    canSharePhotos: Boolean,
+    onEditNote: () -> Unit,
+    onAiCaption: () -> Unit,
+    onShare: () -> Unit,
     canLongPress: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -1564,7 +1611,7 @@ private fun DetailPhotoListRow(
         append(if (taken.isNotBlank()) taken else photo.location.orEmpty())
     }
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clip(shape)
             .background(if (selected) palette.leafWash else palette.card, shape)
@@ -1635,19 +1682,75 @@ private fun DetailPhotoListRow(
             }
         }
         if (canManage) {
+            PhotoActions(aiAvailable, canSharePhotos, onEditNote, onAiCaption, onShare, onDelete)
+        }
+    }
+}
+
+@Composable
+private fun PhotoActions(
+    aiAvailable: Boolean,
+    canSharePhotos: Boolean,
+    onEditNote: () -> Unit,
+    onAiCaption: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
+    overPhoto: Boolean = false,
+) {
+    val palette = LocalPalette.current
+    var menuOpen by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier.size(48.dp)
+                .semantics { contentDescription = "更多操作" }
+                .epClickable { menuOpen = true },
+            contentAlignment = Alignment.Center,
+        ) {
             Box(
-                modifier = Modifier
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .epClickable { onDelete() },
+                modifier = Modifier.size(28.dp).clip(CircleShape)
+                    .background(if (overPhoto) Color.Black.copy(alpha = 0.6f) else palette.card),
                 contentAlignment = Alignment.Center,
             ) {
-                EpGlyphIcon(
-                    glyph = EpGlyph.Delete,
-                    tint = if (palette.isWarm) palette.danger else Color(0xFFB96058),
-                    size = 16.dp,
+                Text("⋯", color = if (overPhoto) Color.White else palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(AlbumText.EDIT_NOTE, fontSize = 15.sp) },
+                onClick = {
+                    menuOpen = false
+                    onEditNote()
+                },
+            )
+            if (aiAvailable) {
+                DropdownMenuItem(
+                    text = { Text(AlbumText.AI_CAPTION, fontSize = 15.sp) },
+                    onClick = {
+                        menuOpen = false
+                        onAiCaption()
+                    },
                 )
             }
+            if (canSharePhotos) {
+                DropdownMenuItem(
+                    text = { Text(AlbumText.SHARE, fontSize = 15.sp) },
+                    onClick = {
+                        menuOpen = false
+                        onShare()
+                    },
+                )
+            }
+            DropdownMenuItem(
+                text = { Text(AlbumText.DELETE, color = palette.danger, fontSize = 15.sp) },
+                onClick = {
+                    menuOpen = false
+                    onDelete()
+                },
+            )
         }
     }
 }
@@ -1656,6 +1759,7 @@ private fun DetailPhotoListRow(
 
 @Composable
 private fun DetailPhotoGridCard(
+    modifier: Modifier,
     photo: PhotoRow,
     albumName: String,
     selected: Boolean,
@@ -1677,7 +1781,7 @@ private fun DetailPhotoGridCard(
     val alt = photo.title?.takeIf { it.isNotBlank() }
         ?: photo.description?.takeIf { it.isNotBlank() }
         ?: albumName
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1720,61 +1824,10 @@ private fun DetailPhotoGridCard(
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                 )
             } else if (canManage) {
-                var menuOpen by remember { mutableStateOf(false) }
-                Box(modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.45f))
-                            .epClickable { menuOpen = true },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = "⋯",
-                            color = Color.White,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    DropdownMenu(
-                        expanded = menuOpen,
-                        onDismissRequest = { menuOpen = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(AlbumText.EDIT_NOTE, fontSize = 13.sp) },
-                            onClick = {
-                                menuOpen = false
-                                onEditNote()
-                            },
-                        )
-                        if (aiAvailable) {
-                            DropdownMenuItem(
-                                text = { Text(AlbumText.AI_CAPTION, fontSize = 13.sp) },
-                                onClick = {
-                                    menuOpen = false
-                                    onAiCaption()
-                                },
-                            )
-                        }
-                        if (canSharePhotos) {
-                            DropdownMenuItem(
-                                text = { Text(AlbumText.SHARE, fontSize = 13.sp) },
-                                onClick = {
-                                    menuOpen = false
-                                    onShare()
-                                },
-                            )
-                        }
-                        DropdownMenuItem(
-                            text = { Text(AlbumText.DELETE, color = palette.danger, fontSize = 13.sp) },
-                            onClick = {
-                                menuOpen = false
-                                onDelete()
-                            },
-                        )
-                    }
-                }
+                PhotoActions(
+                    aiAvailable, canSharePhotos, onEditNote, onAiCaption, onShare, onDelete,
+                    modifier = Modifier.align(Alignment.TopStart), overPhoto = true,
+                )
             }
         }
         photo.title?.takeIf { it.isNotBlank() }?.let { title ->

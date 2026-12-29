@@ -7,7 +7,7 @@
         <span class="pp-title" :title="name">{{ name }}</span>
         <span v-if="meta" class="pp-meta">{{ meta }}</span>
       </div>
-      <el-tooltip :content="$t('common.close')" placement="top" :show-after="300">
+      <el-tooltip :trigger-keys="[]" :content="$t('common.close')" placement="top" :show-after="300">
         <el-button text size="small" :aria-label="$t('common.close')" @click="$emit('close')">
           <el-icon><Close /></el-icon>
         </el-button>
@@ -49,26 +49,29 @@ defineEmits(['close'])
   border-bottom: 1px solid var(--color-border);
   margin-bottom: 10px;
 }
+.pp-head .el-button {
+  flex: none;
+  align-self: flex-start;
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 16px;
+}
 .pp-text {
   display: flex;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 .pp-title {
-  font-size: 13px;
+  font-size: 0.9375rem;
   font-weight: 600;
   color: var(--color-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pp-meta {
-  font-size: 12px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .pp-body {
   min-height: 160px;

@@ -47,8 +47,10 @@ struct HTTPClient: Sendable {
         try await send(method: "GET", path: path, query: query, body: nil, token: token)
     }
 
-    func post<T: Decodable, B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B, token: String? = nil) async throws -> T {
-        try await send(method: "POST", path: path, query: query, body: try JSONEncoder().encode(body), token: token)
+    func post<T: Decodable, B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B,
+                                          token: String? = nil, idempotencyKey: String? = nil) async throws -> T {
+        try await send(method: "POST", path: path, query: query, body: try JSONEncoder().encode(body),
+                       token: token, idempotencyKey: idempotencyKey)
     }
 
     func put<T: Decodable, B: Encodable>(_ path: String, query: [URLQueryItem] = [], body: B, token: String? = nil) async throws -> T {
@@ -167,8 +169,10 @@ struct HTTPClient: Sendable {
         return data
     }
 
-    private func send<T: Decodable>(method: String, path: String, query: [URLQueryItem] = [], body: Data?, token: String?) async throws -> T {
-        let request = try makeRequest(method: method, path: path, query: query, body: body, token: token)
+    private func send<T: Decodable>(method: String, path: String, query: [URLQueryItem] = [],
+                                    body: Data?, token: String?, idempotencyKey: String? = nil) async throws -> T {
+        var request = try makeRequest(method: method, path: path, query: query, body: body, token: token)
+        if let idempotencyKey { request.setValue(idempotencyKey, forHTTPHeaderField: "Idempotency-Key") }
         return try await execute(request)
     }
 

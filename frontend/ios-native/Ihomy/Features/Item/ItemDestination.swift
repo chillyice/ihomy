@@ -2,12 +2,8 @@ import SwiftUI
 
 extension ItemStore {
     func destinationLabel(_ room: ItemRoom?, _ f: ItemFurniture? = nil) -> String {
-        if let room {
-            let home = houses.first { $0.id == room.houseId }?.displayName
-            return [home, "\(room.floorValue)F", room.displayName, f?.displayName].compactMap { $0 }.joined(separator: " › ")
-        }
-        if let f { return "家具库 › \(f.displayName)" }
-        return "仅文字位置"
+        let home = houses.first { $0.id == room?.houseId }?.displayName
+        return ItemDestinationChoice.label(home: home,room: room,cabinet: f)
     }
 }
 
@@ -20,15 +16,12 @@ struct ItemDestination: View {
     let select: (Int64?, Int64?) -> Void
     @State private var keyword = ""
     @State private var opened = false
-    private var selected: String {
-        let f = store.allFurnitures.first { $0.id == furniture }
-        let r = store.allRooms.first { $0.id == (f == nil ? room : f?.roomId) }
-        return store.destinationLabel(r, f)
-    }
-
     private func match(_ label: String) -> Bool { keyword.isEmpty || label.localizedCaseInsensitiveContains(keyword) }
 
     var body: some View {
+        let options = ItemDestinationChoice.choices(store.houses,store.allRooms,store.allFurnitures,
+                                                   owner: family, family: store.env.session.user?.familyId)
+        let selected = options.first { furniture == nil ? ($0.cabinet == nil && $0.room == room) : $0.cabinet == furniture }?.title ?? "待核对位置"
         VStack(alignment: .leading, spacing: 8) {
             Button {
                 opened.toggle()
@@ -43,32 +36,19 @@ struct ItemDestination: View {
                 TextField("筛选房屋、房间或家具", text: $keyword).itemInputBox()
                 ScrollView {
                     LazyVStack(alignment: .leading) {
-                        if family == nil || family == store.env.session.user?.familyId { choice(nil, nil) }
-                        ForEach(store.allRooms) { r in
-                            if family == nil || family == r.familyId { choice(r, nil) }
-                        }
-                        ForEach(store.allFurnitures) { f in
-                            if family == nil || family == f.familyId {
-                                choice(store.allRooms.first { $0.id == f.roomId }, f)
+                        ForEach(options.filter { match($0.title) }) { row in
+                            Button {
+                                select(row.room, row.cabinet)
+                                opened = false
+                                keyword = ""
+                            } label: {
+                                Label(row.title, systemImage: row.cabinet == nil ? "house" : "cabinet")
+                                    .font(.subheadline).multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             }
                         }
                     }
                 }.frame(maxHeight: 206)
-            }
-        }
-    }
-
-    @ViewBuilder private func choice(_ r: ItemRoom?, _ f: ItemFurniture?) -> some View {
-        let label = store.destinationLabel(r, f)
-        if match(label) {
-            Button {
-                select(r?.id, f?.id)
-                opened = false
-                keyword = ""
-            } label: {
-                Label(label, systemImage: f == nil ? "house" : "cabinet")
-                    .font(.subheadline).multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
         }
     }

@@ -56,12 +56,16 @@ describe('normalizeMobileTabs', () => {
     expect(out).toEqual(['home', 'more', 'album', 'capture', 'me'])
   })
 
-  it('旧默认迁移到新顺序，定制过的第 3、4 格保留', () => {
+  it('旧默认迁移，主动配置相同顺序也能保存，首页和我的始终固定', () => {
     expect(DEFAULT_MOBILE_TABS).toEqual(['home', 'more', 'capture', 'album', 'me'])
-    expect(normalizeMobileTabs(['home', 'album', 'capture', 'plan', 'me'], valid)).toEqual(DEFAULT_MOBILE_TABS)
+    const legacy = ['home', 'album', 'capture', 'plan', 'me']
+    expect(parseMobileTabs(JSON.stringify(legacy))).toEqual(DEFAULT_MOBILE_TABS)
+    expect(normalizeMobileTabs(parseMobileTabs(serializeMobileTabs(legacy)), valid)).toEqual(legacy)
+    const custom = ['home', 'blog', 'capture', 'album', 'me']
+    expect(normalizeMobileTabs(parseMobileTabs(serializeMobileTabs(custom)), valid)).toEqual(custom)
     const old = ['blog', 'album', 'blog', 'plan', 'capture']
-    expect(normalizeMobileTabs(old, valid)).toEqual(['home', 'more', 'blog', 'plan', 'me'])
-    expect(normalizeMobileTabs(['me', 'blog', 'home', 'more', 'plan'], valid)).toEqual(DEFAULT_MOBILE_TABS)
+    expect(normalizeMobileTabs(old, valid)).toEqual(['home', 'album', 'blog', 'plan', 'me'])
+    expect(normalizeMobileTabs(['me', 'blog', 'home', 'more', 'plan'], valid)).toEqual(['home', 'blog', 'capture', 'more', 'me'])
     expect(
       normalizeMobileTabs(
         null,

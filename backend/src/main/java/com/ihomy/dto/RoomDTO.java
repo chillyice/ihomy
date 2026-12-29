@@ -17,4 +17,6 @@ public class RoomDTO extends ItemWriteDTO {
     private String note;
     @jakarta.validation.constraints.Size(max = 65535)
     private String geometry;
+    @jakarta.validation.constraints.Size(max = 16000)
+    private String design;
 }

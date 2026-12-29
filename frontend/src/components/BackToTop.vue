@@ -1,7 +1,15 @@
 <!-- 回到顶部按钮:滚动超过阈值时显示,点击平滑滚回页首 -->
 <template>
   <transition name="pop">
-    <button v-if="visible && !actionPage" class="back-to-top" @click="scrollTop" :aria-label="$t('common.backToTop')">↑</button>
+    <button
+      v-if="visible && (inline || !actionPage)"
+      type="button"
+      :class="inline ? 'header-top' : 'back-to-top'"
+      @click="scrollTop"
+      :aria-label="$t('common.backToTop')"
+    >
+      ↑
+    </button>
   </transition>
 </template>
 
@@ -13,6 +21,7 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 const actionPage = computed(() => ['RecipeNew', 'RecipeEdit', 'KitchenMeal', 'Touch', 'TouchOpen'].includes(route.name))
 
+defineProps({ inline: Boolean })
 const visible = ref(false)
 // 暖居主题主区内部滚动(.gc-main),光尘走 window 滚动
 const scroller = () => document.querySelector('.gc-main')
@@ -23,15 +32,35 @@ const onScroll = () => {
 }
 const scrollTop = () => {
   const el = scroller()
-  if (el && el.scrollHeight > el.clientHeight + 10) el.scrollTo({ top: 0, behavior: 'smooth' })
-  else window.scrollTo({ top: 0, behavior: 'smooth' })
+  const target = el && el.scrollHeight > el.clientHeight + 10 ? el : window
+  const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+  target.scrollTo({ top: 0, behavior })
 }
 
-onMounted(() => window.addEventListener('scroll', onScroll, { capture: true, passive: true }))
+onMounted(() => {
+  onScroll()
+  window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+})
 onBeforeUnmount(() => window.removeEventListener('scroll', onScroll, { capture: true }))
 </script>
 
 <style scoped>
+.header-top {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  color: var(--color-text);
+  background: transparent;
+  cursor: pointer;
+  font-size: 20px;
+}
+.header-top:is(:active, :hover) {
+  background: var(--leaf-wash);
+}
 .back-to-top {
   position: fixed;
   right: 24px;
@@ -64,5 +93,9 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll, { capture: 
 .pop-leave-to {
   opacity: 0;
   transform: translateY(8px);
+}
+.header-top.pop-enter-from,
+.header-top.pop-leave-to {
+  transform: none;
 }
 </style>

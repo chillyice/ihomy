@@ -1,15 +1,44 @@
 <!-- 聊天输入区:工具条在上(字体/表情/图片/站内/游戏邀请/通话/链接),输入行在下;/chat 页与浮窗共用 -->
 <template>
   <div class="chat-composer">
-    <div class="composer-toolbar">
+    <div ref="toolsRow" class="composer-toolbar" :class="{ compact: compactTools }" @keydown.esc="closeToolPanel">
       <!-- 聊天字体:字号对全部消息生效,颜色只管自己的气泡(本机记忆) -->
-      <el-popover v-model:visible="textStyleVisible" placement="top-start" :width="264" trigger="click">
+      <el-popover
+        v-model:visible="textStyleVisible"
+        role="dialog"
+        @before-enter="focusTools"
+        @after-leave="editingStyle = false"
+        placement="top-start"
+        :width="264"
+        trigger="click"
+      >
         <template #reference>
-          <el-button text circle :title="$t('chat.composer.text')" :aria-label="$t('chat.composer.text')">
-            <el-icon><Brush /></el-icon>
+          <el-button text circle class="extra-trigger" :title="toolTitle" :aria-label="toolTitle" :aria-expanded="textStyleVisible">
+            <el-icon><MoreFilled v-if="compactTools" /><Brush v-else /></el-icon>
           </el-button>
         </template>
-        <div class="text-style">
+        <div
+          v-if="compactTools && !editingStyle"
+          ref="toolsPanel"
+          class="composer-extra"
+          @keydown.esc="closeToolPanel"
+          @keydown="moveListFocus($event, 'button:enabled')"
+        >
+          <button type="button" :disabled="!connected" @click="chooseTool('objects')">
+            <el-icon><FolderOpened /></el-icon>{{ $t('chat.composer.objects') }}
+          </button>
+          <button type="button" :disabled="!connected" @click="chooseTool('link')">
+            <el-icon><Link /></el-icon>{{ $t('chat.composer.link') }}
+          </button>
+          <button type="button" :disabled="!connected" @click="chooseTool('game')">
+            <el-icon><Trophy /></el-icon>{{ $t('chat.composer.game') }}
+          </button>
+          <button type="button" @click="toggleTextSettings(true)">
+            <el-icon><Brush /></el-icon>{{ $t('chat.composer.text') }}
+          </button>
+        </div>
+        <div v-else ref="toolsPanel" class="text-style" @keydown.esc="closeToolPanel">
+          <el-button v-if="compactTools" text @click="toggleTextSettings(false)">{{ $t('common.back') }}</el-button>
           <div class="ts-title">{{ $t('chat.composer.textTitle') }}</div>
           <div class="ts-row">
             <span class="ts-label">{{ $t('chat.composer.fontSize') }}</span>
@@ -33,6 +62,8 @@
               :key="c || 'theme'"
               type="button"
               class="ts-color"
+              :aria-label="c || $t('chat.composer.fontReset')"
+              :aria-pressed="textStyle.color === c"
               :class="{ active: textStyle.color === c, theme: !c }"
               :style="c ? { background: c } : null"
               @click="setStyle({ color: c })"
@@ -45,40 +76,56 @@
         </div>
       </el-popover>
       <!-- 常用表情:点一下插到光标处,按普通文本发送 -->
-      <el-popover v-model:visible="emojiVisible" placement="top" :width="296" :title="$t('chat.composer.emojiTitle')" trigger="click">
+      <el-popover
+        v-model:visible="emojiVisible"
+        role="dialog"
+        @before-enter="focusEmoji"
+        placement="top"
+        :width="296"
+        :title="$t('chat.composer.emojiTitle')"
+        trigger="click"
+      >
         <template #reference>
-          <el-button text circle :disabled="!connected" :title="$t('chat.composer.emoji')" :aria-label="$t('chat.composer.emoji')">
+          <el-button
+            text
+            circle
+            class="emoji-trigger"
+            :aria-expanded="emojiVisible"
+            :disabled="!connected"
+            :title="$t('chat.composer.emoji')"
+            :aria-label="$t('chat.composer.emoji')"
+          >
             <span class="emoji-anchor">🙂</span>
           </el-button>
         </template>
-        <div class="emoji-panel">
+        <div ref="emojiPanel" class="emoji-panel" @keydown.esc="closeToolPanel" @keydown="moveListFocus($event, '.emoji-item', true)">
           <button v-for="e in CHAT_EMOJI" :key="e" type="button" class="emoji-item" :aria-label="e" @click="insertEmoji(e)">
             {{ e }}
           </button>
         </div>
       </el-popover>
-      <el-tooltip :content="$t('chat.composer.image')" placement="top">
-        <el-button text circle :disabled="!connected || uploading" @click="fileInput?.click()">
+      <el-tooltip :trigger-keys="[]" :content="$t('chat.composer.image')" placement="top">
+        <el-button text circle :aria-label="$t('chat.composer.image')" :disabled="!connected || uploading" @click="fileInput?.click()">
           <el-icon><Picture /></el-icon>
         </el-button>
       </el-tooltip>
-      <el-tooltip :content="$t('chat.composer.objects')" placement="top">
-        <el-button text circle :disabled="!connected" @click="pickerVisible = true">
+      <el-tooltip :trigger-keys="[]" v-if="!compactTools" :content="$t('chat.composer.objects')" placement="top">
+        <el-button text circle :aria-label="$t('chat.composer.objects')" :disabled="!connected" @click="pickerVisible = true">
           <el-icon><FolderOpened /></el-icon>
         </el-button>
       </el-tooltip>
-      <el-tooltip :content="$t('chat.composer.game')" placement="top">
-        <el-button text circle :disabled="!connected" @click="gameVisible = true">
+      <el-tooltip :trigger-keys="[]" v-if="!compactTools" :content="$t('chat.composer.game')" placement="top">
+        <el-button text circle :aria-label="$t('chat.composer.game')" :disabled="!connected" @click="gameVisible = true">
           <el-icon><Trophy /></el-icon>
         </el-button>
       </el-tooltip>
-      <el-tooltip :content="$t('chat.composer.call')" placement="top">
-        <el-button text circle :disabled="!connected" @click="openCall">
+      <el-tooltip :trigger-keys="[]" :content="$t('chat.composer.call')" placement="top">
+        <el-button text circle :aria-label="$t('chat.composer.call')" :disabled="!connected" @click="openCall">
           <el-icon><Phone /></el-icon>
         </el-button>
       </el-tooltip>
-      <el-tooltip :content="$t('chat.composer.link')" placement="top">
-        <el-button text circle :disabled="!connected" @click="openLink">
+      <el-tooltip :trigger-keys="[]" v-if="!compactTools" :content="$t('chat.composer.link')" placement="top">
+        <el-button text circle :aria-label="$t('chat.composer.link')" :disabled="!connected" @click="openLink">
           <el-icon><Link /></el-icon>
         </el-button>
       </el-tooltip>
@@ -88,7 +135,9 @@
     <div v-if="pendingCard" class="composer-pending">
       <el-icon class="pending-icon"><Paperclip /></el-icon>
       <span class="pending-title">{{ pendingCard.content }}</span>
-      <el-icon class="pending-close" @click="pendingCard = null"><CircleClose /></el-icon>
+      <button type="button" class="pending-close" :aria-label="$t('common.cancel')" @click="pendingCard = null">
+        <el-icon><CircleClose /></el-icon>
+      </button>
     </div>
 
     <div class="msg-input" @paste="onPaste">
@@ -169,7 +218,7 @@
 // 卡片/游戏/链接的负载构造在 utils/chatMsg(与后端同口径校验)
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Brush, Check, CircleClose, FolderOpened, Link, Paperclip, Phone, Picture, Trophy } from '@element-plus/icons-vue'
+import { Brush, Check, CircleClose, FolderOpened, Link, MoreFilled, Paperclip, Phone, Picture, Trophy } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { chatApi, fileApi, memberApi } from '@/api'
 import { useChatStore } from '@/stores/chat'
@@ -180,6 +229,7 @@ import { useChatTextStyle } from '@/composables/useChatTextStyle'
 import { mediaErrorKey } from '@/composables/useWebRTC'
 import { H5_GAMES, buildCardPayload, buildGameInvitePayload, buildLinkPayload } from '@/utils/chatMsg'
 import { CHAT_EMOJI } from '@/utils/chatEmoji'
+import { moveListFocus } from '@/utils/listNavigation'
 import { CHAT_FONT_MAX, CHAT_FONT_MIN, CHAT_TEXT_COLORS } from '@/utils/chatStyle'
 import { MAX_PARTICIPANTS } from '@/utils/callMesh'
 import ChatObjectPicker from '@/components/chat/ChatObjectPicker.vue'
@@ -199,12 +249,54 @@ const draft = computed({
 let mounted = true
 onBeforeUnmount(() => {
   mounted = false
+  toolsObserver?.disconnect()
 })
 const uploading = ref(false)
 const fileInput = ref(null)
 const inputRef = ref(null)
 const emojiVisible = ref(false)
 const textStyleVisible = ref(false)
+const toolsRow = ref(null)
+const toolsPanel = ref(null)
+const emojiPanel = ref(null)
+const compactTools = ref(false)
+const editingStyle = ref(false)
+let toolsObserver
+const toolTitle = computed(() => t(compactTools.value ? 'common.more' : 'chat.composer.text'))
+
+// 弹层转挂到 body，键盘焦点需跟着可见内容移动，Esc 回到对应的工具键。
+function focusTools() {
+  nextTick(() => {
+    if (textStyleVisible.value) toolsPanel.value?.querySelector('button:enabled, [role="slider"]')?.focus({ preventScroll: true })
+  })
+}
+function focusEmoji() {
+  nextTick(() => {
+    if (emojiVisible.value) emojiPanel.value?.querySelector('button')?.focus({ preventScroll: true })
+  })
+}
+function toggleTextSettings(editing) {
+  editingStyle.value = editing
+  focusTools()
+}
+function closeToolPanel(event) {
+  if (event.isComposing || (!textStyleVisible.value && !emojiVisible.value)) return
+  event.stopPropagation()
+  event.preventDefault()
+  const trigger = emojiVisible.value ? '.emoji-trigger' : '.extra-trigger'
+  emojiVisible.value = false
+  textStyleVisible.value = false
+  // WebKit 点按按钮时不会先聚焦它，等弹层释放焦点后再交回对应入口。
+  nextTick(() => toolsRow.value?.querySelector(trigger)?.focus({ preventScroll: true }))
+}
+
+function chooseTool(action) {
+  textStyleVisible.value = false
+  if (!connected.value) return
+  if (action === 'objects') pickerVisible.value = true
+  if (action === 'game') gameVisible.value = true
+  if (action === 'link') openLink()
+}
 const pendingCard = ref(null) // {msgType, content, payload}
 
 const pickerVisible = ref(false)
@@ -224,6 +316,16 @@ const linkUrlOk = computed(() => /^https?:\/\//.test(linkUrl.value.trim()) && li
 
 // 分享注入的草稿(其他页面 share() 进来)→ 变待发送卡片
 onMounted(() => {
+  // 取输入区实宽，平板分栏和桌面浮窗也可收纳次要操作。
+  const measure = () => {
+    const width = toolsRow.value?.clientWidth
+    if (width) compactTools.value = width < 440
+  }
+  measure()
+  if (typeof ResizeObserver !== 'undefined') {
+    toolsObserver = new ResizeObserver(measure)
+    toolsObserver.observe(toolsRow.value)
+  }
   // 宿主只请求显示选择框。必须由本人选成员并点语音或视频才会拨号。
   if (isHostedPage && new URLSearchParams(window.location.search).get('callPicker') === '1') {
     openCall()
@@ -428,6 +530,42 @@ const pickGame = (g) => {
   gap: 2px;
   margin-bottom: 6px;
 }
+.composer-toolbar :deep(.el-button) {
+  margin-left: 0;
+}
+.composer-toolbar.compact .extra-trigger {
+  order: 1;
+}
+.composer-extra {
+  display: grid;
+  max-height: min(60dvh, 300px);
+  overflow-y: auto;
+}
+.composer-extra button,
+.pending-close {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 44px;
+}
+.composer-extra button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  color: var(--color-text);
+  font-size: 0.9375rem;
+  text-align: left;
+}
+.composer-extra button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.composer-extra button:is(:hover, :focus-visible):enabled {
+  background: var(--leaf-wash);
+}
 .composer-pending {
   display: flex;
   align-items: center;
@@ -595,9 +733,14 @@ const pickGame = (g) => {
 
 /* 聊天字体设置 */
 .text-style {
+  max-height: min(60dvh, 360px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+.text-style > * {
+  flex-shrink: 0;
 }
 .ts-title {
   font-size: 13px;
@@ -653,6 +796,26 @@ const pickGame = (g) => {
   }
   .game-grid {
     grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  .composer-toolbar :deep(.el-button),
+  .msg-input :deep(.el-button),
+  .msg-input :deep(.el-input__wrapper) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .emoji-panel {
+    grid-template-columns: repeat(auto-fit, minmax(44px, 1fr));
+  }
+  .emoji-item,
+  .text-style :deep(.el-button),
+  .ts-color {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .msg-input :deep(.el-input__inner) {
+    font-size: max(1rem, 16px);
   }
 }
 </style>

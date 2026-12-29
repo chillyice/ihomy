@@ -24,21 +24,47 @@ export function nearbySnaps(raw, rooms, zoom, touch = false, selecting = false) 
   return selecting ? pool : pool.filter((c, i) => pool.findIndex((other) => distance(other.point, c.point) < 0.001) === i)
 }
 
-// Screen-space tolerances keep snapping consistent across zoom levels.
-export function draftPoint(raw, points, rooms, zoom, snap, touch = false) {
-  const radius = (touch ? 18 : 12) / zoom
+// 命中手柄的热区大于吸附半径。指针停在已对齐的墙边时，允许轻微抖动。
+export const snapRadius = (zoom, touch) => (touch ? 12 : 7) / zoom
+
+function heldWall(raw, rooms, previous, radius) {
+  if (!previous?.room || !rooms.includes(previous.room)) return null
+  const { poly } = previous.room
+  const i = previous.edgeIdx
+  const point =
+    previous.kind === 'vertex' ? poly[previous.vertexIdx] : poly[i] && projectToSegment(raw, poly[i], poly[(i + 1) % poly.length]).point
+  return point && distance(point, raw) <= 1.5 * radius ? { ...previous, point: { ...point } } : null
+}
+
+export function draftSnap(raw, points, rooms, zoom, snap, touch = false, previous = null, grid = 0) {
+  const radius = snapRadius(zoom, touch)
   const first = points[0]
-  if (points.length >= 3 && distance(first, raw) <= radius) return first
-  if (!snap) return raw
-  const wall = detectBoundary(rooms, raw, { th: radius })
-  if (wall) return { x: wall.point.x, y: wall.point.y }
+  // 即使临时关闭吸附，点中起点仍表示闭合。
+  if (points.length >= 3 && distance(first, raw) <= (touch ? 18 : 12) / zoom) return { kind: 'close', point: first }
+  if (!snap) return { point: raw }
+  const wall = detectBoundary(rooms, raw, { th: radius + 1e-8 })
+  const held = heldWall(raw, rooms, previous, radius)
+  if (held && (held.kind === 'vertex' || wall?.kind !== 'vertex')) return held
+  if (wall) return wall
   const prev = points.at(-1)
-  if (!prev) return raw
-  const dx = Math.abs(prev.x - raw.x),
-    dy = Math.abs(prev.y - raw.y)
-  if (dx < dy && dx < radius) return { x: prev.x, y: raw.y }
-  if (dy < dx && dy < radius) return { x: raw.x, y: prev.y }
-  return raw
+  if (prev) {
+    const dx = Math.abs(prev.x - raw.x),
+      dy = Math.abs(prev.y - raw.y)
+    const axis = dx < dy ? 'x' : 'y'
+    const limit = previous?.axis === axis ? 1.5 * radius : radius
+    if (dx !== dy && Math.min(dx, dy) <= limit) return { kind: 'axis', axis, point: { ...raw, [axis]: prev[axis] } }
+  }
+  if (grid > 0) {
+    const point = { x: Math.round(raw.x / grid) * grid, y: Math.round(raw.y / grid) * grid }
+    const limit = Math.min(grid * 0.22, radius * 0.6)
+    if (previous?.kind === 'grid' && distance(previous.point, raw) <= limit * 1.5) return previous
+    if (distance(point, raw) <= limit) return { kind: 'grid', point }
+  }
+  return { point: raw }
+}
+
+export function draftPoint(raw, points, rooms, zoom, snap, touch = false) {
+  return draftSnap(raw, points, rooms, zoom, snap, touch).point
 }
 
 const cross = (a, b, c) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)

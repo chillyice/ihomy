@@ -125,6 +125,34 @@ describe('主题配色守门', () => {
     }
   })
 
+  it('暖居与光尘晨暮的说明和辅助文字在四种底色上至少有 4.5:1 的对比度', () => {
+    const css = CSS_BY_FILE.get('styles/main.css')
+    for (const selector of [':root', 'html.dark', 'html.theme-warm', 'html.theme-warm.dark']) {
+      // html.dark 还会单独声明 Element Plus 变量，只读实际定义纸面底色的那一块。
+      const palette = [...css.matchAll(/^([.:a-z-]+)\s*\{([^}]+)\}/gm)].find(
+        ([, head, body]) => head === selector && body.includes('--color-bg:'),
+      )
+      expect(palette, selector).toBeDefined()
+      const body = palette[2]
+      const luminance = (name) => {
+        const color = body.match(new RegExp('--color-' + name + ':\\s*#([0-9a-f]{6})', 'i'))?.[1]
+        expect(color, selector + ' ' + name).toBeTruthy()
+        const linear = color.match(/../g).map((hex) => {
+          const value = Number.parseInt(hex, 16) / 255
+          return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4
+        })
+        return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+      }
+      for (const text of ['text-secondary', 'text-tertiary']) {
+        for (const surface of ['bg', 'bg-2', 'card', 'card-2']) {
+          const a = luminance(text),
+            b = luminance(surface)
+          expect((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05), [selector, text, surface].join(' ')).toBeGreaterThanOrEqual(4.5)
+        }
+      }
+    }
+  })
+
   it('非 dark / theme-warm 规则里不得裸写主题色板 hex', () => {
     // 色板 = main.css 里 --color-* 的值;纯黑纯白是压在图片/品牌底上的通用前景,不算色板
     const mainCss = readFileSync(join(SRC, 'styles/main.css'), 'utf8')

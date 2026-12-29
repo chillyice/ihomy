@@ -77,7 +77,7 @@ struct ResolvedMobileTab: Identifiable, Hashable {
 enum MobileNavigation {
     static let tabCount = 5
     static let defaultTabs = ["home", "more", "capture", "album", "me"]
-    static let editableSlots = 2...3
+    static let editableSlots = 1...3
     private static let legacyTabs = ["home", "album", "capture", "plan", "me"]
     static let localTabsKey = "ihomy:mobile:tabs:v1"
     static let serverTabsKey = "mobile.tabs.v1"
@@ -303,7 +303,7 @@ enum MobileNavigation {
             out[index] = defaultTabs[index]
             used.insert(defaultTabs[index])
         }
-        if let input = codes, Array(input.prefix(tabCount)) != legacyTabs {
+        if let input = codes {
             for index in editableSlots {
                 guard index < input.count else { continue }
                 let code = input[index]
@@ -335,11 +335,13 @@ enum MobileNavigation {
         guard let object = try? JSONSerialization.jsonObject(with: data), let array = object as? [Any] else {
             return nil
         }
-        return array.map { $0 as? String ?? "" }
+        let slots = array.prefix(tabCount).map { $0 as? String ?? "" }
+        return array.count == tabCount && slots == legacyTabs ? defaultTabs : slots
     }
 
     static func serializeMobileTabs(_ codes: [String]) -> String {
-        let list = Array(codes.filter { !$0.isEmpty }.prefix(tabCount))
+        var list = Array(codes.filter { !$0.isEmpty }.prefix(tabCount))
+        if list == legacyTabs { list.append("v2") } // 主动选回旧默认顺序
         guard let data = try? JSONSerialization.data(withJSONObject: list),
               let text = String(data: data, encoding: .utf8) else {
             return "[]"
@@ -469,7 +471,7 @@ enum MobileNavigation {
         if path.hasPrefix("/tools/markdown") { return "Markdown 阅读器" }
         if path.hasPrefix("/tools/pdf") { return "PDF 转换" }
         if path.hasPrefix("/tools/mindmap") { return "脑图设计" }
-        if path.hasPrefix("/tools/ai-playground") { return "AI 测试台" }
+        if path.hasPrefix("/tools/ai-playground") { return "AI 聊天" }
         if path.hasPrefix("/tools/light-lab") { return "光影实验台" }
         if path.hasPrefix("/tools/flash") { return "Flash 播放器" }
         if path.hasPrefix("/tools/gba") { return "模拟器" }

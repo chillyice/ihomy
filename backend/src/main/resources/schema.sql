@@ -1594,6 +1594,8 @@ CREATE TABLE `family_room` (
   `sort_order`  INT          NOT NULL DEFAULT 0 COMMENT '排序',
   `note`        VARCHAR(255) DEFAULT NULL COMMENT '备注',
   `geometry`    TEXT         DEFAULT NULL COMMENT '房间正交多边形几何(JSON顶点数组:[{x,y}...],空=未画户型图)',
+  `design` TEXT DEFAULT NULL COMMENT '材质、墙高与已确认门窗（米）',
+  `mount_version` BIGINT NOT NULL DEFAULT 0 COMMENT '设备挂点失效代次',
   `created_by`  BIGINT       DEFAULT NULL COMMENT '创建人ID',
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -1616,6 +1618,7 @@ CREATE TABLE `family_furniture` (
   `y`           DECIMAL(12,2) DEFAULT NULL COMMENT '画布Y坐标(px,空=未摆放)',
   `w`           DECIMAL(12,2) DEFAULT NULL COMMENT '画布宽(px,空=未摆放)',
   `h`           DECIMAL(12,2) DEFAULT NULL COMMENT '画布高(px,空=未摆放)',
+  `rotation` SMALLINT NOT NULL DEFAULT 0 COMMENT '顺时针朝向（0、90、180、270）',
   `note`        VARCHAR(255) DEFAULT NULL COMMENT '备注',
   `created_by`  BIGINT       DEFAULT NULL COMMENT '创建人ID',
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
@@ -2127,6 +2130,12 @@ CREATE TABLE `sys_family_ai_model` (
   `secret_key`  VARCHAR(500) DEFAULT NULL COMMENT '第二密钥(ENC 加密存储;百度 Secret Key/client_secret,其余为空)',
   `model`       VARCHAR(100) NOT NULL COMMENT '真实模型标识(如 GLM-5.3-Flash / doubao-seedream-5-0-260128 / SenseVoice;百度为 dev_pid 如 1537)',
   `timeout_ms`  INT          DEFAULT NULL COMMENT '单次调用超时(毫秒),留空=默认 30000',
+  `chat_rounds` INT DEFAULT NULL COMMENT '聊天历史轮数（默认 6）',
+  `chat_max_tokens` INT DEFAULT NULL COMMENT '聊天最大输出 Token',
+  `chat_temperature` DOUBLE DEFAULT NULL COMMENT '聊天温度（0–2）',
+  `chat_protocol` VARCHAR(16) DEFAULT NULL COMMENT '聊天协议',
+  `chat_thinking` VARCHAR(16) DEFAULT NULL COMMENT '思考模式',
+  `chat_effort` VARCHAR(16) DEFAULT NULL COMMENT '推理等级',
   `sort_order`  INT          NOT NULL DEFAULT 0 COMMENT '排序',
   `created_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at`  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
@@ -2459,6 +2468,10 @@ CREATE TABLE `sys_iot_device` (
   `unit`            VARCHAR(20)  DEFAULT NULL COMMENT '计量单位(如 °C / %)',
   `room`            VARCHAR(50)  DEFAULT NULL COMMENT '所属房间(自由文本,中控页手工分组)',
   `state`           VARCHAR(255) DEFAULT NULL COMMENT '最近状态值',
+  `state_attrs` TEXT DEFAULT NULL COMMENT '允许展示的设备属性',
+  `state_micros` BIGINT DEFAULT NULL COMMENT 'HA 状态更新时间（微秒）',
+  `plan_anchor` TEXT DEFAULT NULL COMMENT '户型挂点及复核依据',
+  `anchor_version` BIGINT NOT NULL DEFAULT 0 COMMENT '户型挂点版本',
   `enabled`         TINYINT      NOT NULL DEFAULT 1 COMMENT '是否展示: 1展示/0隐藏',
   `visibility`      VARCHAR(20)  NOT NULL DEFAULT 'FAMILY' COMMENT '可见范围:PRIVATE仅家长/FAMILY家庭成员(设备无作者,只支持两档)',
   `last_seen_at`    DATETIME     DEFAULT NULL COMMENT 'HA 最近一次上报时间',
@@ -3454,6 +3467,24 @@ INSERT INTO `sys_dict_item` (`dict_group`, `dict_value`, `meaning`) VALUES
 ('health_workout_type', 'CARDIO',    '混合有氧'),
 ('health_workout_type', 'MIND_BODY', '身心训练'),
 ('health_workout_type', 'OTHER',     '其他运动');
+
+DROP TABLE IF EXISTS `sys_ai_turn`;
+CREATE TABLE `sys_ai_turn` (
+  id CHAR(36) NOT NULL,
+  thread_id CHAR(36) NOT NULL,
+  family_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  title VARCHAR(80) NOT NULL,
+  prompt TEXT NOT NULL,
+  reply MEDIUMTEXT NOT NULL,
+  source_image CHAR(36) DEFAULT NULL,
+  output_image CHAR(36) DEFAULT NULL,
+  status VARCHAR(16) NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY idx_ai_thread (family_id,user_id,thread_id,created_at,id),
+  KEY idx_ai_recent (family_id,user_id,created_at,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私人 AI 聊天轮次，删除后仅保留当日额度记录';
 
 DROP TABLE IF EXISTS `sys_ai_conversation`;
 CREATE TABLE `sys_ai_conversation` (

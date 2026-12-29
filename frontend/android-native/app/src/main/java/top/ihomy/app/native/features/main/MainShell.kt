@@ -1,5 +1,12 @@
 package top.ihomy.app.nativeclient.features.main
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.SaveableStateHolder
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import kotlinx.coroutines.flow.MutableSharedFlow
+import androidx.compose.ui.window.Dialog
 import top.ihomy.app.nativeclient.features.health.HealthSharedScreen
 import top.ihomy.app.nativeclient.features.tools.WorldTimeScreen
 import top.ihomy.app.nativeclient.features.tools.UnitToolScreen
@@ -67,8 +74,6 @@ import androidx.compose.ui.semantics.onLongClick as onSemanticLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import top.ihomy.app.nativeclient.core.design.mobileBar
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -130,6 +135,8 @@ import top.ihomy.app.nativeclient.features.ai.AiPlaygroundScreen
 import top.ihomy.app.nativeclient.features.album.AlbumDetailScreen
 import top.ihomy.app.nativeclient.features.album.AlbumListScreen
 import top.ihomy.app.nativeclient.features.album.AlbumSharedScreen
+import top.ihomy.app.nativeclient.features.album.LocalAlbumBrowse
+import top.ihomy.app.nativeclient.features.album.rememberAlbumBrowseState
 import top.ihomy.app.nativeclient.features.announcement.AnnouncementScreen
 import top.ihomy.app.nativeclient.features.blog.BlogDetailScreen
 import top.ihomy.app.nativeclient.features.blog.BlogEditScreen
@@ -183,6 +190,7 @@ import top.ihomy.app.nativeclient.features.settings.LocalWindowDesk
 import top.ihomy.app.nativeclient.features.settings.WindowDeskScene
 import top.ihomy.app.nativeclient.features.settings.WindowDeskLayer
 import top.ihomy.app.nativeclient.features.settings.PhoneWindowDesk
+import top.ihomy.app.nativeclient.features.settings.activeDeskPrefs
 import top.ihomy.app.nativeclient.features.settings.rememberFeatureGates
 import top.ihomy.app.nativeclient.features.settings.SettingsScreen
 import top.ihomy.app.nativeclient.features.shared.SharedScreen
@@ -220,8 +228,10 @@ fun MainShell(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val stack = remember { mutableStateListOf<NativeRoute>() }
-    var shellTab by rememberSaveable { mutableStateOf("home") }
+    val stack = remember(user?.id, user?.familyId) { mutableStateListOf<NativeRoute>() }
+    var shellTab by rememberSaveable(user?.id, user?.familyId) { mutableStateOf("home") }
+    val browseState = key(user?.id, user?.familyId) { rememberSaveableStateHolder() }
+    val rootScroll = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     var capturing by remember { mutableStateOf(false) }
     val mobileTabsState = rememberMobileTabsState(env, user != null)
     val hasOps = user?.role == "OWNER" || user?.isOps == true
@@ -262,7 +272,6 @@ fun MainShell(
             Toast.makeText(context, "此功能已在本机隐藏", Toast.LENGTH_SHORT).show()
             return
         }
-        shellTab = "home"
         NativeRoutes.push(stack, route)
     }
     val openWeb: (String, String) -> Unit = { path, title ->
@@ -348,10 +357,11 @@ fun MainShell(
         when {
             item.capture -> runCapture()
             item.shellTab != null -> {
+                if (shellTab == item.shellTab && stack.isEmpty()) rootScroll.tryEmit(Unit)
                 stack.clear()
                 shellTab = item.shellTab
             }
-            item.path.isNotBlank() -> openWeb(item.path, item.title)
+            item.path.isNotBlank() && item.path != stack.lastOrNull()?.let(::routePathOf) -> openWeb(item.path, item.title)
         }
     }
 
@@ -373,6 +383,7 @@ fun MainShell(
     val itemFocus = remember(top) { mutableStateOf(false) }
     val editingPlan = top is NativeRoute.Item && itemFocus.value
     val hideTabBar = immersive || editingPlan || routePath == "/login" || routePath == "/reset-password"
+    val morePull = remember(device.isPhone, hideTabBar, user?.id, user?.familyId) { MorePullState() }
 
     LaunchedEffect(gates, routePath) {
         // 开关变更同时清理返回栈。站内 WebView 的 history.pushState 也须应用相同限制。
@@ -380,10 +391,17 @@ fun MainShell(
         stack.removeAll { !isPathEnabled(gates, routePathOf(it)) }
     }
 
+    // 返回相册时沿用选中项和筛选，退出这段导航或切换家庭时一起释放。
+    val albumBrowse = if (stack.any { it is NativeRoute.AlbumList }) {
+        key(user?.id, user?.familyId) { rememberAlbumBrowseState() }
+    } else null
     CompositionLocalProvider(
         LocalItemEditorFocus provides itemFocus,
+        LocalAlbumBrowse provides albumBrowse,
         LocalNavGates provides gates,
         LocalWindowDesk provides remember(user?.id, user?.familyId) { WindowDeskScene() },
+        LocalBrowseState provides browseState,
+        LocalRootScrollRequest provides rootScroll,
         LocalGoHome provides goHome,
         LocalOpenTabEditor provides if (device.isPhone) ({ mobileTabsState.editorOpen = true }) else null,
         LocalOpenWebVersion provides { path, title -> pushRoute(NativeRoute.Web(path, title)) },
@@ -396,7 +414,7 @@ fun MainShell(
         ChatGlobalHost(
             onOpenWeb = openWeb,
             modifier = Modifier.fillMaxSize(),
-            standalone = editingPlan || kitchenOrTouch || NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
+            standalone = editingPlan || kitchenOrTouch || top is NativeRoute.AiPlayground || NativeRoutes.isStandalone(routePath) || !isModuleEnabled(gates, "chat"),
             immersive = immersive,
             routePath = routePath,
             routeName = routeName,
@@ -407,6 +425,7 @@ fun MainShell(
                         PhoneContent(
                             user = user,
                             shellTab = shellTab,
+                            onShowAll = { shellTab = "more" },
                             modules = modules,
                             hasOps = hasOps,
                             stack = stack,
@@ -416,7 +435,9 @@ fun MainShell(
                             openWeb = openWeb,
                             onOpenTabEditor = { mobileTabsState.editorOpen = true },
                         )
-                        if (!kitchenOrTouch && user != null && user.role != "OPS" && !hideTabBar && webPath == null &&
+                        // 双栏缩成单栏时仍是列表路由。按照片详情处理，避免边缘物件截走照片菜单的点击。
+                        val photoPanel = top is NativeRoute.AlbumList && albumBrowse?.opened?.value == true
+                        if (!photoPanel && !kitchenOrTouch && user != null && user.role != "OPS" && !hideTabBar && webPath == null &&
                             !mobileTabsState.editorOpen && !capturing && !ChatNavState.floatPanelOpen &&
                             LocalChatController.current?.callInCall != true
                         ) {
@@ -435,6 +456,7 @@ fun MainShell(
                             activeCode = activeCode,
                             capturing = capturing,
                             onPick = pickMobileTab,
+                            pull = morePull,
                             onEdit = { mobileTabsState.editorOpen = true },
                         )
                     }
@@ -474,7 +496,7 @@ fun MainShell(
                     )
                 }
             }
-            val overlayBusy = immersive || editingPlan || mobileTabsState.editorOpen || capturing ||
+            val overlayBusy = morePull.phase != PullPhase.Idle || immersive || editingPlan || mobileTabsState.editorOpen || capturing ||
                 ChatNavState.floatPanelOpen || LocalChatController.current?.callInCall == true
             val showMorning = top == null && shellTab == "home" && deepLinkRaw == null && !overlayBusy
             var morningVisible by remember(showMorning) { mutableStateOf(false) }
@@ -486,6 +508,7 @@ fun MainShell(
             }
             AmbientLightLayer(routePath = routePath, suppressed = overlayBusy || morningVisible)
             AutomaticScreensaver(routePath = routePath, suppressed = overlayBusy || morningVisible)
+            if (device.isPhone && !hideTabBar) MorePullPanel(morePull, modules, hasOps, openWeb)
         }
     }
 }
@@ -494,6 +517,7 @@ fun MainShell(
 private fun PhoneContent(
     user: AuthUser?,
     shellTab: String,
+    onShowAll: () -> Unit,
     modules: List<HomeModule>,
     hasOps: Boolean,
     stack: SnapshotStateList<NativeRoute>,
@@ -515,33 +539,37 @@ private fun PhoneContent(
         )
         return
     }
-    when (shellTab) {
-        "more" -> MobileMoreScreen(
-            modules = modules,
-            hasOps = hasOps,
-            onPickPath = { path, title -> openWeb(path, title) },
-        )
-        "me" -> MeScreen(
-            user = user,
-            onOpenMembers = { onPush(NativeRoute.Members) },
-            onOpenSettings = { onPush(NativeRoute.Settings()) },
-            onOpenMessages = { onPush(NativeRoute.Messages) },
-            onOpenWeb = openWeb,
-            onOpenTabEditor = onOpenTabEditor,
-        )
-        else -> HomeScreen(
-            user = user,
-            modules = modules,
-            onOpenWeb = openWeb,
-            onOpenTab = {},
-            onOpenTasks = { onPush(NativeRoute.Tasks) },
-            onOpenMembers = { onPush(NativeRoute.Members) },
-            onOpenSettings = { onPush(NativeRoute.Settings()) },
-            onOpenNotifications = { onPush(NativeRoute.Notifications) },
-        )
+    LocalBrowseState.current.SaveableStateProvider("root-$shellTab") {
+        when (shellTab) {
+            "more" -> MobileMoreScreen(
+                modules = modules,
+                hasOps = hasOps,
+                onPickPath = { path, title -> openWeb(path, title) },
+            )
+            "me" -> MeScreen(
+                user = user,
+                onOpenMembers = { onPush(NativeRoute.Members) },
+                onOpenSettings = { onPush(NativeRoute.Settings()) },
+                onOpenMessages = { onPush(NativeRoute.Messages) },
+                onOpenWeb = openWeb,
+                onOpenTabEditor = onOpenTabEditor,
+            )
+            else -> HomeScreen(
+                user = user,
+                modules = modules,
+                onOpenWeb = openWeb,
+                onOpenTab = { if (it == TAB_MORE) onShowAll() },
+                onOpenTasks = { onPush(NativeRoute.Tasks) },
+                onOpenMembers = { onPush(NativeRoute.Members) },
+                onOpenSettings = { onPush(NativeRoute.Settings()) },
+                onOpenNotifications = { onPush(NativeRoute.Notifications) },
+            )
+        }
     }
 }
 
+internal val LocalRootScrollRequest = staticCompositionLocalOf { MutableSharedFlow<Unit>() }
+private val LocalBrowseState = staticCompositionLocalOf<SaveableStateHolder> { error("Missing shell state") }
 internal val LocalNavGates = staticCompositionLocalOf { FeatureGates(emptyMap(), "normal") }
 private val LocalOpenTabEditor = staticCompositionLocalOf<(() -> Unit)?> { null }
 private val LocalWebPathChanged = staticCompositionLocalOf<(String) -> Unit> { {} }
@@ -596,12 +624,14 @@ private fun RouteScreen(
             onBack = onBack,
             onOpenWeb = openWeb,
         )
-        is NativeRoute.AlbumList -> AlbumListScreen(
-            onBack = onBack,
-            onOpenAlbum = { album -> onPush(NativeRoute.AlbumDetail(album.id, album.name)) },
-            onOpenWeb = openWeb,
-            initialCascade = route.openCascade,
-        )
+        is NativeRoute.AlbumList -> LocalBrowseState.current.SaveableStateProvider("album") {
+            AlbumListScreen(
+                onBack = onBack,
+                onOpenAlbum = { album -> onPush(NativeRoute.AlbumDetail(album.id, album.name)) },
+                onOpenWeb = openWeb,
+                initialCascade = route.openCascade,
+            )
+        }
         is NativeRoute.AlbumShared -> AlbumSharedScreen(
             token = route.token,
             photoKey = route.photoKey,
@@ -859,6 +889,7 @@ private fun RouteScreen(
 private const val TAB_HOME = 0
 private const val TAB_ALBUM = 1
 private const val TAB_SCHEDULE = 2
+internal const val TAB_MORE = 3
 private const val TAB_ME = 4
 
 /** 当前路由对应的站内路径,用于底栏高亮、沉浸判定与登录/重置页隐藏底栏。 */
@@ -1006,6 +1037,7 @@ internal fun phoneActiveCode(routePath: String, tabs: List<MobileTabItem>): Stri
 @Composable
 private fun PhoneTabBar(
     tabs: List<MobileTabItem>,
+    pull: MorePullState,
     activeCode: String,
     capturing: Boolean,
     onPick: (MobileTabItem) -> Unit,
@@ -1064,7 +1096,9 @@ private fun PhoneTabBar(
                                     onSemanticLongClick(label = "编辑底栏") { onEdit(); true }
                                 }
                             }
-                            .pointerInput(spec, capturing) {
+                            .then(if (spec.code == "home") {
+                                Modifier.homePull(pull, { currentPick(spec) }, onEdit)
+                            } else Modifier.pointerInput(spec, capturing) {
                                 awaitEachGesture {
                                     awaitFirstDown(requireUnconsumed = false)
                                     var finished = false
@@ -1082,7 +1116,7 @@ private fun PhoneTabBar(
                                         currentPick(spec)
                                     }
                                 }
-                            },
+                            }),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (spec.capture) {
@@ -1248,7 +1282,24 @@ private fun TabletShell(
 ) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
+    val compact = LocalConfiguration.current.screenWidthDp < 1080
+    var compactHidden by rememberSaveable { mutableStateOf(true) }
+    var regularHidden by rememberSaveable { mutableStateOf(false) }
+    var showModules by remember { mutableStateOf(false) }
+    val sidebarHidden = if (compact) compactHidden else regularHidden
+    val currentPath = stack.lastOrNull()?.let(::routePathOf)?.substringBefore('?')
+    val workspace = currentPath in setOf("/album", "/library", "/plan", "/storage/files", "/chat", "/book", "/health", "/settings", "/ops", "/item", "/cinema")
     val autoMode by env.themeStore.autoMode.collectAsState()
+    if (showModules && !immersive) {
+        Dialog(onDismissRequest = { showModules = false }) {
+            Box(Modifier.clip(RoundedCornerShape(18.dp)).background(palette.bg)) {
+                MobileMoreScreen(modules, hasOps, onPickPath = { path, title ->
+                    showModules = false
+                    openWeb(path, title)
+                }, onDismiss = { showModules = false })
+            }
+        }
+    }
     val mode by env.themeStore.mode.collectAsState()
     val isDusk = mode == ThemePalettes.DUSK
     val studioShape = if (palette.isWarm) {
@@ -1262,6 +1313,10 @@ private fun TabletShell(
         else -> Color(0x241A120A)
     }
     var studioWidth by remember { mutableIntStateOf(0) }
+    val deskPrefs = if (user != null && user.role != "OPS" && !immersive && visitorContent == null) {
+        activeDeskPrefs(currentPath ?: "/home")
+    } else null
+    val deskInset = if (deskPrefs != null && currentPath != null && currentPath != "/home") 48.dp else 20.dp
     val foldColor = palette.text.copy(alpha = 0.14f)
 
     Box(
@@ -1275,16 +1330,26 @@ private fun TabletShell(
         if (palette.isWarm && !immersive) WarmDesktopBackground(Modifier.matchParentSize())
         Column(
             modifier = if (immersive) Modifier.fillMaxSize() else Modifier
-                .widthIn(max = 1180.dp)
+                .widthIn(max = if (workspace) 1680.dp else 1180.dp)
                 .fillMaxSize()
-                .padding(horizontal = 20.dp, vertical = 18.dp)
+                .padding(horizontal = deskInset, vertical = 18.dp)
                 .onSizeChanged { studioWidth = it.width },
         ) {
             // 保持内容槽挂载。WebView 内切换游戏大厅和舞台时，不能重建浏览历史。
             if (!immersive) Row(
-                modifier = Modifier.fillMaxWidth().height(44.dp),
+                modifier = Modifier.fillMaxWidth().height(48.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(
+                    modifier = Modifier.size(48.dp)
+                        .semantics { contentDescription = if (sidebarHidden) "展开侧栏" else "收起侧栏" }
+                        .clickable {
+                            if (compact) compactHidden = !compactHidden else regularHidden = !regularHidden
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EpGlyphIcon(glyph = EpGlyph.Grid, tint = palette.text2, size = 20.dp)
+                }
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Row(
                         modifier = Modifier
@@ -1324,7 +1389,13 @@ private fun TabletShell(
                         BackButton(onPop)
                     }
                 }
-                Spacer(Modifier.width(16.dp))
+                Box(
+                    modifier = Modifier.size(48.dp).semantics { contentDescription = "搜索功能" }
+                        .clickable { showModules = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    EpGlyphIcon(glyph = EpGlyph.Search, tint = palette.text2, size = 20.dp)
+                }
                 WarmModeToggle(
                     autoMode = autoMode,
                     isDusk = isDusk,
@@ -1345,8 +1416,8 @@ private fun TabletShell(
                     .studioSurface(palette)
                     .border(1.dp, palette.border, studioShape),
             ) {
-                if (!immersive) TabletSidebar(
-                    modifier = Modifier.width(230.dp).fillMaxHeight(),
+                if (!immersive && !sidebarHidden) TabletSidebar(
+                    modifier = Modifier.width(if (compact) 192.dp else 230.dp).fillMaxHeight(),
                     user = user,
                     familyName = familyName,
                     modules = modules,
@@ -1378,7 +1449,7 @@ private fun TabletShell(
                         .weight(1f)
                         .fillMaxHeight()
                         .then(
-                            if (!immersive && palette.isWarm) {
+                            if (!immersive && !sidebarHidden && palette.isWarm) {
                                 Modifier.drawBehind {
                                     drawRect(
                                         brush = Brush.horizontalGradient(
@@ -1422,9 +1493,9 @@ private fun TabletShell(
                 }
             }
         }
-        if (user != null && user.role != "OPS" && !immersive && visitorContent == null && studioWidth > 0) {
+        if (user != null && deskPrefs != null && studioWidth > 0) {
             val path = stack.lastOrNull()?.let(::routePathOf) ?: "/home"
-            if (!NativeRoutes.isKitchenOrTouch(path)) WindowDeskLayer(user, modules, path, studioWidth, openWeb)
+            if (!NativeRoutes.isKitchenOrTouch(path)) WindowDeskLayer(user, modules, path, studioWidth, deskPrefs, openWeb)
         }
     }
 }
@@ -1471,7 +1542,8 @@ private fun BackButton(onClick: () -> Unit) {
     val shadowColor = if (palette.isDark) Color(0x66000000) else Color(0x1F3A2E22)
     Box(
         modifier = Modifier
-            .size(34.dp)
+            .size(48.dp)
+            .semantics { contentDescription = "返回上一级" }
             .shadow(4.dp, shape, ambientColor = shadowColor, spotColor = shadowColor)
             .clip(shape)
             .background(palette.card)

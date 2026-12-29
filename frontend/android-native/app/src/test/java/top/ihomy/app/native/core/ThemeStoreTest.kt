@@ -1,5 +1,6 @@
 package top.ihomy.app.nativeclient.core
 
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,6 +15,23 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 class ThemeStoreTest {
+    @Test
+    fun secondaryTextRemainsLegibleOnEveryPaperSurface() {
+        val palettes = listOf(
+            ThemePalettes.warmDawn, ThemePalettes.warmDusk,
+            ThemePalettes.guangchenDawn, ThemePalettes.guangchenDusk,
+        )
+        for (palette in palettes) {
+            for (text in listOf(palette.text2, palette.text3)) {
+                for (paper in listOf(palette.bg, palette.bg2, palette.card, palette.card2)) {
+                    val a = text.luminance()
+                    val b = paper.luminance()
+                    assertTrue((maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f) >= 4.5f)
+                }
+            }
+        }
+    }
+
     @Test
     fun usesSolarTimelineAndIgnoresLateSamplesAfterManualSwitch() {
         val now = millisAtHour(18)

@@ -224,6 +224,7 @@ import { useUserStore } from '@/stores/user'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { usePlaybackLighting } from '@/utils/useSunLight'
+import { usePinchZoomWhile } from '@/composables/usePinchZoom'
 import { recordDoing } from '@/utils/lastDoing'
 import { epubProgress, epubTarget } from '@/utils/epubLocation'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -234,6 +235,8 @@ const emit = defineEmits(['close', 'statusChanged'])
 const { t } = useI18n()
 const userStore = useUserStore()
 usePlaybackLighting(() => true)
+// 电子书阅读器挂载期间放开双指缩放(关闭即卸载组件,自动释放)
+usePinchZoomWhile(() => true)
 const isDark = ref(document.documentElement.classList.contains('dark'))
 const isFullscreen = ref(false)
 const showToc = ref(false)

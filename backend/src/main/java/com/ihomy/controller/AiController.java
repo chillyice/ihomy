@@ -33,6 +33,7 @@ import java.util.Map;
 public class AiController {
 
     private final AiService aiService;
+    private final com.ihomy.service.AiWorkspaceService workspace;
     private final FamilyAiConfigService familyAiConfigService;
     private final SecurityHelper securityHelper;
 
@@ -55,6 +56,14 @@ public class AiController {
     @GetMapping("/models")
     public Result<List<Map<String, Object>>> models() {
         return Result.success(familyAiConfigService.listModels(currentFamilyId()));
+    }
+
+    @Operation(summary = "测试已保存的聊天模型")
+    @OperationLog(module = "AI", operationType = "OTHER", description = "测试聊天模型连接", saveArgs = false)
+    @RequirePermission("family:manage")
+    @PostMapping("/models/{id}/probe")
+    public Result<Map<String,Object>> probe(@PathVariable Long id) {
+        return Result.success(workspace.probe(currentFamilyId(),id));
     }
 
     @Operation(summary = "新增家庭 AI 模型")

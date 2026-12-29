@@ -110,6 +110,10 @@ public class ItemWriteService {
         };
         if (op.getAction().endsWith("_NEW") && data == null) throw new BizException(NOT_FOUND);
         if (data instanceof Room r) shares.requireWritable(r.getHouseId(),v);
+        // 新建响应和回执重放必须使用同一显示坐标。库存里的点始终保持家具局部坐标。
+        if (data instanceof Item i && i.getFurnitureId() != null) {
+            ItemLocations.rotatePin(i, cabinets.selectById(i.getFurnitureId()), false);
+        }
         if (data instanceof Furniture f) {
             if (f.getRoomId() == null) ItemLocations.sameFamily(f.getFamilyId(),v.familyId());
             else {

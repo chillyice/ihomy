@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { MAX_DATE, MIN_DATE, buildAlmanac, clampDate, formatSolarDate, shiftDate, solarTermDate, todayDate } from './almanac'
+import {
+  MAX_DATE,
+  MIN_DATE,
+  almanacHourIndex,
+  buildAlmanac,
+  clampDate,
+  formatSolarDate,
+  isAlmanacDate,
+  shiftDate,
+  solarTermDate,
+  todayDate,
+} from './almanac'
 
 describe('日期基础', () => {
   it('日期加减与范围夹取', () => {
@@ -15,6 +26,22 @@ describe('日期基础', () => {
   it('公历日期与星期按语言格式化', () => {
     expect(formatSolarDate('2026-12-25', 'zh-CN')).toEqual({ date: '2026年12月25日', weekday: '星期五' })
     expect(formatSolarDate('2026-12-25', 'en')).toEqual({ date: 'December 25, 2026', weekday: 'Friday' })
+  })
+
+  it('日历链接只接受支持范围内的单个真实日期', () => {
+    for (const date of [MIN_DATE, '2024-02-29', '2026-12-26', MAX_DATE]) {
+      expect(isAlmanacDate(date)).toBe(true)
+      expect(buildAlmanac(date).date).toBe(date)
+    }
+    for (const invalid of [undefined, null, ['2026-12-26'], '2026-2-2', '2026-02-29', '2026-13-01', '1899-12-31', '2101-01-01']) {
+      expect(isAlmanacDate(invalid)).toBe(false)
+    }
+  })
+
+  it('时辰每逢奇数整点交替，子时跨零点', () => {
+    const { hours } = buildAlmanac('2026-12-26')
+    const branches = Array.from({ length: 24 }, (_, hour) => hours[almanacHourIndex(hour)].branch)
+    expect(branches.join('')).toBe('子丑丑寅寅卯卯辰辰巳巳午午未未申申酉酉戌戌亥亥子')
   })
 })
 

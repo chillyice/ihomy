@@ -1,22 +1,15 @@
-<!-- 日程提醒页:近期条 + 月历 + 当日详情 + 待安排 + 日历/清单切换。
-     清单筛选:近期=本月+下月;其余分类=该类全部记录(不按月截断)。
-     地址栏兼容:?date=YYYY-MM-DD 选中该日;?tab=today 选中今天;?tab=plan 清单(近期);
-     ?tab=anniversary 清单(纪念日);?tab=plan&focus=<planId> 清单定位高亮。 -->
 <template>
-  <div class="page">
+  <div class="page schedule-page">
     <Breadcrumb :items="[{ label: $t('schedule.title') }]" />
 
     <PageToolbar>
-      <div class="tb-left">
+      <div class="tb-left agenda-tabs">
         <el-radio-group v-model="view" size="small">
           <el-radio-button value="calendar">{{ $t('schedule.view.calendar') }}</el-radio-button>
           <el-radio-button value="list">{{ $t('schedule.view.list') }}</el-radio-button>
         </el-radio-group>
-        <el-select v-if="view === 'list'" v-model="filter" size="small" class="filter-select" @change="onFilterChange">
-          <el-option v-for="f in TYPE_FILTERS" :key="f" :label="filterLabel(f)" :value="f" />
-        </el-select>
       </div>
-      <div class="tb-right">
+      <div class="tb-right agenda-actions">
         <el-popover v-if="userStore.isLoggedIn" placement="bottom-end" trigger="click" :width="200">
           <template #reference>
             <el-button size="small" plain :aria-label="$t('schedule.sources')">
@@ -24,6 +17,9 @@
             </el-button>
           </template>
           <div class="source-panel">
+            <el-checkbox v-for="name in ['lunar', 'dueDots', 'counts']" :key="name" v-model="display[name]" class="source-item">{{
+              $t('schedule.agenda.' + name)
+            }}</el-checkbox>
             <div class="section-label">{{ $t('schedule.sources') }}</div>
             <el-checkbox
               v-for="s in SOURCE_OPTIONS"
@@ -36,22 +32,36 @@
             </el-checkbox>
           </div>
         </el-popover>
-        <el-button v-if="userStore.isLoggedIn" @click="openQuickRecord('record')">
-          {{ $t('schedule.quickRecord.entry') }}
-        </el-button>
-        <el-button v-if="userStore.isLoggedIn" type="primary" @click="openCreate(selectedDate)">
-          {{ $t('schedule.dialog.create') }}
+        <el-button
+          v-if="userStore.isLoggedIn"
+          type="primary"
+          :icon="Plus"
+          :aria-label="$t('schedule.dialog.create')"
+          @click="openCreate(view === 'calendar' ? selectedDate : today)"
+        >
+          <span class="add-label">{{ $t('schedule.dialog.create') }}</span>
         </el-button>
       </div>
     </PageToolbar>
 
+    <div v-if="view === 'list'" class="list-filters">
+      <el-select class="range-select" :model-value="scope" :aria-label="$t('schedule.agenda.range')" @change="setRange">
+        <el-option v-for="r in ranges" :key="r" :value="r" :label="$t(r === 'waiting' ? 'schedule.undated' : 'schedule.agenda.' + r)" />
+      </el-select>
+      <el-select
+        v-if="scope !== 'waiting'"
+        v-model="filter"
+        :aria-label="$t('schedule.agenda.type')"
+        class="filter-select"
+        @change="onFilterChange"
+      >
+        <el-option v-for="f in filters" :key="f" :label="filterLabel(f)" :value="f" />
+      </el-select>
+    </div>
     <div v-loading="loading">
-      <ScheduleUpcoming v-if="view === 'calendar' && userStore.isLoggedIn" :items="visibleUpcoming" @pick="onPickUpcoming" />
-
-      <!-- 宽屏双栏(≥900px 且屏幕短边 ≥600dp,判定唯一来源 useDevice.isWide):
-           左月历、右当日 + 待安排,两列各自滚,页面不再被当日列表撑长。
-           窄屏不加 `.wide-cols`,同一份 DOM 保持「月历 → 当日 → 待安排」的纵向顺序,
-           不用 CSS order 重排(读屏顺序会错)。 -->
+      <div v-if="failed" role="alert" class="load-failed card">
+        {{ $t('schedule.agenda.failed') }} <el-button text @click="reloadAll">{{ $t('common.retry') }}</el-button>
+      </div>
       <div v-if="view === 'calendar'" ref="wideEl" class="sched-wide" :class="{ 'wide-cols': viewWide }" :style="colStyle">
         <div class="wide-col sched-col-cal">
           <ScheduleCalendar
@@ -61,11 +71,31 @@
             :events="visibleEventsDays"
             :year="cursor.year"
             :month="cursor.month"
-            @change-month="changeMonth"
-          />
+            :compact="isMobile"
+            :prefs="display"
+            :today="today"
+            @toggle-week="display.week = !display.week"
+          >
+            <template v-if="userStore.isLoggedIn" #default>
+              <ScheduleUpcoming
+                :items="visibleUpcoming"
+                :waiting="visibleUndated.length"
+                :today="today"
+                :clock="clock"
+                @pick="onPickUpcoming"
+                @browse="setRange('next')"
+                @waiting="setRange('waiting')"
+              />
+            </template>
+          </ScheduleCalendar>
         </div>
         <div class="wide-col sched-col-side">
           <ScheduleDayPanel
+            v-if="!failed"
+            :counts="display.counts"
+            :today="today"
+            @quick="openQuickRecord"
+            @create="openCreate(selectedDate)"
             :date="selectedDate"
             :items="dayItems"
             :info="dayInfo"
@@ -76,21 +106,14 @@
             @toggle="onToggle"
             @toggle-task="onToggleTask"
           />
-          <!-- 宽屏把「待安排」收进右列底部(当日面板之后);窄屏同一位置,顺序与旧版一致 -->
-          <ScheduleUndated
-            v-if="showUndated"
-            :items="undated"
-            @arrange="openPlanEditor"
-            @edit="openPlanEditor"
-            @delete="onDeleteUndated"
-            @toggle="onToggleUndated"
-            @open-plan="openUndatedPlan"
-          />
         </div>
       </div>
 
-      <template v-else>
+      <template v-else-if="!failed">
         <ScheduleList
+          v-if="scope !== 'waiting'"
+          :loading="loading"
+          @pick="onPickUpcoming"
           :groups="listGroups"
           :focus="focusId"
           :record-of="recordOf"
@@ -103,10 +126,12 @@
         />
       </template>
 
-      <!-- 清单视图的待安排仍在清单之后(清单不是双栏) -->
+      <div v-if="view === 'list' && scope === 'waiting' && !showUndated && !loading && !failed" class="empty-card card">
+        {{ $t('schedule.agenda.noWaiting') }}
+      </div>
       <ScheduleUndated
-        v-if="view !== 'calendar' && showUndated"
-        :items="undated"
+        v-if="view === 'list' && showUndated && !failed && (scope === 'waiting' || focusId)"
+        :items="visibleUndated"
         @arrange="openPlanEditor"
         @edit="openPlanEditor"
         @delete="onDeleteUndated"
@@ -116,6 +141,8 @@
     </div>
 
     <ScheduleDialog
+      ref="editorPanel"
+      :initial-draft="editorDraft"
       :initial-title="initialTitle"
       v-model="editorVisible"
       :item="editing"
@@ -133,8 +160,12 @@
       @content-saved="reloadAll"
     />
     <QuickRecordDialog
+      ref="quickPanel"
+      :initial-draft="quickDraft"
       v-model="quickVisible"
       :initial-tab="quickTab"
+      :initial-date="quickDate"
+      :initial-record-id="quickRecordId"
       :initial-item-key="quickItemKey"
       :initial-item-name="quickItemName"
       @changed="onQuickChanged"
@@ -149,14 +180,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Filter } from '@element-plus/icons-vue'
+import { Filter, Plus } from '@element-plus/icons-vue'
 import { anniversaryApi, memberApi, planApi, publicApi, reminderApi, scheduleApi, scheduleRecordApi } from '@/api'
 import { useUserStore } from '@/stores/user'
+import { useLayoutState } from '@/composables/useLayoutState'
 import { useDevice } from '@/composables/useDevice'
 import { useWideCols } from '@/composables/useWideCols'
 import { isNativeApp } from '@/utils/platform'
-import { buildMonthGrid, isDateString, monthKey, monthRange, monthSpanRange, shiftMonth, todayString } from '@/utils/scheduleCalendar'
+import { buildMonthGrid, isDateString, monthKey, monthRange, monthSpanRange, todayString } from '@/utils/scheduleCalendar'
 import { buildList, sortEvents } from '@/utils/scheduleList'
+import { loadDisplayPrefs, saveDisplayPrefs, upcomingDays } from '@/utils/scheduleAgenda'
 import { TYPE_FILTERS } from '@/utils/scheduleType'
 import {
   SOURCE_OPTIONS,
@@ -184,13 +217,29 @@ const router = useRouter()
 const userStore = useUserStore()
 // 宽屏判定只在这里取一次(页面/模板禁止自己读 window.innerWidth);
 // 别名 viewWide:useGameView 里同名的是「游戏宽屏开关」,语义无关
-const { isWide: viewWide } = useDevice()
+const { isWide: viewWide, isMobile } = useDevice()
 
-const today = todayString()
+const today = ref(todayString())
+const clock = ref('')
+const display = reactive(loadDisplayPrefs())
+watch(display, saveDisplayPrefs)
+const scope = ref('span')
+const ranges = computed(() => (userStore.isLoggedIn ? ['span', 'next', 'waiting', 'history'] : ['span', 'history']))
+const filters = computed(() =>
+  TYPE_FILTERS.filter((f) => {
+    if (f === 'RECENT') return scope.value !== 'history'
+    if (!userStore.isLoggedIn) return f === 'ANNIVERSARY'
+    return scope.value !== 'next' || !['RECORD', 'PLAN'].includes(f)
+  }),
+)
+const dataFailed = ref(false)
+const quickDate = ref('')
+const quickRecordId = ref(null)
+
 const view = ref('calendar')
 const filter = ref('RECENT')
-const selectedDate = ref(today)
-const cursor = reactive({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) })
+const selectedDate = ref(today.value)
+const cursor = reactive({ year: Number(today.value.slice(0, 4)), month: Number(today.value.slice(5, 7)) })
 const focusId = ref(null)
 
 const calendarDays = ref({})
@@ -203,7 +252,12 @@ const anniversaries = ref([])
 const plans = ref([])
 const reminders = ref([])
 const members = ref([])
-const loading = ref(false)
+const dataLoading = ref(false)
+const upcomingFailed = ref(false)
+const upcomingLoading = ref(false)
+const showingUpcoming = computed(() => view.value === 'list' && scope.value === 'next')
+const failed = computed(() => (showingUpcoming.value ? upcomingFailed.value : dataFailed.value))
+const loading = computed(() => (showingUpcoming.value ? upcomingLoading.value : dataLoading.value))
 
 const editorVisible = ref(false)
 const initialTitle = ref('')
@@ -216,6 +270,20 @@ const quickVisible = ref(false)
 const quickTab = ref('record')
 const quickItemKey = ref('')
 const quickItemName = ref('')
+const quickPanel = ref(null)
+const quickDraft = ref(null)
+const editorPanel = ref(null)
+const editorDraft = ref(null)
+// 使用与书架、聊天一致的路由级内存交接。只保存正在输入的值，不缓存家庭明细。
+onBeforeUnmount(() => {
+  quickDraft.value = quickVisible.value ? quickPanel.value?.readDraft?.() : null
+  editorDraft.value = editorVisible.value && !editing.value ? editorPanel.value?.readDraft?.() : null
+})
+const resumed = useLayoutState(
+  { quickDraft, quickDate, quickRecordId, quickTab, quickItemKey, quickItemName, editorDraft, defaultDate, selectedDate, scope, filter },
+  { followQuery: true },
+)
+if (resumed && userStore.isLoggedIn) quickVisible.value = !!quickDraft.value
 
 const grid = computed(() => buildMonthGrid(cursor.year, cursor.month))
 // 来源开关只影响前端展示:后端仍返回全量,关掉某来源后当月圆点、当日列表、清单与近期条一起消失
@@ -224,9 +292,16 @@ const visibleListDays = computed(() => filterEventDays(listDays.value, sourcePre
 const visibleUpcoming = computed(() => filterSourceItems(upcoming.value, sourcePrefs.value))
 const dayItems = computed(() => sortEvents(visibleEventsDays.value[selectedDate.value] || []))
 const dayInfo = computed(() => calendarDays.value[selectedDate.value] || null)
-const listGroups = computed(() => buildList(visibleListDays.value, filter.value))
+const listGroups = computed(() => {
+  const days = scope.value === 'next' ? upcomingDays(visibleUpcoming.value) : visibleListDays.value
+  // 私人记录只有在主动选择该类型时才展示名称。
+  return buildList(days, filter.value)
+    .map((g) => ({ ...g, items: g.items.filter((it) => it.kind !== 'RECORD' || (userStore.isLoggedIn && filter.value === 'RECORD')) }))
+    .filter((g) => g.items.length)
+})
+const visibleUndated = computed(() => filterSourceItems(undated.value, sourcePrefs.value))
 // 待安排只对登录用户有意义(游客拿到的是空数组,也从未请求过)
-const showUndated = computed(() => userStore.isLoggedIn && undated.value.length > 0)
+const showUndated = computed(() => userStore.isLoggedIn && visibleUndated.value.length > 0)
 
 // ---- 宽屏双栏:列内滚动净高 ----
 // 量法抽在 composables/useWideCols(相册 / 文件 / 图书馆共用同一份,这里只负责在
@@ -242,7 +317,7 @@ const detailRecord = computed(() => {
   return pool.find((x) => x.id === detailRef.value.id) || null
 })
 
-const filterLabel = (f) => t('schedule.filter.' + (f === 'RECENT' ? 'recent' : f))
+const filterLabel = (f) => (f === 'RECENT' ? t('schedule.agenda.all') : t('schedule.filter.' + f))
 // 旧链接 ?type=ALL 映射为近期;未知值也回落近期
 const normalizeFilter = (raw) => {
   if (raw === 'ALL') return 'RECENT'
@@ -271,6 +346,7 @@ const dayEnd = (s) => {
   return d
 }
 const loadDeviceEvents = async (from, to) => {
+  if (!userStore.isLoggedIn) return null
   try {
     const m = await import('@/native/calendarExport')
     return await m.readDeviceCalendar(dayStart(from), dayEnd(to))
@@ -311,12 +387,13 @@ const mergeDeviceEvents = (days, deviceItems) => {
 // 否则快速连点翻月会被先发后到的响应覆盖成上个月。
 let monthSeq = 0
 let pendingKey = ''
-const loadMonth = async () => {
+const loadMonth = async (force = false) => {
   const key = monthKey(cursor.year, cursor.month)
-  if (pendingKey === key) return
+  if (!force && pendingKey === key) return
   pendingKey = key
+  dataFailed.value = false
   const seq = ++monthSeq
-  loading.value = true
+  dataLoading.value = true
   try {
     const { from, to } = monthRange(cursor.year, cursor.month)
     const [cal, ev, dev] = await Promise.all([publicApi.calendar(key), scheduleApi.events(from, to), loadDeviceEvents(from, to)])
@@ -325,30 +402,34 @@ const loadMonth = async () => {
     eventsDays.value = mergeDeviceEvents(ev?.days || {}, dev)
     undated.value = userStore.isLoggedIn && Array.isArray(ev?.undated) ? ev.undated : []
   } catch (e) {
-    // 失败保留上一份数据,错误提示由 request 拦截器统一给出
+    if (seq === monthSeq) dataFailed.value = true
   } finally {
     if (seq === monthSeq) {
-      loading.value = false
+      dataLoading.value = false
       pendingKey = ''
     }
   }
 }
 
-// 清单数据:近期=本月+下月区间聚合(含系统日历);其他分类=该分类全部记录。
-// 与月历各自独立缓存,切筛选/切视图时只重拉当前清单这一路。
+// 分类历史使用单类接口，区间内切类型只过滤当前数据。
 let listSeq = 0
 let pendingListKey = ''
-const loadListData = async () => {
-  const key = filter.value === 'RECENT' ? `RECENT:${today.slice(0, 7)}` : `CATEGORY:${filter.value}`
-  if (pendingListKey === key) return
+const loadListData = async (force = false) => {
+  if (scope.value === 'next') return
+  const key = scope.value === 'history' ? 'history:' + filter.value : scope.value + ':' + today.value.slice(0, 7)
+  if (!force && pendingListKey === key) return
   pendingListKey = key
+  dataFailed.value = false
   const seq = ++listSeq
-  loading.value = true
+  dataLoading.value = true
   try {
     let ev
-    if (filter.value === 'RECENT') {
-      const year = Number(today.slice(0, 4))
-      const month = Number(today.slice(5, 7))
+    if (scope.value === 'waiting') {
+      ev = await scheduleApi.events(today.value, today.value)
+      if (seq !== listSeq) return
+    } else if (scope.value === 'span') {
+      const year = Number(today.value.slice(0, 4))
+      const month = Number(today.value.slice(5, 7))
       const { from, to } = monthSpanRange(year, month, 2)
       const [res, dev] = await Promise.all([scheduleApi.events(from, to), loadDeviceEvents(from, to)])
       if (seq !== listSeq) return
@@ -360,40 +441,53 @@ const loadListData = async () => {
     listDays.value = ev?.days || {}
     undated.value = userStore.isLoggedIn && Array.isArray(ev?.undated) ? ev.undated : []
   } catch (e) {
-    // 失败保留上一份数据,错误提示由 request 拦截器统一给出
+    if (seq === listSeq) dataFailed.value = true
   } finally {
     if (seq === listSeq) {
-      loading.value = false
+      dataLoading.value = false
       pendingListKey = ''
     }
   }
 }
 
 // 近期提醒单拉一份:勾完成后它要跟着掉下去,不必为刷新顶部条重拉五个列表
+let upcomingSeq = 0
 const loadUpcoming = async () => {
   if (!userStore.isLoggedIn) return
-  upcoming.value = await scheduleApi.upcoming(7).catch(() => [])
+  const seq = ++upcomingSeq
+  upcomingLoading.value = true
+  upcomingFailed.value = false
+  try {
+    const data = await scheduleApi.upcoming(7)
+    if (seq === upcomingSeq) upcoming.value = Array.isArray(data) ? data : []
+  } catch {
+    if (seq === upcomingSeq) {
+      upcoming.value = []
+      upcomingFailed.value = true
+    }
+  } finally {
+    if (seq === upcomingSeq) upcomingLoading.value = false
+  }
 }
 
 // 家庭明细:纪念日对游客也公开(只读);其余四类登录后才请求,游客不发注定 401 的请求
 const loadLists = async () => {
   const loggedIn = userStore.isLoggedIn
-  const [anni, mem, pl, rem, up] = await Promise.all([
+  const [anni, mem, pl, rem] = await Promise.all([
     anniversaryApi.list().catch(() => []),
     loggedIn ? memberApi.list().catch(() => []) : Promise.resolve([]),
     loggedIn ? planApi.list().catch(() => []) : Promise.resolve([]),
     loggedIn ? reminderApi.list().catch(() => []) : Promise.resolve([]),
-    loggedIn ? scheduleApi.upcoming(7).catch(() => []) : Promise.resolve([]),
+    loadUpcoming(),
   ])
   anniversaries.value = Array.isArray(anni) ? anni : []
   members.value = Array.isArray(mem) ? mem : []
   plans.value = Array.isArray(pl) ? pl : []
   reminders.value = Array.isArray(rem) ? rem : []
-  upcoming.value = Array.isArray(up) ? up : []
 }
 
 const reloadAll = async () => {
-  await Promise.all([view.value === 'calendar' ? loadMonth() : loadListData(), loadLists()])
+  await Promise.all([view.value === 'calendar' ? loadMonth(true) : loadListData(true), loadLists()])
   if (view.value === 'list') await scrollToFocus()
 }
 
@@ -403,12 +497,13 @@ const applyQuery = () => {
   const qd = typeof q.date === 'string' ? q.date : ''
   // 一次性「新建提醒」(快捷方式):弹一次就清参,刷新不再弹;q 里其它参数(tab/type/focus/date)保留
   if (q.new === '1') {
+    view.value = 'calendar'
     if (isDateString(qd)) {
       selectedDate.value = qd
       cursor.year = Number(qd.slice(0, 4))
       cursor.month = Number(qd.slice(5, 7))
     }
-    if (userStore.isLoggedIn) openCreate(isDateString(qd) ? qd : today, takeDraft('/plan'))
+    if (userStore.isLoggedIn) openCreate(isDateString(qd) ? qd : today.value, takeDraft('/plan'))
     const rest = { ...q }
     delete rest.new
     router.replace({ path: '/plan', query: rest }).catch(() => {})
@@ -423,12 +518,13 @@ const applyQuery = () => {
   }
   if (q.tab === 'today') {
     view.value = 'calendar'
-    selectedDate.value = today
-    cursor.year = Number(today.slice(0, 4))
-    cursor.month = Number(today.slice(5, 7))
+    selectedDate.value = today.value
+    cursor.year = Number(today.value.slice(0, 4))
+    cursor.month = Number(today.value.slice(5, 7))
     return
   }
   if (q.tab === 'anniversary') {
+    scope.value = 'history'
     view.value = 'list'
     filter.value = 'ANNIVERSARY'
     focusId.value = null
@@ -437,6 +533,9 @@ const applyQuery = () => {
   if (q.tab === 'plan') {
     view.value = 'list'
     filter.value = normalizeFilter(typeof q.type === 'string' ? q.type : '')
+    // 没有 scope 的旧类型链接始终是该类的全部记录。
+    scope.value = ranges.value.includes(q.scope) ? q.scope : filter.value === 'RECENT' ? 'span' : 'history'
+    if (!filters.value.includes(filter.value)) filter.value = filters.value[0]
     const nextFocus = q.focus != null ? String(q.focus) : null
     // 换了一条深链才重新允许抢定位;同一条深链被用户打断后保持不动
     if (nextFocus !== focusId.value) focusAborted = false
@@ -444,22 +543,24 @@ const applyQuery = () => {
     return
   }
   view.value = 'calendar'
-  selectedDate.value = today
-  cursor.year = Number(today.slice(0, 4))
-  cursor.month = Number(today.slice(5, 7))
+  selectedDate.value = today.value
+  cursor.year = Number(today.value.slice(0, 4))
+  cursor.month = Number(today.value.slice(5, 7))
 }
 
 const syncQuery = () => {
+  if (route.path !== '/plan') return
   let query
   if (view.value === 'calendar') query = { date: selectedDate.value }
-  else if (filter.value === 'ANNIVERSARY') query = { tab: 'anniversary' }
+  else if (filter.value === 'ANNIVERSARY' && scope.value === 'history' && !focusId.value) query = { tab: 'anniversary' }
   else
     query = {
       tab: 'plan',
+      scope: scope.value,
       ...(filter.value !== 'RECENT' ? { type: filter.value } : {}),
       ...(focusId.value ? { focus: focusId.value } : {}),
     }
-  const same = ['date', 'tab', 'type', 'focus'].every((k) => String(route.query[k] ?? '') === String(query[k] ?? ''))
+  const same = ['date', 'tab', 'type', 'focus', 'scope'].every((k) => String(route.query[k] ?? '') === String(query[k] ?? ''))
   if (!same) {
     if (route.query.kind && route.query.id) Object.assign(query, { kind: route.query.kind, id: route.query.id })
     router.replace({ path: '/plan', query })
@@ -467,15 +568,11 @@ const syncQuery = () => {
 }
 
 // ---- 交互 ----
-const changeMonth = (delta) => {
-  const next = shiftMonth(cursor.year, cursor.month, delta)
-  cursor.year = next.year
-  cursor.month = next.month
-  // 选中日不在新月份里时落到 1 号,避免详情停在上个月的某天
-  const sel = selectedDate.value
-  if (Number(sel.slice(0, 4)) !== next.year || Number(sel.slice(5, 7)) !== next.month) {
-    selectedDate.value = `${monthKey(next.year, next.month)}-01`
-  }
+const setRange = (value) => {
+  scope.value = value
+  focusId.value = null
+  if (value === 'waiting' || !filters.value.includes(filter.value)) filter.value = filters.value[0]
+  view.value = 'list'
 }
 
 const onPickUpcoming = (it) => {
@@ -483,7 +580,7 @@ const onPickUpcoming = (it) => {
   selectedDate.value = it.date
   cursor.year = Number(it.date.slice(0, 4))
   cursor.month = Number(it.date.slice(5, 7))
-  nextTick(() => document.getElementById('schedule-day')?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+  if (isMobile.value) nextTick(() => document.getElementById('schedule-day')?.scrollIntoView({ block: 'nearest' }))
 }
 
 const onFilterChange = () => {
@@ -491,6 +588,7 @@ const onFilterChange = () => {
 }
 
 const openCreate = (date, title = '') => {
+  editorDraft.value = null
   initialTitle.value = title
   editing.value = null
   defaultDate.value = date && isDateString(date) ? date : selectedDate.value
@@ -535,8 +633,11 @@ const openPlanEditor = (p) => {
 }
 
 // 记一笔面板入口:记录行点开直接进报表并筛到该事件;连续记/撤回后聚合刷新合并成一次
-const openQuickRecord = (tab = 'record', itemKey = '', itemName = '') => {
-  if (!userStore.isLoggedIn) return
+const openQuickRecord = (tab = 'record', itemKey = '', itemName = '', date = selectedDate.value, id = null) => {
+  if (!userStore.isLoggedIn || !isDateString(date) || date > today.value) return
+  quickDraft.value = null
+  quickDate.value = date
+  quickRecordId.value = id
   quickTab.value = tab
   quickItemKey.value = itemKey
   quickItemName.value = itemName
@@ -545,12 +646,15 @@ const openQuickRecord = (tab = 'record', itemKey = '', itemName = '') => {
 let quickReloadTimer = null
 const onQuickChanged = () => {
   clearTimeout(quickReloadTimer)
-  quickReloadTimer = setTimeout(() => reloadAll().catch(() => {}), 250)
+  quickReloadTimer = setTimeout(() => {
+    if (view.value === 'calendar') loadMonth(true)
+    else loadListData(true)
+  }, 250)
 }
 
 const openDetail = (it) => {
   // 记一笔记录个人私有:不在通用详情弹窗展开,直接打开记一笔面板的报表并筛到该事件
-  if (it.kind === 'RECORD') return openQuickRecord('report', it.itemKey || '', it.title || '')
+  if (it.kind === 'RECORD') return openQuickRecord('report', it.itemKey || '', it.title || '', it.date, it.id)
   // 只读来源(贷款/理财/食材)不在日程页展开详情,直接跳原页面修改
   if (isReadOnlySource(it)) {
     if (it.link) router.push(it.link)
@@ -582,7 +686,7 @@ const onToggle = async (it) => {
   if (it.readOnly) return
   // 循环提醒按当日勾选;一次性提醒忽略日期
   await reminderApi.toggleDone(it.id, it.kind === 'TASK' ? it.date : undefined)
-  await Promise.all([view.value === 'calendar' ? loadMonth() : loadListData(), loadUpcoming()])
+  await Promise.all([view.value === 'calendar' ? loadMonth(true) : loadListData(true), loadUpcoming()])
   // 原生壳内立即重排闹钟(勾完成的那期不再响);Web 端动态 import 直接跳过
   if (isNativeApp()) {
     import('@/native/reminders').then((m) => m.syncNotifications()).catch(() => {})
@@ -656,6 +760,7 @@ const openUndatedPlan = (p) => {
 const onSaved = async (payload) => {
   // 新建了无日期计划或把计划改了日期时,待安排与月历都要跟着刷新
   detailVisible.value = false
+  editorDraft.value = null
   await reloadAll()
   if (payload?.kind === 'ITEM' || payload?.kind === 'PLAN') focusId.value = null
 }
@@ -751,7 +856,7 @@ const scrollToFocus = () => {
 watch(
   () => [cursor.year, cursor.month],
   () => {
-    if (view.value === 'calendar') loadMonth()
+    if (!initializing && view.value === 'calendar') loadMonth()
   },
 )
 // 选中日落到别的月份(点「今天」、点补格日期、点近期条)时跟着换月,
@@ -765,15 +870,27 @@ watch(selectedDate, (d) => {
     cursor.month = m
   }
 })
-// 切视图或换筛选时按当前视图重拉对应数据:月历拉当月,清单拉近期/分类全部
-watch([view, filter], () => {
+let initializing = true
+// 同一个时间范围下切换类型不重复取数。离开当前范围让旧的慢响应失效。
+watch([view, scope, () => (scope.value === 'history' ? filter.value : '')], () => {
+  if (initializing) return
+  monthSeq++
+  listSeq++
+  pendingKey = ''
+  pendingListKey = ''
+  dataFailed.value = false
+  dataLoading.value = false
   if (view.value === 'calendar') loadMonth()
-  else loadListData()
+  else {
+    listDays.value = {}
+    loadListData()
+  }
 })
-watch([view, filter, selectedDate, focusId], syncQuery)
+watch([view, scope, filter, selectedDate, focusId], syncQuery)
 watch(
   () => route.fullPath,
   () => {
+    if (route.path !== '/plan') return
     applyQuery()
     consumeDetailLink()
   },
@@ -789,8 +906,25 @@ watch(
 watch([viewWide, () => view.value], onViewportChange)
 watch([() => showUndated.value, () => visibleUpcoming.value.length, () => loading.value], onViewportChange)
 
+let timer
+const refreshClock = () => {
+  const now = new Date()
+  clock.value = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')
+  const date = todayString(now)
+  if (today.value !== date) {
+    if (selectedDate.value === today.value) selectedDate.value = date
+    today.value = date
+    reloadAll()
+  }
+}
 onMounted(async () => {
+  refreshClock()
+  timer = setInterval(refreshClock, 30000)
+  document.addEventListener('visibilitychange', refreshClock)
   applyQuery()
+  if (resumed && userStore.isLoggedIn && editorDraft.value) editorVisible.value = true
+  await nextTick()
+  initializing = false
   await reloadAll()
   listsReady = true
   consumeDetailLink()
@@ -800,21 +934,45 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  clearInterval(timer)
+  document.removeEventListener('visibilitychange', refreshClock)
   stopFocusScroll()
   clearTimeout(quickReloadTimer)
 })
 </script>
 
 <style scoped>
-.filter-select {
-  width: 132px;
+.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
 }
-/* 宽屏双栏(≥900px 且短边 ≥600):62/38 在 .page 的 1100px 内容宽内分,不改全局宽度。
-   列内滚动、不把页面撑高的通用规则在 main.css 的 .wide-col 段;窄屏没有 .wide-cols 类,
-   同一份 DOM 退回纵向堆叠,顺序与旧版一致。 */
+.agenda-tabs :deep(.el-radio-button__inner) {
+  font-size: 14px;
+  min-width: 60px;
+  padding-block: 9px;
+}
+.range-select {
+  width: 205px;
+}
+.filter-select {
+  width: 152px;
+}
+.load-failed,
+.empty-card {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 20px;
+}
+.sched-wide {
+  container-type: inline-size;
+}
 .wide-cols {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 38%;
+  grid-template-columns: minmax(0, 1.4fr) minmax(300px, 1fr);
   gap: 16px;
 }
 .sched-col-cal,
@@ -833,7 +991,42 @@ onBeforeUnmount(() => {
   margin: 0 0 4px;
 }
 .source-item {
-  height: 28px;
+  min-height: 34px;
   margin-right: 0;
+}
+
+@media (any-pointer: coarse), (max-width: 768px) {
+  .source-item,
+  .agenda-actions :deep(.el-button),
+  .agenda-tabs :deep(.el-radio-button__inner),
+  .list-filters :deep(.el-select__wrapper) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .agenda-tabs :deep(.el-radio-button__inner) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+@media (max-width: 540px) {
+  .sched-wide {
+    padding-bottom: 60px;
+  }
+  .add-label {
+    display: none;
+  }
+  .agenda-actions :deep(.el-button) {
+    margin: 0;
+    padding: 0 10px;
+  }
+  .agenda-actions :deep(.el-button .el-icon + span) {
+    margin-left: 0;
+  }
+  .range-select,
+  .filter-select {
+    flex: 1;
+    min-width: 114px;
+  }
 }
 </style>

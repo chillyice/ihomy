@@ -110,6 +110,7 @@
 
     <div class="library-summary">
       <span v-if="batchMode" role="status">{{ $t('library.selectedBooks', { n: selectedIds.length }) }}</span>
+      <span v-else-if="loading && !detailBookId" role="status">{{ $t('common.loading') }}</span>
       <span v-else-if="!loading && !loadError" role="status">{{ $t('library.bookCount', { n: total }) }}</span>
       <el-button v-if="hasQuery" size="small" link @click="clearFilters">{{ $t('library.clearFilters') }}</el-button>
       <div v-if="batchMode" class="library-batch-actions">
@@ -130,7 +131,12 @@
           <p>{{ $t('library.loadFailed') }}</p>
           <el-button size="small" @click="load()">{{ $t('common.retry') }}</el-button>
         </div>
-        <div v-else-if="list.length" class="library-books" :class="'view-' + viewMode">
+        <div
+          v-else-if="list.length"
+          class="library-books"
+          @keydown="moveListFocus($event, '.book-entry', viewMode !== 'list')"
+          :class="'view-' + viewMode"
+        >
           <article
             v-for="b in list"
             :key="b.id"
@@ -143,6 +149,8 @@
               :data-book-id="b.id"
               :disabled="batchMode && !canEdit(b)"
               :aria-pressed="batchMode ? selectedIds.includes(b.id) : undefined"
+              :aria-expanded="bookWide ? detailBookId === b.id : undefined"
+              @keydown.esc="bookWide && detailBookId === b.id && clearDetail()"
               @click="onBookClick(b)"
               @pointerdown="(event) => startBookPress(event, b)"
               @pointerup="cancelPress"
@@ -232,7 +240,7 @@
           :inline="bookWide"
           :book-id="detailBookId"
           :categories="categories"
-          @close="clearDetail"
+          @close="dismissDetail"
           @updated="load()"
           @read="onReadFromDetail"
         />
@@ -304,7 +312,9 @@ import { Finished, Filter, Grid, List, MoreFilled, Plus, Reading, Search } from 
 import { libraryApi } from '@/api'
 import { useUserStore } from '@/stores/user'
 import { useDevice } from '@/composables/useDevice'
+import { useLayoutState } from '@/composables/useLayoutState'
 import { useWideCols } from '@/composables/useWideCols'
+import { moveListFocus } from '@/utils/listNavigation'
 import { usePickSelect } from '@/composables/usePickSelect'
 import { useViewMode } from '@/composables/useViewMode'
 import { shareToChat } from '@/utils/chatShare'
@@ -342,6 +352,7 @@ const filterFormat = ref('')
 const filterStatus = ref('')
 const viewMode = useViewMode('library')
 const detailBookId = ref(null)
+const restored = useLayoutState({ page, activeCategoryId, searchKeyword, appliedKeyword, sortBy, filterFormat, filterStatus, detailBookId })
 const readerVisible = ref(false)
 const readerBook = ref(null)
 const bookArea = ref(null)
@@ -528,17 +539,29 @@ const exitBatch = () => {
 }
 const selectAllBooks = () => selectAll(selectableBooks.value.map((b) => b.id))
 
+function bookEntry(id) {
+  return bookArea.value?.querySelector(`[data-book-id="${CSS.escape(String(id))}"]`)
+}
+
 const openDetail = async (book) => {
   detailBookId.value = book.id
   if (!bookWide.value) return
   await nextTick()
   if (detailBookId.value === book.id) {
-    bookArea.value?.querySelector(`[data-book-id="${CSS.escape(String(book.id))}"]`)?.scrollIntoView({ block: 'nearest' })
+    bookEntry(book.id)?.scrollIntoView({ block: 'nearest' })
   }
 }
 
 function clearDetail() {
   detailBookId.value = null
+}
+
+// 只在主动关闭时还给原书焦点，筛选、翻页或进入批量模式时不抢焦点。
+async function dismissDetail() {
+  const id = detailBookId.value
+  clearDetail()
+  await nextTick()
+  if (id != null && !detailBookId.value) bookEntry(id)?.focus()
 }
 
 const openReader = (b) => {
@@ -651,6 +674,7 @@ onMounted(async () => {
   remeasure()
   // 聊天图书卡深链:?book=<id> 直接打开阅读器(卡片点击落书架后无动作断裂);
   // 直查详情,不受书架当前筛选影响
+  if (restored) return
   const bookId = Number(route.query.book)
   if (bookId > 0) {
     try {
@@ -963,12 +987,21 @@ onMounted(async () => {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 120px), 1fr));
     gap: 8px;
   }
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  .library-view-toggle button,
   .book-read,
-  .book-more {
-    min-height: 36px;
+  .book-more,
+  :is(.library-summary, .library-empty, .library-filter-fields, .library-pagination) .el-button {
+    min-width: 44px;
+    min-height: 44px;
   }
-  .book-more {
-    min-width: 36px;
+  .library-filter-fields :deep(.el-select__wrapper),
+  .library-filter-fields :deep(.el-input__wrapper) {
+    min-height: 44px;
+  }
+  .book-read {
+    padding-inline: 4px;
   }
 }
 /* 暖居网格的书签与封面分开，列表沿用紧凑行高。 */

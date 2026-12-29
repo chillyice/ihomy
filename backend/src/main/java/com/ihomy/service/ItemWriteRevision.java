@@ -59,6 +59,7 @@ record ItemWriteRevision(String id, Long version, Map<Long, Long> versions) {
             throw new BizException(BAD_REQUEST, "不能跨房屋迁移整个房间");
         }
         if (dto.getGeometry() != null && !Objects.equals(dto.getGeometry(), room.getGeometry())) throw upgrade();
+        if (id == null && dto.getDesign() != null) throw upgrade();
         if (dto.getFloor() == null || dto.getFloor().equals(room.getFloor())) return null;
         if (id == null) throw upgrade();
         ItemLevelDTO intent = new ItemLevelDTO();
@@ -89,7 +90,7 @@ record ItemWriteRevision(String id, Long version, Map<Long, Long> versions) {
                 FurnitureDTO d = (FurnitureDTO) body;
                 Furniture source = locked.furniture().get(entity);
                 if (id == null && d.getRoomId() != null && !d.getRoomId().equals(source.getRoomId())) throw upgrade();
-                if (d.getX() != null || d.getY() != null || d.getW() != null || d.getH() != null) throw upgrade();
+                if (d.getX() != null || d.getY() != null || d.getW() != null || d.getH() != null || d.getRotation() != null) throw upgrade();
             }
             default -> { }
         }

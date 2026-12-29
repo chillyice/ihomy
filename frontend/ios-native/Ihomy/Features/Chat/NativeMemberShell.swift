@@ -1,5 +1,17 @@
 import SwiftUI
 
+private struct ChatDockInsetKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    /// 仅供带末行操作的滚动内容使用，路由切换和关闭浮标时自动还原。
+    var chatDockInset: CGFloat {
+        get { self[ChatDockInsetKey.self] }
+        set { self[ChatDockInsetKey.self] = newValue }
+    }
+}
+
 /// 由已解锁的会话持有。主页面、浮球、桌面上的手机共用同一个连接和同一组未读数。
 struct NativeMemberShell: View {
     @Environment(AppEnvironment.self) private var env
@@ -7,6 +19,7 @@ struct NativeMemberShell: View {
     @State private var chat = ChatStore()
     @State private var desk = NativeDeskFeed()
     @State private var gateRevision = 0
+    @AppStorage("ihomy:float:chat") private var dockEnabled = true
 
     private var canChat: Bool {
         _ = gateRevision
@@ -40,6 +53,7 @@ struct NativeMemberShell: View {
             }
         }
         if case .some(.kitchenRecipeEdit(_)) = route { return false }
+        if route == .tool("ai-playground") { return false }
         guard let path = route?.mobileWebPath else { return true }
         return !WebRouteResolver.isStandalone(path)
             && !WebRouteResolver.isKitchenOrTouch(path)
@@ -49,10 +63,13 @@ struct NativeMemberShell: View {
 
     var body: some View {
         let enabled = canChat
+        let showDock = enabled && allowsDock
+        let reserve = showDock && dockEnabled && env.layout.isMobileLayout
         MainTabView()
+            .environment(\.chatDockInset, reserve ? ChatDockPosition.mobileBottom - 56 + 8 : 0)
             .overlay {
-                if enabled && allowsDock {
-                    NativeChatDock()
+                if showDock {
+                    NativeChatDock(enabled: $dockEnabled)
                 }
             }
             .environment(chat)
@@ -133,9 +150,10 @@ private struct ReplyPaper: Shape {
 }
 
 enum ChatDockPosition {
+    static let mobileBottom: CGFloat = 132
     static func center(in size: CGSize, mobile: Bool, warm: Bool, normalized: CGPoint?) -> CGPoint {
         let right: CGFloat = mobile ? 8 : (warm ? 12 : 36)
-        let bottom: CGFloat = mobile ? 132 : 200
+        let bottom: CGFloat = mobile ? mobileBottom : 200
         let x = normalized.map { $0.x * size.width } ?? (size.width - right - 24)
         let y = normalized.map { $0.y * size.height } ?? (size.height - bottom + 24)
         return CGPoint(x: min(max(28, x), max(28, size.width - 28)),
@@ -146,7 +164,7 @@ enum ChatDockPosition {
 private struct NativeChatDock: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(ChatStore.self) private var chat
-    @AppStorage("ihomy:float:chat") private var enabled = true
+    @Binding var enabled: Bool
     @AppStorage("ihomy:float:chat:x") private var x = -1.0
     @AppStorage("ihomy:float:chat:y") private var y = -1.0
     @GestureState private var drag: CGSize? = nil

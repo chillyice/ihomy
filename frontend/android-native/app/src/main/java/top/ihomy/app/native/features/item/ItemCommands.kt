@@ -87,7 +87,12 @@ internal val ApiError.itemStatus get() = when (this) {
 
 internal fun itemError(message: String): Nothing = throw ApiError.Business(400, message)
 
-internal data class ConfirmAdjustment(val title: String, val detail: String, val result: CompletableDeferred<Boolean>)
+internal enum class ItemDecision { Cancel, Apply, Alone }
+
+internal data class ConfirmAdjustment(
+    val title: String, val detail: String, val result: CompletableDeferred<ItemDecision>,
+    val junction: PlanWallReview? = null,
+)
 
 internal val LocalItemCommands = staticCompositionLocalOf<ItemCommands> { error("ItemCommands missing") }
 
@@ -134,7 +139,7 @@ internal class ItemCommands(private val api: ApiClient) {
     }
 
     fun invalidate() {
-        confirm?.result?.complete(false)
+        confirm?.result?.complete(ItemDecision.Cancel)
         retry?.complete(false)
         versions = emptyMap()
         readOnly = false
@@ -147,10 +152,13 @@ internal class ItemCommands(private val api: ApiClient) {
         if (needsRefresh) itemError("已保存，请先刷新最新位置")
     }
 
-    suspend fun ask(title: String, detail: String): Boolean {
-        if (confirm != null) return false
-        val answer = CompletableDeferred<Boolean>()
-        confirm = ConfirmAdjustment(title, detail, answer)
+    suspend fun ask(title: String, detail: String): Boolean =
+        decide(title, detail) == ItemDecision.Apply
+
+    suspend fun decide(title: String, detail: String, junction: PlanWallReview? = null): ItemDecision {
+        if (confirm != null) return ItemDecision.Cancel
+        val answer = CompletableDeferred<ItemDecision>()
+        confirm = ConfirmAdjustment(title, detail, answer, junction)
         return try { answer.await() } finally { confirm = null }
     }
 
@@ -328,10 +336,12 @@ internal fun ItemCommandDialogs(commands: ItemCommands) {
         )
     }
     commands.confirm?.let { step ->
-        EpConfirmDialog(
+        if (step.junction != null) {
+            WallChoiceDialog(step.junction) { step.result.complete(it) }
+        } else EpConfirmDialog(
             title = step.title, message = step.detail,
-            onDismiss = { step.result.complete(false) },
-            onConfirm = { step.result.complete(true) },
+            onDismiss = { step.result.complete(ItemDecision.Cancel) },
+            onConfirm = { step.result.complete(ItemDecision.Apply) },
         )
     }
     if (commands.needsRefresh) {

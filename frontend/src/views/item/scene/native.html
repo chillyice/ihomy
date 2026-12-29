@@ -1,0 +1,240 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <style>
+      html,
+      body,
+      canvas {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overscroll-behavior: none;
+        overflow: hidden;
+        background: #ece9df;
+        display: block;
+      }
+      canvas {
+        touch-action: none;
+        outline: none;
+      }
+      #pin {
+        pointer-events: none;
+        position: fixed;
+        top: -11px;
+        left: -11px;
+        width: 16px;
+        height: 16px;
+        border: 3px solid #fff;
+        background: #d35e2c;
+        border-radius: 50%;
+        box-shadow:
+          0 0 0 5px #f1a86b85,
+          0 1px 5px #50382680;
+      }
+      .marker {
+        position: fixed;
+        inset: -22px auto auto -22px;
+        border: none;
+        background: none;
+        padding: 6px;
+        width: 44px;
+        height: 44px;
+        touch-action: manipulation;
+      }
+      .marker span {
+        display: grid;
+        place-items: center;
+        background: #f9f8f2;
+        color: #295145;
+        border: 2px solid white;
+        box-shadow: 0 2px 6px #0f201d52;
+        border-radius: 50%;
+        width: 28px;
+        height: 28px;
+        font:
+          600 14px system-ui,
+          sans-serif;
+      }
+      .marker.on span {
+        background: #ffe2a5;
+        color: #674307;
+      }
+      .marker.selected span {
+        background: #155947;
+        color: white;
+      }
+      #ready {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 26px;
+        height: 26px;
+        margin: -15px;
+        border: 3px solid #205b4c33;
+        border-top-color: #205b4c;
+        border-radius: 50%;
+        animation: load 0.9s linear infinite;
+      }
+      @keyframes load {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #ready {
+          animation: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas tabindex="0" aria-label="3D"></canvas>
+    <div id="markers"></div>
+    <div id="ready"></div>
+    <div id="pin" hidden></div>
+    <script type="module">
+      // IHOMY_MODULES
+      const pin = document.getElementById('pin'),
+        busy = document.getElementById('ready')
+      const layer = document.getElementById('markers')
+      const spots = new Map()
+      // 部分 Android WebView 在 Compose 测量时把 100% 和 100vh 都算成零。
+      // 以当前可见视口为准，在分屏、旋转、软键盘和全景切换后通知画布重算。
+      function fitViewport() {
+        const height = Math.round(window.visualViewport?.height || window.innerHeight || document.documentElement.clientHeight)
+        if (height > 0) {
+          document.documentElement.style.height = height + 'px'
+          busy.style.top = height / 2 + 'px'
+        }
+      }
+      fitViewport()
+      window.addEventListener('resize', fitViewport)
+      window.visualViewport?.addEventListener('resize', fitViewport)
+      let sequence = 0
+      let frameDeadline
+      // 只向外层报告选择和故障，页面没有执行设备控制的入口。
+      function notify(kind, id = 0) {
+        document.title = ['plan', kind, id, ++sequence].join('/')
+      }
+      function updateMarkers(devices, pins, focus, room) {
+        layer.replaceChildren()
+        spots.clear()
+        devices.forEach((d, index) => {
+          const selected = String(d.id) === focus
+          if ((!pins && !selected) || (room && room !== String(d.roomId))) return
+          const button = document.createElement('button')
+          const label = document.createElement('span')
+          button.hidden = true
+          button.className = 'marker'
+          button.classList.toggle('selected', selected)
+          button.classList.toggle('on', d.available && ['on', 'playing', 'open', 'cool', 'heat'].includes(d.state))
+          label.textContent = String(index + 1)
+          button.setAttribute('aria-label', '设备 ' + (index + 1))
+          button.setAttribute('aria-pressed', String(selected))
+          button.onclick = () => notify('device', d.id)
+          button.appendChild(label)
+          spots.set(String(d.id), button)
+          layer.appendChild(button)
+        })
+      }
+      let renderer,
+        saved,
+        lastSpot = ''
+      const decode = (raw) => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(raw), (c) => c.charCodeAt(0))))
+      function fault() {
+        clearTimeout(frameDeadline)
+        window.sceneFailed = true
+        notify('fault')
+        updateMarkers([])
+        busy.hidden = true
+        pin.hidden = true
+        renderer?.dispose()
+        renderer = null
+      }
+      window.planFrame = (method, encoded) => {
+        try {
+          if (method === 'load') {
+            const plan = decode(encoded)
+            const home = sceneSnapshot(plan)
+            if (!home.rooms.length) throw Error('EMPTY')
+            const lite = home.fs.length > 44 || (navigator.deviceMemory ?? 8) < 4
+            if (renderer) {
+              renderer.dispose()
+              const old = document.querySelector('canvas')
+              old.replaceWith(old.cloneNode(false))
+            }
+            updateMarkers([])
+            fitViewport()
+            busy.hidden = false
+            clearTimeout(frameDeadline)
+            frameDeadline = setTimeout(() => {
+              if (!busy.hidden) fault()
+            }, 12000)
+            renderer = createScene(document.querySelector('canvas'), {
+              lite,
+              onError: fault,
+              onPick: (id) => notify('room', id),
+              onFrame: ({ point, markers, w, h }) => {
+                for (const { id, point: position } of markers) {
+                  const node = spots.get(String(id))
+                  if (!node) continue
+                  const [x, y] = position
+                  node.hidden = x < 0 || y < 0 || x > w || y > h
+                  node.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'
+                }
+                if (!busy.hidden) {
+                  clearTimeout(frameDeadline)
+                  busy.hidden = true
+                }
+                pin.hidden = !point
+                if (point) pin.style.transform = 'translate3d(' + point[0] + 'px,' + point[1] + 'px,0)'
+              },
+            })
+            renderer.install(buildModel(home, lite))
+            window.sceneFailed = false
+            lastSpot = ''
+            saved = null
+          } else if (method === 'state' && renderer) {
+            const { devices = [], spot = null, night = false, pins = false, focus, room, locked = false } = decode(encoded)
+            const visible = spot ? [] : devices
+            updateMarkers(visible, pins, focus, room)
+            renderer.syncDevices(visible)
+            if (renderer.view().locked !== locked) renderer.action('lock')
+            const key = spot ? JSON.stringify(spot) : ''
+            if (key !== lastSpot) {
+              if (!lastSpot && spot) saved = renderer.view()
+              renderer.locate(spot)
+              if (!spot && saved) {
+                renderer.restore(saved)
+                saved = null
+              }
+              lastSpot = key
+            }
+            if (renderer.view().night !== night) renderer.action(night ? 'night' : 'day')
+            if (renderer.view().locked !== locked) renderer.action('lock')
+          } else if (method === 'dispose') {
+            clearTimeout(frameDeadline)
+            renderer?.dispose()
+            renderer = null
+          } else if (['reset', 'left', 'right', 'in', 'out', 'flat', 'lock'].includes(method)) renderer?.action(method)
+          return !!renderer && !window.sceneFailed
+        } catch {
+          fault()
+          return false
+        }
+      }
+      window.addEventListener('pagehide', () => {
+        window.removeEventListener('resize', fitViewport)
+        window.visualViewport?.removeEventListener('resize', fitViewport)
+        clearTimeout(frameDeadline)
+        renderer?.dispose()
+      })
+    </script>
+  </body>
+</html>

@@ -19,6 +19,8 @@ const isMobile = ref(false)
 const isPhone = ref(false)
 const isTablet = ref(false)
 const isWide = ref(false)
+// 1080 以下同时展示完整侧栏和工作分栏会把详情挤到不足一张卡片宽。
+const compactShell = ref(false)
 const isLandscape = ref(false)
 const hasPointer = ref(false)
 let initialized = false
@@ -39,6 +41,7 @@ function apply() {
   isPhone.value = d.phone
   isTablet.value = d.tablet
   isMobile.value = d.mobile
+  compactShell.value = width < 1080
   isWide.value = isWideViewport({ innerWidth: width, screenWidth, screenHeight })
   isLandscape.value = width > height
 }
@@ -75,6 +78,19 @@ init()
 const mobileLightTesting = import.meta.env.DEV || ['test', 'staging'].includes(import.meta.env.MODE)
 const lightAvailable = computed(() => !isMobile.value || mobileLightTesting)
 
+// 两档各自保留本窗口内的选择，跨手机断点重建外壳也不重置。
+const compactSidebarHidden = ref(true)
+const regularSidebarHidden = ref(false)
+export function useSidebar() {
+  const current = () => (compactShell.value ? compactSidebarHidden : regularSidebarHidden)
+  return computed({
+    get: () => current().value,
+    set: (value) => {
+      current().value = value
+    },
+  })
+}
+
 export function useDevice() {
-  return { lightAvailable, isMobile, isPhone, isTablet, isWide, isLandscape, hasPointer }
+  return { lightAvailable, isMobile, isPhone, isTablet, isWide, isLandscape, hasPointer, compactShell }
 }

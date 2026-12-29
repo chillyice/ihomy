@@ -23,7 +23,8 @@ class ReleaseTests(unittest.TestCase):
         def validate(signed, profile, suffix="", usage="Open household tags"):
             bundle = "top.ihomy.app" + suffix
             info = dict(CFBundleIdentifier=bundle, CFBundleShortVersionString="1.0", CFBundleVersion="9",
-                        NFCReaderUsageDescription=usage, NSHealthShareUsageDescription="Read my steps")
+                        NFCReaderUsageDescription=usage, NSHealthShareUsageDescription="Read my steps",
+                        NSHealthUpdateUsageDescription="Health access is read only.")
             if suffix:
                 point = "com.apple.share-services" if suffix == ".share" else "com.apple.widgetkit-extension"
                 info["NSExtension"] = {"NSExtensionPointIdentifier": point}

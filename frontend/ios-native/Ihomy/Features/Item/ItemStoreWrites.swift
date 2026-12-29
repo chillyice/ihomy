@@ -1,12 +1,15 @@
 import Foundation
 import CoreGraphics
 
+enum ItemDecision: Sendable { case cancel, apply, alone }
+
 struct ItemQuestion: Identifiable {
     let id: UUID
     let title: String
     let message: String
     let button: String
-    let answer: CheckedContinuation<Bool, Never>
+    let junction: ItemWallReview?
+    let answer: CheckedContinuation<ItemDecision, Never>
 }
 
 extension APIError {
@@ -41,22 +44,26 @@ extension ItemStore {
     }
 
     func ask(_ title: String, _ detail: String, button: String = "继续") async -> Bool {
-        guard question == nil, !Task.isCancelled else { return false }
+        await decide(title, detail, button: button) == .apply
+    }
+
+    func decide(_ title: String, _ detail: String, button: String, junction: ItemWallReview? = nil) async -> ItemDecision {
+        guard question == nil, !Task.isCancelled else { return .cancel }
         let id = UUID()
-        let ok = await withTaskCancellationHandler {
+        let result: ItemDecision = await withTaskCancellationHandler {
             await withCheckedContinuation { reply in
-                question = ItemQuestion(id: id, title: title, message: detail, button: button, answer: reply)
+                question = ItemQuestion(id: id, title: title, message: detail, button: button, junction: junction, answer: reply)
             }
         } onCancel: { [weak self] in
             Task { @MainActor in self?.answer(false, id: id) }
         }
-        return ok && !Task.isCancelled
+        return Task.isCancelled ? .cancel : result
     }
 
-    func answer(_ yes: Bool, id: UUID? = nil) {
+    func answer(_ yes: Bool, id: UUID? = nil, alone: Bool = false) {
         guard let q = question, id == nil || q.id == id else { return }
         question = nil
-        q.answer.resume(returning: yes)
+        q.answer.resume(returning: yes ? (alone ? .alone : .apply) : .cancel)
     }
 
     func handleItemError(_ error: Error) {

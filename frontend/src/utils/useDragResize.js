@@ -41,15 +41,26 @@ export function useDragResize(initial) {
     minH: Math.min(120, initial.h ?? 120),
   })
   const saved = load()
+  // 支持默认跟随窗口边缘的浮件。仅真实拖动或缩放后才按用户的坐标持久化。
+  let followViewport = !saved && !!initial.defaultPosition
+  const defaultRect = (viewport) => ({
+    x: initial.x ?? 0,
+    y: initial.y ?? 0,
+    w: initial.w ?? 320,
+    h: initial.h ?? 200,
+    ...initial.defaultPosition?.(viewport),
+  })
   // 初始化就夹一次:上次在大屏存的位置,这次可能已经在屏幕外(窗口缩小/换设备/旋屏后)
+  const firstView = viewportSize()
+  const origin = defaultRect(firstView)
   const startRect = clampFloatRect(
     {
-      x: saved?.x ?? initial.x ?? 0,
-      y: saved?.y ?? initial.y ?? 0,
-      w: saved?.w ?? initial.w ?? 320,
-      h: saved?.h ?? initial.h ?? 200,
+      x: saved?.x ?? origin.x,
+      y: saved?.y ?? origin.y,
+      w: saved?.w ?? origin.w,
+      h: saved?.h ?? origin.h,
     },
-    viewportSize(),
+    firstView,
     clampOptions(),
   )
   const pos = ref({ x: startRect.x, y: startRect.y })
@@ -83,12 +94,15 @@ export function useDragResize(initial) {
    */
   const clampToViewport = () => {
     if (dragging.value || resizing.value) return
-    const next = clampFloatRect({ x: pos.value.x, y: pos.value.y, w: size.value.w, h: size.value.h }, viewportSize(), clampOptions())
+    const view = viewportSize()
+    if (!view.width || !view.height) return
+    const rect = followViewport ? defaultRect(view) : { ...pos.value, ...size.value }
+    const next = clampFloatRect(rect, view, clampOptions())
     const changed = next.x !== pos.value.x || next.y !== pos.value.y || next.w !== size.value.w || next.h !== size.value.h
     if (!changed) return
     pos.value = { x: next.x, y: next.y }
     size.value = { w: next.w, h: next.h }
-    save()
+    if (!followViewport) save()
   }
 
   // 监听按需挂载:resize / 旋屏 / visualViewport(移动端键盘与地址栏) / 回前台,
@@ -176,6 +190,7 @@ export function useDragResize(initial) {
   const onPointerUp = (e) => {
     if (e.pointerId !== pointerId) return
     if (dragging.value || resizing.value) {
+      followViewport = false
       save()
       haptic('tap')
     }
@@ -226,11 +241,9 @@ export function useDragResize(initial) {
     capturePointer()
   }
   const reset = () => {
-    const rect = clampFloatRect(
-      { x: initial.x ?? 0, y: initial.y ?? 0, w: initial.w ?? 320, h: initial.h ?? 200 },
-      viewportSize(),
-      clampOptions(),
-    )
+    followViewport = !!initial.defaultPosition
+    const view = viewportSize()
+    const rect = clampFloatRect(defaultRect(view), view, clampOptions())
     pos.value = { x: rect.x, y: rect.y }
     size.value = { w: rect.w, h: rect.h }
     if (key) {

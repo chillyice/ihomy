@@ -20,6 +20,20 @@ describe('window desk margins', () => {
     expect(sampleDeskPlan(() => 0, 1)).toHaveLength(1)
   })
 
+  it('keeps visible desk objects outside tablet photos and labels', () => {
+    const lanes = deskLanes(820, 980, 0, { left: 44, right: 776 }, undefined, true)
+    const placed = placeDeskItems(photos, plan, lanes, [])
+    expect(placed.length).toBeGreaterThan(0)
+    for (const seat of placed) {
+      expect(seat.cropWidth).toBe(44)
+      expect(seat.x + 22 <= 44 || seat.x - 22 >= 776).toBe(true)
+      expect(deskSeatFits(seat, lanes, [], [])).toBe(true)
+    }
+    const narrow = deskLanes(820, 980, 0, { left: 20, right: 800 }, undefined, true)
+    expect(placeDeskItems(photos, plan, narrow, [])).toEqual([])
+    expect(deskSeatFits(placed[0], narrow, [], [])).toBe(false)
+  })
+
   describe('two visible objects', () => {
     const height = 914
     const lanes = deskLanes(2560, height, 0, { left: 600, right: 1960 })

@@ -92,6 +92,7 @@ public class IotController {
 
     @Operation(summary = "修改智能设备的显示名/所属房间/是否展示")
     @OperationLog(module = "IOT", operationType = "UPDATE", description = "修改智能设备信息")
+    @RequirePermission("storage:manage")
     @PutMapping("/devices/{id}")
     public Result<Map<String, Object>> updateDevice(@PathVariable Long id, @RequestBody IotDeviceDTO dto) {
         return Result.success(homeAssistantService.updateDevice(viewer(), id, dto));

@@ -226,11 +226,45 @@ enum ScheduleLogic {
         }
     }
 
+    static func weekCells(_ cells: [ScheduleCalendarCell], selected: String) -> [ScheduleCalendarCell] {
+        guard let index = cells.firstIndex(where: { $0.date == selected }) else { return cells }
+        return Array(cells.dropFirst(index / 7 * 7).prefix(7))
+    }
+
+    static func isExpiry(_ item: ScheduleItem) -> Bool {
+        ["LOAN", "FINANCE", "ITEM_EXPIRY"].contains(source(of: item))
+    }
+
+    static func marksCalendar(_ item: ScheduleItem, prefs: [String: Bool]) -> Bool {
+        prefs[source(of: item)] != false && item.kind != "RECORD" && !isExpiry(item) && !item.isDone
+    }
+
+    struct DaySections {
+        var anniversaries: [ScheduleItem] = []
+        var scheduled: [ScheduleItem] = []
+        var expiring: [ScheduleItem] = []
+        var completed: [ScheduleItem] = []
+        var records: [ScheduleItem] = []
+    }
+
+    static func sections(_ items: [ScheduleItem], signedIn: Bool) -> DaySections {
+        var result = DaySections()
+        for item in sortEvents(items) {
+            if item.kind == "RECORD" {
+                if signedIn { result.records.append(item) }
+            } else if item.kind == "ANNIVERSARY" { result.anniversaries.append(item) }
+            else if isExpiry(item) { result.expiring.append(item) }
+            else if item.isDone { result.completed.append(item) }
+            else { result.scheduled.append(item) }
+        }
+        return result
+    }
+
     static func buildList(days: [String: [ScheduleItem]], filter: String, prefs: [String: Bool]) -> [DayGroup] {
         days.keys.sorted().compactMap { date in
-            let items = sortEvents((days[date] ?? [])
-                .map { item -> ScheduleItem in item }
-                .filter { matchFilter($0.kind, filter) && prefs[source(of: $0)] != false })
+            let items = sortEvents((days[date] ?? []).filter {
+                ($0.kind != "RECORD" || filter == "RECORD") && matchFilter($0.kind, filter) && prefs[source(of: $0)] != false
+            })
             return items.isEmpty ? nil : DayGroup(date: date, items: items)
         }
     }

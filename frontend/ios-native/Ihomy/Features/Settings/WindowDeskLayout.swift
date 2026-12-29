@@ -122,11 +122,12 @@ struct WindowSeat: Identifiable, Equatable {
         }
     }
 
-    static func arrange(_ items: [WindowObject], plan: [WindowSlot], bounds: CGSize, margin: CGFloat) -> [Self] {
+    static func arrange(_ items: [WindowObject], plan: [WindowSlot], bounds: CGSize, margin: CGFloat,
+                        withinMargin: Bool = false) -> [Self] {
         let w = bounds.width
         let h = bounds.height
-        guard w >= 320, h >= 220 else { return [] }
-        let peek = min(44, max(28, w * 0.045))
+        guard w >= 320, h >= 220, !withinMargin || margin >= 44 else { return [] }
+        let peek = withinMargin ? 0 : min(44, max(28, w * 0.045))
         let room = min(w / 2, max(44, margin + peek))
         var result: [Self] = []
         for item in items {

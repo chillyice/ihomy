@@ -10,9 +10,34 @@
       :style="{ backgroundImage: bgLayer.image, backgroundSize: bgLayer.size, '--bg-base-opacity': bgLayer.opacity }"
     ></div>
 
-    <div class="gc-wrap">
+    <div class="gc-wrap" :class="{ 'wide-workspace': isWorkspace(route.path), 'side-hidden': sideHidden, 'desk-edges': reserveDesk }">
       <!-- 顶栏:家庭名 + 返回按钮 + 工具栏(滚动时胞吐进来) + 晨暮叠放开关 -->
       <div class="gc-topbar">
+        <button
+          v-if="!canDragNav"
+          class="gc-back gc-sidebar-toggle"
+          type="button"
+          :aria-label="sideHidden ? $t('mobile.showSidebar') : $t('mobile.hideSidebar')"
+          :title="sideHidden ? $t('mobile.showSidebar') : $t('mobile.hideSidebar')"
+          :aria-expanded="!sideHidden"
+          aria-controls="warm-sidebar"
+          @click="collapsed = !collapsed"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <rect x="2.5" y="4" width="19" height="16" rx="3" />
+            <path d="M9 4v16" />
+            <path :d="sideHidden ? 'm14 9 3 3-3 3' : 'm17 9-3 3 3 3'" />
+          </svg>
+        </button>
         <div v-a11y-click class="gc-brand" :title="$t('warm.backHome')" @click="navigate('/')">
           <FamilyCover class="gc-logo" :src="appStore.family?.coverImage" :fallback="appIcon.image" />
           <div>
@@ -37,6 +62,7 @@
         </button>
         <div class="gc-pin" :class="{ on: scrolled }"></div>
         <div class="gc-ctl">
+          <SearchTrigger v-if="!scrolled && !route.meta.immersive" :compact="compactShell" />
           <div class="gc-lightpair">
             <WarmLampToggle v-if="lampAvailable" />
             <WarmModeToggle />
@@ -48,7 +74,7 @@
       <div class="gc-studio">
         <div class="gc-app">
           <!-- 侧栏:按分类分组,组头可折叠,默认只展开内容组 -->
-          <aside class="gc-side">
+          <aside id="warm-sidebar" v-show="!sideHidden" class="gc-side">
             <!-- 用户信息(固定,不随侧栏滚动):头像 + 昵称 + 所在家庭,点击进设置;未登录显示登录/注册 -->
             <div
               v-a11y-click
@@ -62,7 +88,7 @@
                 <div class="gc-user-fam">{{ familyName || 'ihomy' }}</div>
               </div>
               <!-- 迷你天气(与光尘侧栏同款):图标 + 当前温度;悬浮看当地天气详情与全部预警;点击进天气页 -->
-              <el-tooltip v-if="sidebarWeather" placement="top-end" popper-class="mini-weather-popper">
+              <el-tooltip :trigger-keys="[]" v-if="sidebarWeather" placement="top-end" popper-class="mini-weather-popper">
                 <template #content>
                   <div class="gc-mw-tip">
                     <div class="gc-mw-tip-head">
@@ -144,7 +170,7 @@
           </aside>
 
           <!-- 主区 -->
-          <div class="gc-main" ref="mainEl">
+          <main class="gc-main" ref="mainEl">
             <ElderHome v-if="route.path === '/home' && isElder" />
             <WarmHome v-else-if="route.path === '/home'" :weather-bg="weatherBg" :holiday="holiday" />
             <router-view v-else v-slot="{ Component, route }">
@@ -152,9 +178,10 @@
                 <component :is="Component" :key="route.path" />
               </transition>
             </router-view>
-          </div>
+          </main>
         </div>
       </div>
+      <slot />
     </div>
   </div>
 
@@ -191,7 +218,10 @@ import { navigateBack } from '@/utils/appBack'
 import { warnLevelColor, topWarning } from '@/utils/dict'
 import { useDisplayMode } from '@/composables/useDisplayMode'
 import { isFeatureVisibleNow } from '@/composables/useFeatureGates'
-import { useDevice } from '@/composables/useDevice'
+import { useDevice, useSidebar } from '@/composables/useDevice'
+import { isWorkspace } from '@/utils/adaptiveLayout'
+import { useWindowDeskStore } from '@/stores/windowDesk'
+import SearchTrigger from '@/components/SearchTrigger.vue'
 import { lastDoingMode } from '@/utils/lastDoing'
 import LastDoingCard from '@/components/lastdoing/LastDoingCard.vue'
 import WarnTriangle from '@/components/WarnTriangle.vue'
@@ -204,12 +234,17 @@ const { t } = useI18n()
 const appIcon = useAppIconStore()
 const appStore = useAppStore()
 const userStore = useUserStore()
+const desk = useWindowDeskStore()
+const reserveDesk = computed(
+  () => route.name !== 'Home' && !route.meta.immersive && desk.enabled && desk.plan.length > 0 && !userStore.mustChangePassword,
+)
 const { isChild, isElder } = useDisplayMode()
 const ElderHome = defineAsyncComponent(() => import('@/components/ElderHome.vue'))
 const sunLight = inject(SUN_LIGHT_KEY)
 // 侧栏模块拖入首页的共享拖拽状态(幽灵形态/位置由本组件渲染)
 const { dragging, label, x, y, overGrid, startDrag } = useWarmWidgetDrag()
-const { isWide } = useDevice()
+const { isWide, compactShell } = useDevice()
+const collapsed = useSidebar()
 const showDockCard = computed(() => userStore.isLoggedIn && lastDoingMode({ isMobile: false, isWide: isWide.value }) === 'dock')
 
 const familyName = computed(() => appStore.familyName)
@@ -299,6 +334,7 @@ const navigate = (path) => {
 // 编辑模式下:侧栏模块可拖入首页(仅首页,鼠标事件驱动,自定义幽灵随鼠标跨边界变形)
 // settings/ops 是虚拟入口(不在 appStore.modules 内),draggable=false →「不可拖入」状态
 const canDragNav = computed(() => appStore.homeEditMode && route.path === '/home')
+const sideHidden = computed(() => collapsed.value && !canDragNav.value)
 const onNavClick = (m) => {
   if (canDragNav.value && m.draggable) return
   navigate(m.path)
@@ -338,6 +374,11 @@ const measureThreshold = () => {
 const onMainScroll = () => {
   const el = mainEl.value
   if (!el) return
+  // 窄窗口保留原位工具栏，避免多行筛选项塞入单行页头被裁掉。
+  if (compactShell.value) {
+    scrolled.value = false
+    return
+  }
   // 还没滚到阈值线(且未胞吐):不可能切换状态,先省掉这次布局读取
   if (!scrolled.value && el.scrollTop <= threshold.value - 4) return
   // 未胞吐时现量:工具栏可能晚于进页渲染(外壳工具栏先出、页签工具栏后出),缓存会少算;
@@ -360,12 +401,14 @@ const reMeasure = () => {
   measureThreshold()
   onMainScroll()
 }
+watch([sideHidden, compactShell], () => nextTick(reMeasure))
 onMounted(() => {
   reMeasure()
   mainEl.value?.addEventListener('scroll', onMainScroll, { passive: true })
   window.addEventListener('resize', reMeasure, { passive: true })
 })
 onBeforeUnmount(() => {
+  clearTimeout(pinTimer)
   mainEl.value?.removeEventListener('scroll', onMainScroll)
   window.removeEventListener('resize', reMeasure)
 })
@@ -415,7 +458,7 @@ watch(pinned, async (val) => {
     dx = first.left - last.left
     dy = first.top - last.top
   }
-  if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && (Math.abs(dx) > 1 || Math.abs(dy) > 1)) {
     toolbar.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], {
       duration: 450,
       easing: 'cubic-bezier(.4,0,.2,1)',
@@ -454,11 +497,25 @@ const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes()
   max-width: 1180px;
   margin: 0 auto;
   height: 100vh;
-  padding: 24px 20px 24px;
+  height: 100dvh;
+  /* 给固定备案行留出独立空间，安装提示留在工作区外。 */
+  padding: max(24px, var(--safe-area-inset-top)) max(20px, var(--safe-area-inset-right)) calc(30px + var(--safe-area-inset-bottom))
+    max(20px, var(--safe-area-inset-left));
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   transition: max-width 0.35s ease;
+}
+.gc-wrap.wide-workspace {
+  max-width: 1680px;
+}
+/* 桌沿有物件时给正文留出独立边界，避免遮住相册标题和侧栏操作。 */
+.gc-wrap.desk-edges {
+  padding-left: max(44px, var(--safe-area-inset-left));
+  padding-right: max(44px, var(--safe-area-inset-right));
+}
+.gc-wrap.side-hidden .gc-app {
+  grid-template-columns: minmax(0, 1fr);
 }
 .gc-topbar {
   display: flex;
@@ -466,7 +523,7 @@ const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes()
   justify-content: space-between;
   gap: 16px;
   margin-bottom: 18px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   flex-shrink: 0;
   height: 44px;
 }
@@ -477,7 +534,7 @@ const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes()
   cursor: pointer;
   min-width: 0;
   /* 家庭名/简介过长时连品牌区一起截断,不挤走右侧返回键与晨暮开关 */
-  max-width: min(520px, 46vw);
+  max-width: min(520px, 41vw);
 }
 .gc-brand > div {
   min-width: 0;
@@ -536,6 +593,36 @@ const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes()
     color 0.2s,
     background 0.2s;
 }
+.gc-back:focus-visible {
+  outline: 2px solid var(--leaf-ink);
+  outline-offset: 3px;
+}
+@media (any-pointer: coarse) {
+  .gc-back,
+  .gc-lightpair .warm-lamp,
+  .gc-nav .gc-nav-group-head,
+  .gc-nav .gc-nav-item {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+@media (max-width: 1079px) {
+  .gc-wrap {
+    padding-top: max(14px, var(--safe-area-inset-top));
+    padding-right: max(14px, var(--safe-area-inset-right));
+    padding-left: max(14px, var(--safe-area-inset-left));
+  }
+  .gc-topbar {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .gc-wrap .gc-main {
+    padding: 16px;
+  }
+  .gc-ctl {
+    gap: 4px;
+  }
+}
 .gc-back:hover {
   color: var(--color-text);
   background: var(--color-card-2);
@@ -566,7 +653,7 @@ const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes()
 }
 .gc-app {
   display: grid;
-  grid-template-columns: 230px 1fr;
+  grid-template-columns: 230px minmax(0, 1fr);
   height: 100%;
   width: 100%;
 }
@@ -874,6 +961,7 @@ const canBack = computed(() => !!parentPathOf(route.fullPath, router.getRoutes()
 
 /* 主区(内部滚动) */
 .gc-main {
+  min-width: 0;
   min-height: 0;
   overflow-y: auto;
   padding: 24px;
@@ -934,8 +1022,5 @@ html.theme-warm .gc-main .fp-page {
   border-radius: 9px;
 }
 
-/* 窄屏侧栏不收起(2026-11-20):暖居外壳只在「非移动布局」时挂载,而移动布局的判据是
-   `useDevice` 的 768px(平板短边够宽就走桌面外壳)。这里原先在 ≤880px 把侧栏 display:none,
-   769–880 这段就没有任何导航——iPad 竖屏(810/820/834)正好整段落在这里,只剩内容栏。
-   真窄到需要收起时,外壳本身已经换成 MobileLayout(底部 TabBar),所以这里不再做窄屏隐藏。 */
+/* 窄窗保留顶栏的展开侧栏入口，切换移动外壳后由底栏接管。 */
 </style>

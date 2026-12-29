@@ -29,6 +29,51 @@ html.native-reading.device-larger {
   outline: 2px solid var(--el-color-primary);
   outline-offset: 3px;
 }
+/* Dynamic Type 覆盖:移动外壳与常用内容面的写死 px 字号也乘 --read-factor。
+   默认 1 时与原值完全一致;系统字号放大或应用内「较大字体」时跟着放大 */
+html.native-reading .mobile-header .header-title,
+html.native-reading .section-label {
+  font-size: calc(16px * var(--read-factor));
+}
+html.native-reading .mobile-tabbar .tab-label {
+  font-size: calc(11px * var(--read-factor));
+}
+html.native-reading .more-section-title {
+  font-size: calc(14px * var(--read-factor));
+}
+html.native-reading .more-label {
+  font-size: calc(12px * var(--read-factor));
+}
+html.native-reading .me-row-text {
+  font-size: calc(15px * var(--read-factor));
+}
+html.native-reading .me-row-value {
+  font-size: calc(14px * var(--read-factor));
+}
+html.native-reading .me-family {
+  font-size: calc(13px * var(--read-factor));
+}
+html.native-reading .feed-author {
+  font-size: calc(14px * var(--read-factor));
+}
+html.native-reading .feed-type-tag {
+  font-size: calc(11px * var(--read-factor));
+}
+html.native-reading .feed-time {
+  font-size: calc(12px * var(--read-factor));
+}
+html.native-reading .feed-title {
+  font-size: calc(15px * var(--read-factor));
+}
+html.native-reading .feed-summary {
+  font-size: calc(13px * var(--read-factor));
+}
+html.native-reading .el-dialog__title {
+  font-size: calc(15px * var(--read-factor)) !important;
+}
+html.native-reading .el-dialog__body {
+  font-size: calc(14px * var(--read-factor)) !important;
+}
 html.device-motion *,
 html.device-motion *::before,
 html.device-motion *::after {

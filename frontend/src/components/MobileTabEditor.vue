@@ -7,7 +7,7 @@
       </div>
       <div class="editor-hint">{{ $t('mobile.tabEditHint') }}</div>
 
-      <!-- 五格预览:选第 3、4 格,再从下面选功能放进去 -->
+      <!-- 五格预览:选第 2 至 4 格,再从下面选功能放进去 -->
       <div class="slot-row paper-surface">
         <button
           type="button"
@@ -97,7 +97,7 @@ const assign = (code) => {
   if (existing >= 0 && existing !== selected.value) next[existing] = next[selected.value]
   next[selected.value] = code
   save(next)
-  if (selected.value === 2) selected.value = 3
+  if (selected.value < EDITABLE_TAB_INDICES.at(-1)) selected.value++
 }
 
 const reset = () => {
@@ -107,16 +107,34 @@ const reset = () => {
 </script>
 
 <style scoped>
+/* 底部弹层按 iOS sheet 的成熟样式:顶部大圆角 + 居中抓手条,提示「可下拉关闭/是浮层」 */
+.mobile-tab-editor {
+  border-radius: 16px 16px 0 0;
+}
 /* 抽屉默认给 body 一圈内边距,会把 100% 高的编辑器顶出去;这里只留顶部一点呼吸位 */
 .mobile-tab-editor :deep(.el-drawer__body) {
-  padding: 14px 0 0;
+  position: relative;
+  padding: 18px 0 0;
   overflow: hidden;
+}
+.mobile-tab-editor :deep(.el-drawer__body)::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  width: 36px;
+  height: 5px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: var(--color-text-secondary, #888);
+  opacity: 0.35;
+  pointer-events: none;
 }
 .editor {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 4px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 4px 16px calc(16px + var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px)));
 }
 .editor-head {
   display: flex;

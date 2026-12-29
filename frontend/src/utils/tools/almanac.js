@@ -244,6 +244,22 @@ export function clampDate(dateStr) {
   return String(dateStr)
 }
 
+/** 地址栏允许单个有效公历日期。无效、重复或超出可查范围时由页面回到今天。 */
+export function isAlmanacDate(value) {
+  if (typeof value !== 'string' || value < MIN_DATE || value > MAX_DATE) return false
+  try {
+    parseYmd(value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 本地钟表小时对应的时辰。子时覆盖 23 点和次日 0 点。 */
+export function almanacHourIndex(hour) {
+  return Math.floor((hour + 1) / 2) % 12
+}
+
 /** 公历日期与星期文案(按 locale 输出,UTC 正午避免跨日) */
 export function formatSolarDate(dateStr, locale = 'zh-CN') {
   const { y, m, d } = parseYmd(dateStr)

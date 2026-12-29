@@ -42,11 +42,16 @@ internal fun itemTargets(
         ).joinToString(" › ")
         return ItemTarget(room, f, caption, room?.familyId ?: house?.familyId ?: f?.familyId ?: family)
     }
-    return listOf(ItemTarget(null, null, "暂无位置", family)) +
+    val options = listOf(ItemTarget(null, null, "暂无位置", family)) +
         rooms.map { target(it,null) } + furniture.mapNotNull { f ->
             val room = space[f.roomId]
             if (f.roomId != null && room == null) null else target(room, f)
         }
+    val counts = options.groupingBy { it.title }.eachCount()
+    return options.map { option ->
+        val id = option.cabinet?.id ?: option.room?.id
+        if (id == null || counts[option.title] == 1) option else option.copy(title = "${option.title} · #$id")
+    }
 }
 
 private val quantityPattern = Regex("""(?:[0-9]+(?:\.[0-9]{0,2})?|\.[0-9]{1,2})""")
@@ -70,6 +75,7 @@ private fun FloorItem.manualPoint(): Pair<Double, Double>? =
         relX to relY
     } else null
 
+@ConsistentCopyVisibility
 internal data class ItemPinStep private constructor(
     val itemId: Long,
     val cabinet: Long?,

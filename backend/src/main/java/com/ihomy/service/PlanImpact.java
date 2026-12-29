@@ -187,9 +187,11 @@ class PlanImpact {
             if (!r.getHouseId().equals(house.getId()) || !r.getFamilyId().equals(house.getFamilyId())) throw blocked();
             if (snapshot.targets().contains(r.getId())) {
                 rooms.update(null,new LambdaUpdateWrapper<Room>().eq(Room::getId,r.getId())
-                        .set(Room::getName,r.getName()).set(Room::getNote,r.getNote()).set(Room::getGeometry,r.getGeometry()));
+                        .set(Room::getName,r.getName()).set(Room::getNote,r.getNote()).set(Room::getGeometry,r.getGeometry())
+                        .set(Room::getDesign, r.getDesign()).setIncrBy(Room::getMountVersion, 1));
             } else {
                 if (rooms.selectById(r.getId()) != null) throw new BizException(CONFLICT);
+                r.setMountVersion(ItemLocations.version(r.getMountVersion()) + 1);
                 rooms.insert(r);
             }
         }

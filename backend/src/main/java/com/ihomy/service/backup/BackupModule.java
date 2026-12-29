@@ -88,7 +88,7 @@ public enum BackupModule {
             "sys_dict_item", "sys_weather_credential", "sys_parameter", "sys_weather_location",
             "sys_family_ai_model", "sys_family_ai_feature", "sys_synonym", "sys_oss_component",
             "sys_media_server", "sys_media_user_config", "sys_iot_config", "sys_iot_device", "sys_iot_data",
-            "sys_holiday", "sys_ai_conversation", "sys_ai_message", "sys_ai_action",
+            "sys_holiday", "sys_ai_conversation", "sys_ai_message", "sys_ai_action", "sys_ai_turn",
             "sys_backup_policy", "sys_store_case"
     )),
 

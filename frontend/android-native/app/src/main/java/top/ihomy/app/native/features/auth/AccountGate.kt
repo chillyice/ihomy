@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -160,10 +160,9 @@ internal fun rememberAccountGate(env: AppEnvironment, session: SessionState): Ac
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AccountBoundaryScreen(gate: AccountGate) {
+internal fun AccountBoundaryScreen(gate: AccountGate, scope: CoroutineScope) {
     val env = LocalEnvironment.current
     val palette = LocalPalette.current
-    val scope = rememberCoroutineScope()
     val logout: () -> Unit = { env.scope.launch { env.session.logout() } }
     val retry: () -> Unit = { scope.launch { gate.reload() } }
     val shape = RoundedCornerShape(18.dp)

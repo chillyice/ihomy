@@ -44,7 +44,7 @@ public class FileAccessService {
     /** 请求是否可读该文件 */
     public boolean allowed(HttpServletRequest request) {
         String path = pathOf(request);
-        if (path == null) return false;
+        if (path == null || path.toLowerCase(java.util.Locale.ROOT).contains(".ai-private")) return false;
         // 步骤媒体只供当前家庭预览和播放。即使被填作公开头像也不能走游客放行。
         boolean recipe = RecipeSteps.isMediaPath(path);
         if (authenticated(request, path, recipe)) return true;

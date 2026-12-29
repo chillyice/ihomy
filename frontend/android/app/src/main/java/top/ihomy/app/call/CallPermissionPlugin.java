@@ -52,6 +52,9 @@ public class CallPermissionPlugin extends Plugin {
         result.put("photos", full ? "granted" : sdk >= 34 && allowed(Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED) ? "limited" : "denied");
         result.put("widget", "available");
         result.put("scale", (double)getContext().getResources().getConfiguration().fontScale);
+        // 系统「移除动画」把动画时长缩放置 0;与站内「减弱动效」开关取或后由前端统一落 device-motion
+        result.put("motion", Settings.Global.getFloat(
+                getContext().getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f);
         call.resolve(result);
     }
 

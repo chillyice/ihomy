@@ -231,6 +231,7 @@
             <when test="section == 'workouts'">SELECT id,family_id,workout_type,start_time,end_time,duration_min,distance_km,energy_kcal,avg_hr,source,source_app,provider,created_at FROM family_health_workout WHERE user_id=#{u}</when>
             <when test="section == 'healthShares'">SELECT id,family_id,cards,include_sensitive,anchor_date,expire_at,view_count,last_viewed_at,created_at FROM family_health_share WHERE owner_user_id=#{u}</when>
             <when test="section == 'mediaAccounts'">SELECT id,family_id,created_at,updated_at FROM sys_media_user_config WHERE user_id=#{u}</when>
+            <when test="section == 'aiTurns'">SELECT id,thread_id,family_id,title,prompt,reply,status,created_at FROM sys_ai_turn WHERE user_id=#{u}</when>
             <when test="section == 'aiActions'">SELECT id,conversation_id,message_id,family_id,tool_name,status,created_at,decided_at FROM sys_ai_action WHERE user_id=#{u}</when>
             <when test="section == 'aiConversations'">SELECT id,family_id,title,last_at FROM sys_ai_conversation WHERE user_id=#{u}</when>
             <when test="section == 'gameRecords'">SELECT id,family_id,game_code,source,result,created_at FROM family_game_record WHERE user_id=#{u}</when>
@@ -339,6 +340,7 @@
             <when test="section == 'workouts'">DELETE FROM family_health_workout WHERE user_id=#{u}</when>
             <when test="section == 'healthShares'">DELETE FROM family_health_share WHERE owner_user_id=#{u}</when>
             <when test="section == 'mediaAccounts'">DELETE FROM sys_media_user_config WHERE user_id=#{u}</when>
+            <when test="section == 'aiTurns'">DELETE FROM sys_ai_turn WHERE user_id=#{u}</when>
             <when test="section == 'aiActions'">DELETE FROM sys_ai_action WHERE user_id=#{u}</when>
             <when test="section == 'aiConversations'">DELETE FROM sys_ai_conversation WHERE user_id=#{u}</when>
             <when test="section == 'gameRecords'">DELETE FROM family_game_record WHERE user_id=#{u}</when>

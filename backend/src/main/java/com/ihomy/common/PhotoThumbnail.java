@@ -33,6 +33,15 @@ public final class PhotoThumbnail {
      * AI 看图需要比网页缩略图大一点的图(默认 480px 对细节识别偏小),故留出入口。
      */
     public static Encoded create(ImageInputStream input, int maxSide) throws IOException {
+        return encode(input, maxSide, false);
+    }
+
+    /** Re-encode even small pictures to strip location metadata and apply orientation. */
+    public static Encoded chatImage(ImageInputStream input, int maxSide) throws IOException {
+        return encode(input, maxSide, true);
+    }
+
+    private static Encoded encode(ImageInputStream input, int maxSide, boolean force) throws IOException {
         if (input == null) return null;
         var readers = ImageIO.getImageReaders(input);
         if (!readers.hasNext()) return null;
@@ -43,7 +52,9 @@ public final class PhotoThumbnail {
             reader.setInput(input);
             int width = reader.getWidth(0), height = reader.getHeight(0);
             int longest = Math.max(width, height);
-            if (longest <= maxSide) return null;
+            if (force && (longest > 16384 || (long) width * height > 40000000L)) return null;
+            if (!force && longest <= maxSide) return null;
+            maxSide = Math.min(maxSide, longest);
             IIOMetadata metadata = reader.getImageMetadata(0);
             int orientation = orientation(metadata.getAsTree(metadata.getNativeMetadataFormatName()));
             if (orientation < 1 || orientation > 8) return null;

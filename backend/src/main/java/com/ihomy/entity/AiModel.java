@@ -34,7 +34,17 @@ public class AiModel {
     /** 真实模型标识(如 GLM-5.3-Flash / doubao-seedream-5-0-260128 / SenseVoice;百度为 dev_pid 如 1537) */
     private String model;
     /** 单次调用超时(毫秒),留空=默认 30000 */
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private Integer timeoutMs;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Integer chatRounds;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Integer chatMaxTokens;
+    @TableField(updateStrategy = FieldStrategy.ALWAYS)
+    private Double chatTemperature;
+    private String chatProtocol;
+    private String chatThinking;
+    private String chatEffort;
     private Integer sortOrder;
     private LocalDateTime createdAt;
     @TableField(updateStrategy = FieldStrategy.NEVER)

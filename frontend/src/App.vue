@@ -18,26 +18,41 @@
       <component :is="Component" :key="route.path" />
     </router-view>
     <template v-else-if="routeReady">
-      <SunLightLayer v-if="anyEffectEnabled && !saverCoversScene && !immersive && !userStore.isPureOps" :data-warm-holiday="warmHoliday" />
+      <SunLightLayer
+        :class="'scene-' + lightScene(route.path)"
+        v-if="anyEffectEnabled && !saverCoversScene && !immersive && !userStore.isPureOps"
+        :data-warm-holiday="warmHoliday"
+      />
       <WindowShell v-if="windowShell" :show-recent="canResume && doingMode === 'home'" />
-      <MobileLayout v-else-if="isMobile && !userStore.isPureOps" :show-recent="canResume" :data-warm-holiday="warmHoliday" />
-      <WarmLayout v-else-if="isWarm" :holiday="warmHoliday" />
+      <MobileLayout
+        v-else-if="isMobile && !userStore.isPureOps"
+        :update-pending="webUpdatePending"
+        :show-recent="canResume"
+        :data-warm-holiday="warmHoliday"
+      />
+      <WarmLayout v-else-if="isWarm" :holiday="warmHoliday">
+        <InstallPrompt inline :paused="webUpdatePending || route.name !== 'Home' || immersive" />
+      </WarmLayout>
       <template v-else>
         <AppSidebar v-if="!userStore.isPureOps && !immersive" />
-        <main class="app-main" :class="{ 'with-sidebar': !userStore.isPureOps && !immersive }">
+        <main class="app-main" :class="{ 'with-sidebar': !userStore.isPureOps && !immersive, 'wide-workspace': isWorkspace(route.path) }">
           <router-view v-slot="{ Component, route }">
             <transition :name="route.meta.transition || 'fade'" mode="out-in">
               <component :is="Component" :key="route.path" />
             </transition>
           </router-view>
+          <InstallPrompt v-if="!isMobile" inline :paused="webUpdatePending || route.name !== 'Home' || immersive" />
         </main>
       </template>
       <template v-if="!isMobile || windowShell">
         <BackToTop v-if="!immersive" />
-        <InstallPrompt />
+        <InstallPrompt v-if="windowShell" inline :paused="webUpdatePending || route.name !== 'Home' || immersive" />
       </template>
       <WindowMusicPlayer v-if="windowShell && userStore.isLoggedIn" />
-      <MusicPlayer v-if="!userStore.isPureOps && !isWindow && (isMobile || !immersive) && floatsStore.music" />
+      <MusicPlayer
+        v-if="!userStore.isPureOps && !isWindow && (isMobile || !immersive) && floatsStore.music"
+        v-show="route.path !== '/tools/ai-playground' || !!route.hash"
+      />
       <Teleport v-if="lightAvailable && lightTestMode" to="body"><LightTestConsole /></Teleport>
       <SiteFooter v-if="!isMobile && !immersive" />
       <GardenEntry
@@ -56,6 +71,7 @@
         routeReady &&
         !isHostedPage &&
         desk.enabled &&
+        route.name !== 'AiPlayground' &&
         !standalone &&
         !userStore.isPureOps &&
         !immersive &&
@@ -80,7 +96,7 @@
       "
     />
     <div
-      v-if="!gate.locked && route.name === 'Home' && appStore.loadFailed && !userStore.mustChangePassword"
+      v-if="!gate.locked && route.name === 'Home' && appStore.loadFailed && !webUpdatePending && !userStore.mustChangePassword"
       class="home-load-error"
       role="status"
     >
@@ -95,7 +111,13 @@
     <!-- 首登强制改密(种子账号):全局弹窗,由 store 标记驱动 -->
     <ChangePasswordDialog v-if="userStore.mustChangePassword" />
     <!-- 网页端新版本提示(仅 Web):线上 dist 已更新就提示刷新,别让 PWA 预缓存拖着跑旧 bundle -->
-    <WebUpdateBanner v-if="!isHostedPage && !isNative && routeReady" />
+    <WebUpdateBanner
+      v-if="!isHostedPage && !isNative && routeReady"
+      :mobile="isMobile"
+      :suspended="gate.locked || immersive || isMobileGamePath(route.path) || route.path === '/chat'"
+      @visibility="webUpdatePending = $event"
+      @inset="updateInset = $event"
+    />
     <!-- 全局聊天浮窗(懒加载,内部自守卫:登录且非独立页);儿童模式不显示 -->
     <ChatFloat
       v-if="
@@ -108,6 +130,7 @@
         !userStore.isPureOps &&
         !isChild
       "
+      :update-inset="updateInset"
     />
     <!-- 上次在做:窄窗口电脑的续做浮卡 -->
     <LastDoingFloat v-if="!touchScreen && !kitchenPage && !recipeShell && !isHostedPage && showDoingFloat" />
@@ -115,8 +138,8 @@
     <CallOverlay v-if="!gate.locked && userStore.isLoggedIn && !userStore.isPureOps" />
     <!-- 应用内更新弹窗(仅原生壳):懒加载,Web 端永不加载 Capacitor 运行时 -->
     <AppUpdateDialog v-if="isNative && AppUpdateDialog" />
-    <!-- 命令面板(Ctrl/⌘+K):独立页与沉浸页不渲染,触屏由组件内 hasPointer 兜底;儿童模式关闭 -->
-    <CommandPalette v-if="paletteUsed && !standalone && !immersive && !isChild" />
+    <!-- 命令面板(Ctrl/⌘+K):独立页与沉浸页不渲染,外接键盘也可唤起;儿童模式关闭 -->
+    <CommandPalette v-if="paletteUsed && allowCommands" />
     <!-- 儿童模式:右下角家长退出入口(需本机密码) -->
     <ChildLock v-if="isChild && !standalone && routeReady" />
   </el-config-provider>
@@ -142,7 +165,9 @@ import { isHostedPage } from '@/native/hostSession'
 import { startSceneRotation } from '@/utils/sceneRotation'
 import { initPrefSync } from '@/utils/userPref'
 import { useDevice } from '@/composables/useDevice'
+import { pinchZoomHeld } from '@/composables/usePinchZoom'
 import { ownEvents, useWarmHoliday, WARM_HOLIDAY_KEY } from '@/composables/useWarmHoliday'
+import { isWorkspace, lightScene } from '@/utils/adaptiveLayout'
 import { isMobileGamePath } from '@/utils/mobileNav'
 import { initLastDoing, lastDoingMode, resetLastDoing } from '@/utils/lastDoing'
 import { useHotkeys } from '@/composables/useHotkeys'
@@ -184,7 +209,7 @@ const isNative = isNativeApp()
 const localGardenReview = !isNative && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
 const devGardenReview = import.meta.env.DEV
 
-const { lightAvailable, isMobile: viewportMobile, isWide } = useDevice()
+const { lightAvailable, isMobile: viewportMobile, isWide, isPhone, isTablet } = useDevice()
 // 录制、跟做或户型编辑中，旋转设备只重排内容，保留页面草稿和输入焦点。
 const recipeShell = ref(null)
 const isMobile = computed(() => recipeShell.value?.mobile ?? viewportMobile.value)
@@ -285,10 +310,15 @@ function onBackOnline() {
   else loadFamily()
 }
 
+const webUpdatePending = ref(false)
+const updateInset = ref(0)
 // 独立站点页(咔哒软件首页等)：完全独立全屏，不套 ihomy 外壳/光影/侧栏/页脚
 const standalone = computed(() => gate.locked || (routeReady.value && !!route.meta.standalone))
 // 全局快捷键:模块级单例,只绑一次;面板状态由这里与 CommandPalette 共享
-const { closePalette, openPalette, paletteOpen } = useHotkeys()
+const allowCommands = computed(
+  () => !standalone.value && !immersive.value && !isChild.value && !isHostedPage && !isMobileGamePath(route.path),
+)
+const { closePalette, openPalette, paletteOpen } = useHotkeys(allowCommands)
 const paletteUsed = ref(false)
 watch(paletteOpen, (open) => {
   if (open) paletteUsed.value = true
@@ -346,16 +376,22 @@ const canResume = computed(
 )
 const showDoingFloat = computed(() => canResume.value && doingMode.value === 'float')
 
-// 站内窗边页面允许低视力成员双指放大，独立产品及旧主题沿用原来的视口约定。
+// 普通页面允许双指放大。游戏、画板等自管手势，浮层阅读器仍可显式申请放大。
 const viewport = document.querySelector('meta[name="viewport"]')
 const originalViewport = viewport?.content
+const WINDOW_VIEWPORT = 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content'
+const READING_VIEWPORT =
+  'width=device-width, initial-scale=1, maximum-scale=5, user-scalable=yes, viewport-fit=cover, interactive-widget=resizes-content'
+const zoomViewport = computed(() => {
+  if (!routeReady.value || standalone.value) return ''
+  if ((isPhone.value || isTablet.value) && (!!route.meta.zoomable || pinchZoomHeld.value)) return READING_VIEWPORT
+  if (windowShell.value || (!immersive.value && !isMobileGamePath(route.path) && route.name !== 'MindMapEditor')) return WINDOW_VIEWPORT
+  return ''
+})
 watch(
-  () => routeReady.value && !standalone.value && windowShell.value,
-  (active) => {
-    if (viewport)
-      viewport.content = active
-        ? 'width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content'
-        : originalViewport
+  zoomViewport,
+  (content) => {
+    if (viewport) viewport.content = content || originalViewport
   },
   { immediate: true },
 )
@@ -464,8 +500,8 @@ watch(
 )
 
 // 命令面板只在站内普通页可用:独立页 / 沉浸页即使收到 Ctrl/⌘+K 也不弹,离开时顺手关闭
-watch([standalone, immersive], ([isStandalone, isImmersive]) => {
-  if (isStandalone || isImmersive) closePalette()
+watch(allowCommands, (allowed) => {
+  if (!allowed) closePalette()
 })
 
 // ?search=1 兜底:原生壳由 deeplink 直接开面板并清参;Web 直接输入 URL / 刷新会走到这里。
@@ -474,7 +510,7 @@ watch(
   () => route.query.search,
   (v) => {
     if (v !== '1') return
-    if (!standalone.value && !immersive.value) openPalette()
+    if (allowCommands.value) openPalette()
     const query = { ...route.query }
     delete query.search
     router.replace({ path: route.path, query }).catch(() => {})
@@ -543,7 +579,7 @@ watch(
   contain: style;
 }
 .app-main.with-sidebar {
-  margin-left: 220px;
+  margin-left: var(--shell-nav-w, 220px);
 }
 .app-main > * {
   position: relative;

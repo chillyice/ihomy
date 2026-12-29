@@ -5166,6 +5166,59 @@ INSERT IGNORE INTO `sys_oss_component` (`name`, `component_type`, `package_ref`,
 UPDATE `sys_oss_component` SET `managed_by` = 'RENOVATE'
  WHERE `component_type` = 'NPM' AND `package_ref` IN ('markdown-it', 'github-markdown-css', 'highlight.js');
 
+CREATE TABLE IF NOT EXISTS `sys_ai_turn` (
+  id CHAR(36) NOT NULL,
+  thread_id CHAR(36) NOT NULL,
+  family_id BIGINT NOT NULL,
+  user_id BIGINT NOT NULL,
+  title VARCHAR(80) NOT NULL,
+  prompt TEXT NOT NULL,
+  reply MEDIUMTEXT NOT NULL,
+  status VARCHAR(16) NOT NULL,
+  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (id),
+  KEY idx_ai_thread (family_id,user_id,thread_id,created_at,id),
+  KEY idx_ai_recent (family_id,user_id,created_at,id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私人 AI 聊天轮次，删除后仅保留当日额度记录';
+
+-- P1 chat model options
+SET @p1_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_family_ai_model' AND column_name='chat_rounds'), 'SELECT 1', 'ALTER TABLE sys_family_ai_model ADD COLUMN `chat_rounds` INT DEFAULT NULL');
+PREPARE p1_stmt FROM @p1_sql;
+EXECUTE p1_stmt;
+DEALLOCATE PREPARE p1_stmt;
+SET @p1_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_family_ai_model' AND column_name='chat_max_tokens'), 'SELECT 1', 'ALTER TABLE sys_family_ai_model ADD COLUMN `chat_max_tokens` INT DEFAULT NULL');
+PREPARE p1_stmt FROM @p1_sql;
+EXECUTE p1_stmt;
+DEALLOCATE PREPARE p1_stmt;
+SET @p1_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_family_ai_model' AND column_name='chat_temperature'), 'SELECT 1', 'ALTER TABLE sys_family_ai_model ADD COLUMN `chat_temperature` DOUBLE DEFAULT NULL');
+PREPARE p1_stmt FROM @p1_sql;
+EXECUTE p1_stmt;
+DEALLOCATE PREPARE p1_stmt;
+
+-- P1 chat protocols
+SET @p1_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_family_ai_model' AND column_name='chat_protocol'), 'SELECT 1', 'ALTER TABLE sys_family_ai_model ADD COLUMN chat_protocol VARCHAR(16) DEFAULT NULL');
+PREPARE p1_stmt FROM @p1_sql;
+EXECUTE p1_stmt;
+DEALLOCATE PREPARE p1_stmt;
+SET @p1_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_family_ai_model' AND column_name='chat_thinking'), 'SELECT 1', 'ALTER TABLE sys_family_ai_model ADD COLUMN chat_thinking VARCHAR(16) DEFAULT NULL');
+PREPARE p1_stmt FROM @p1_sql;
+EXECUTE p1_stmt;
+DEALLOCATE PREPARE p1_stmt;
+SET @p1_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_family_ai_model' AND column_name='chat_effort'), 'SELECT 1', 'ALTER TABLE sys_family_ai_model ADD COLUMN chat_effort VARCHAR(16) DEFAULT NULL');
+PREPARE p1_stmt FROM @p1_sql;
+EXECUTE p1_stmt;
+DEALLOCATE PREPARE p1_stmt;
+
+-- P2 private chat pictures
+SET @p2_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_ai_turn' AND column_name='source_image'), 'SELECT 1', 'ALTER TABLE sys_ai_turn ADD COLUMN source_image CHAR(36) DEFAULT NULL');
+PREPARE p2_stmt FROM @p2_sql;
+EXECUTE p2_stmt;
+DEALLOCATE PREPARE p2_stmt;
+SET @p2_sql = IF(EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='sys_ai_turn' AND column_name='output_image'), 'SELECT 1', 'ALTER TABLE sys_ai_turn ADD COLUMN output_image CHAR(36) DEFAULT NULL');
+PREPARE p2_stmt FROM @p2_sql;
+EXECUTE p2_stmt;
+DEALLOCATE PREPARE p2_stmt;
+
 -- 智慧厨房：每个家庭每餐一条，版本用于多设备条件更新，配方在首次保存时冻结。
 CREATE TABLE IF NOT EXISTS `family_kitchen_meal` (
   `id` BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',
@@ -5311,3 +5364,82 @@ SET @sql := IF(EXISTS (SELECT 1 FROM information_schema.statistics
   WHERE table_schema=DATABASE() AND table_name='content_book' AND index_name='idx_touch_picker'),
   'SELECT 1', 'ALTER TABLE `content_book` ADD KEY `idx_touch_picker` (`family_id`, `deleted`, `status`, `id` DESC)');
 PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+-- 户型材质、家具方向和家庭设备挂点。保留原布局及旧客户端默认方向。
+
+SET @plan_ddl := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `family_room` ADD COLUMN `design` TEXT DEFAULT NULL COMMENT ''材质、墙高与已确认门窗（米）'' AFTER `geometry`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_room' AND COLUMN_NAME = 'design'
+);
+PREPARE plan_ddl_stmt FROM @plan_ddl;
+EXECUTE plan_ddl_stmt;
+DEALLOCATE PREPARE plan_ddl_stmt;
+
+SET @plan_ddl := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `family_room` ADD COLUMN `mount_version` BIGINT NOT NULL DEFAULT 0 COMMENT ''设备挂点失效代次'' AFTER `design`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_room' AND COLUMN_NAME = 'mount_version'
+);
+PREPARE plan_ddl_stmt FROM @plan_ddl;
+EXECUTE plan_ddl_stmt;
+DEALLOCATE PREPARE plan_ddl_stmt;
+
+SET @plan_ddl := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `family_furniture` ADD COLUMN `rotation` SMALLINT NOT NULL DEFAULT 0 COMMENT ''顺时针朝向（0、90、180、270）'' AFTER `h`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'family_furniture' AND COLUMN_NAME = 'rotation'
+);
+PREPARE plan_ddl_stmt FROM @plan_ddl;
+EXECUTE plan_ddl_stmt;
+DEALLOCATE PREPARE plan_ddl_stmt;
+
+SET @plan_ddl := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `sys_iot_device` ADD COLUMN `state_attrs` TEXT DEFAULT NULL COMMENT ''允许展示的设备属性'' AFTER `state`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_iot_device' AND COLUMN_NAME = 'state_attrs'
+);
+PREPARE plan_ddl_stmt FROM @plan_ddl;
+EXECUTE plan_ddl_stmt;
+DEALLOCATE PREPARE plan_ddl_stmt;
+
+SET @plan_ddl := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `sys_iot_device` ADD COLUMN `state_micros` BIGINT DEFAULT NULL COMMENT ''HA 状态更新时间（微秒）'' AFTER `state_attrs`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_iot_device' AND COLUMN_NAME = 'state_micros'
+);
+PREPARE plan_ddl_stmt FROM @plan_ddl;
+EXECUTE plan_ddl_stmt;
+DEALLOCATE PREPARE plan_ddl_stmt;
+
+SET @plan_ddl := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `sys_iot_device` ADD COLUMN `plan_anchor` TEXT DEFAULT NULL COMMENT ''户型挂点及复核依据'' AFTER `state_micros`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_iot_device' AND COLUMN_NAME = 'plan_anchor'
+);
+PREPARE plan_ddl_stmt FROM @plan_ddl;
+EXECUTE plan_ddl_stmt;
+DEALLOCATE PREPARE plan_ddl_stmt;
+
+SET @plan_ddl := (
+  SELECT IF(COUNT(*) = 0,
+    'ALTER TABLE `sys_iot_device` ADD COLUMN `anchor_version` BIGINT NOT NULL DEFAULT 0 COMMENT ''户型挂点版本'' AFTER `plan_anchor`',
+    'SELECT 1')
+  FROM information_schema.COLUMNS
+  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sys_iot_device' AND COLUMN_NAME = 'anchor_version'
+);
+PREPARE plan_ddl_stmt FROM @plan_ddl;
+EXECUTE plan_ddl_stmt;
+DEALLOCATE PREPARE plan_ddl_stmt;

@@ -1042,9 +1042,57 @@ async function transcribeAudio(path, file, language) {
   return request.post(path, form, { timeout: 150000 })
 }
 
+const workspace = '/ai/workspace'
+export function officeApi(scope) {
+  const headers = { 'X-Office-Scope': scope }
+  const path = workspace + '/office'
+  return {
+    list: () => request.get(path, { headers, isBackgroundRead: () => true }),
+    upload(row, blob, progress) {
+      const form = new FormData()
+      form.append('expected', row.synced || '')
+      form.append('file', blob, 'office.pack')
+      return request.post(path + '/' + row.id, form, { headers, timeout: 120000, onUploadProgress: progress })
+    },
+    pull: (row, progress) =>
+      request.get(path + '/' + row.id, {
+        headers,
+        params: { revision: row.revision },
+        responseType: 'arraybuffer',
+        timeout: 120000,
+        onDownloadProgress: progress,
+      }),
+    remove: (row) => request.delete(path + '/' + row.id, { headers, params: { revision: row.revision } }),
+  }
+}
+export const workspaceApi = {
+  threads: () => request.get(workspace + '/threads'),
+  history: (id) => request.get(workspace + '/threads/' + id),
+  rename: (id, title) => request.post(workspace + '/threads/' + id + '/title', { title }),
+  remove: (id) => request.delete(workspace + '/threads/' + id),
+  send: (body) => request.post(workspace + '/runs', body),
+  picture: (thread, picture, preview = true) => request.get(`${workspace}/threads/${thread}/pictures/${picture}`, { params: { preview } }),
+  analyzeCsv(file, refunds, line) {
+    const form = new FormData()
+    form.append('file', file, 'data.csv')
+    form.append('refunds', String(refunds))
+    form.append('line', String(line))
+    return request.post(workspace + '/csv', form)
+  },
+  sendPicture(body, file) {
+    const form = new FormData()
+    for (const [k, v] of Object.entries(body)) if (v != null) form.append(k, String(v))
+    form.append('file', file)
+    return request.post(workspace + '/runs/picture', form)
+  },
+  get: (id) => request.get(workspace + '/runs/' + id),
+  stop: (id) => request.post(workspace + '/runs/' + id + '/stop'),
+}
+
 export const aiApi = {
   status: () => request.get('/ai/status'),
   models: () => request.get('/ai/models'),
+  probeModel: (id) => request.post(`/ai/models/${id}/probe`, {}, { timeout: 35000 }),
   addModel: (data) => request.post('/ai/models', data),
   updateModel: (id, data) => request.put(`/ai/models/${id}`, data),
   deleteModel: (id) => request.delete(`/ai/models/${id}`),
@@ -1138,6 +1186,12 @@ export const iotApi = {
   updateDevice: (id, data) => request.put(`/iot/devices/${id}`, data),
   history: (deviceId, hours) => request.get('/iot/history', { params: { deviceId, hours } }),
   control: (data) => request.post('/iot/control', data),
+  plan: (params, signal) => request.get('/iot/plan', { params, signal }),
+  watchPlan: (params, signal) => request.get('/iot/plan/watch', { params, signal, timeout: 18000, isBackgroundRead: () => true }),
+  bindPlan: (id, data) => request.put(`/iot/plan/${id}/anchor`, data),
+  planCommand: (id, data) => request.post(`/iot/plan/${id}/command`, data, { timeout: 20000 }),
+  verifyPlan: (id, data) => request.post(`/iot/plan/${id}/verify`, data),
+  planScene: (id, data) => request.post(`/iot/plan/${id}/scene`, data, { timeout: 20000 }),
 }
 
 // 健康数据(iOS 快捷指令 / Android 健康连接上报):令牌管理、隐私同意、查看审计与读侧趋势

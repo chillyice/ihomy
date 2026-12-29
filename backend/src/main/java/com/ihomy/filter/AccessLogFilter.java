@@ -43,7 +43,7 @@ public class AccessLogFilter extends OncePerRequestFilter {
                     + "|siteUsername|site_username|token|accessToken|access_token"
                     + "|refreshToken|refresh_token|secret|secretKey|privateKey|publicKey|apiKey|api_key"
                     + "|appKey|signKey|probeToken|captcha|captchaCode"
-                    + "|plaintext|ciphertext|authorization)"
+                    + "|prompt|sourceImage|outputImage|dataUrl|plaintext|ciphertext|authorization)"
                     + "\"\\s*:\\s*\")([^\"]*)(\")");
     /** query 敏感参数打码 */
     private static final Pattern SENSITIVE_QUERY =
@@ -61,7 +61,7 @@ public class AccessLogFilter extends OncePerRequestFilter {
         // multipart/octet-stream 不捕获请求体(大二进制无日志价值)
         String path = request.getServletPath();
         boolean privateBody = isPrivateExchange(path) || path.startsWith("/store/") || path.startsWith("/public/store/")
-                || path.startsWith("/ai/assistant/") || path.equals("/diary") || path.startsWith("/diary/")
+                || path.startsWith("/ai/assistant/") || path.startsWith("/ai/workspace/") || path.equals("/diary") || path.startsWith("/diary/")
                 || path.equals("/home/feed");
         boolean captureReq = !ws && !privateBody && isTextBody(request.getContentType());
         CaptureRequestWrapper reqW = captureReq ? new CaptureRequestWrapper(request, MAX_REQ_CAPTURE) : null;
@@ -125,6 +125,7 @@ public class AccessLogFilter extends OncePerRequestFilter {
     /** 请求体描述:JSON/文本=捕获内容;表单=参数表;multipart=提示;其余=略 */
     private static boolean isPrivateExchange(String path) {
         return path.startsWith("/touch/") || "/chat".equals(path) || path.startsWith("/chat/")
+                || path.equals("/iot/plan") || path.startsWith("/iot/plan/") || path.equals("/item/floor-plan")
                 || path.equals("/ai/chat") || path.equals("/ai/image") || path.equals("/ai/transcribe");
     }
 

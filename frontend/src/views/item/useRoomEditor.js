@@ -1,7 +1,8 @@
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch, onBeforeUnmount } from 'vue'
+import { junctionOptions } from './planJunction'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { editPreview, outlineOf, placed, roundCoord, translatedEdge } from './planEdit'
+import { editPreview, outlineOf, placed, roundCoord, translatedEdge, strandedFurniture } from './planEdit'
 import { validOutline } from './roomDraft'
 
 export function useRoomEditor({ floorPlan, planKey, history, canvasRef, mode, tool }) {
@@ -37,7 +38,20 @@ export function useRoomEditor({ floorPlan, planKey, history, canvasRef, mode, to
   function toggleLock(id) {
     locked.value = locked.value.includes(id) ? locked.value.filter((x) => x !== id) : [...locked.value, id]
   }
-  async function transform({ id, after, detach, moving = false, select }) {
+  const junction = shallowRef(null)
+  let complete = null
+  function chooseWalls(kind) {
+    if (!complete) return
+    const resolve = complete
+    complete = null
+    const selected = kind ? junction.value[kind] : null
+    junction.value = null
+    reviewing.value = false
+    resolve(selected)
+  }
+  watch([mode, planKey, () => floorPlan.value.planVersion], () => chooseWalls(null), { flush: 'sync' })
+  onBeforeUnmount(() => chooseWalls(null))
+  async function transform({ id, after, detach, moving = false, select, normalOnly = false }) {
     const key = planKey.value
     const source = floorPlan.value.rooms.find((r) => r.id === id)
     if (!source || reviewing.value || history.busy.value || !validOutline(after)) {
@@ -45,13 +59,38 @@ export function useRoomEditor({ floorPlan, planKey, history, canvasRef, mode, to
       ElMessage.warning(t('windowTools.invalidWall'))
       return false
     }
-    const result = editPreview(floorPlan.value.rooms, source, after, detach, moving)
+    const rooms = floorPlan.value.rooms
+    const version = floorPlan.value.planVersion
+    let result = editPreview(rooms, source, after, detach, moving, normalOnly)
+    const options =
+      result.changed && !moving && result.review.length
+        ? junctionOptions(rooms, source, after, normalOnly, floorPlan.value.furnitures)
+        : null
+    if (options) {
+      canvasRef.value?.restoreCopies()
+      reviewing.value = true
+      result = await new Promise((resolve) => {
+        complete = resolve
+        junction.value = { ...options, initial: detach ? 'alone' : options.partial ? null : 'linked' }
+      })
+      if (!result || key !== planKey.value || version !== floorPlan.value.planVersion || mode.value !== 'edit') return false
+    }
     if (!result.valid || !result.changed) {
       if (!result.valid) ElMessage.warning(t('windowTools.invalidWall'))
       canvasRef.value?.restoreCopies()
       return false
     }
-    if (result.review.length || result.overlap.length) {
+    const blocked = moving ? [] : strandedFurniture(result.changes, floorPlan.value.furnitures)
+    if (blocked.length) {
+      canvasRef.value?.restoreCopies()
+      ElMessage.warning(t('planStudio.moveFirst', { names: blocked.map((f) => f.name).join(t('windowTools.nameSeparator')) }))
+      if (!normalOnly) {
+        pick({ kind: 'furn', id: blocked[0].id })
+        canvasRef.value?.focusFurniture(blocked[0].id)
+      }
+      return false
+    }
+    if (!options && (result.review.length || result.overlap.length)) {
       reviewing.value = true
       const messages = [t('windowTools.adjustingRoom', { name: source.name })]
       if (result.review.length) {
@@ -71,7 +110,7 @@ export function useRoomEditor({ floorPlan, planKey, history, canvasRef, mode, to
         () => false,
       )
       reviewing.value = false
-      if (!ok || key !== planKey.value || mode.value !== 'edit') {
+      if (!ok || key !== planKey.value || version !== floorPlan.value.planVersion || mode.value !== 'edit') {
         canvasRef.value?.restoreCopies()
         return false
       }
@@ -95,7 +134,7 @@ export function useRoomEditor({ floorPlan, planKey, history, canvasRef, mode, to
         dy = after[0].y - orig.y
       for (const f of floorPlan.value.furnitures) {
         if (f.roomId !== id || !placed(f)) continue
-        const before = { x: f.x, y: f.y, w: f.w, h: f.h }
+        const before = { x: f.x, y: f.y, w: f.w, h: f.h, ...(f.rotation != null ? { rotation: f.rotation } : {}) }
         changes.push({ type: 'furn', id: f.id, before, after: { ...before, x: roundCoord(f.x + dx), y: roundCoord(f.y + dy) } })
       }
     }
@@ -137,6 +176,8 @@ export function useRoomEditor({ floorPlan, planKey, history, canvasRef, mode, to
   }
   return {
     selection,
+    junction,
+    chooseWalls,
     isolated,
     preview,
     dimensions,

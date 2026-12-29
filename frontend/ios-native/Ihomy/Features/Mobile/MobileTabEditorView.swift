@@ -68,7 +68,7 @@ struct MobileTabEditorView: View {
                 }
                 .padding(.top, 22)
 
-                Text(MobileLocale.t("选中第 3 或第 4 格，再选择功能。", "Choose slot 3 or 4, then pick a feature.", locale: locale))
+                Text(MobileLocale.t("第 2–4 格可换", "Slots 2–4", locale: locale))
                     .font(.system(size: 12))
                     .foregroundStyle(palette.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

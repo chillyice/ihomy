@@ -1,8 +1,7 @@
 import SwiftUI
+import UIKit
 
-/// 日程「记一笔」面板,对应 Web `QuickRecordDialog.vue`。
-/// 顶部两个页签:记一笔(预设 chip 点击即记录,600ms 按钮锁 + 可撤回提示 + 今日记录 + 预设管理)
-/// 与报表(近 7 天 / 近 30 天 / 本月,事件筛选、KPI、每日趋势、按日分组明细、改时间与删除)。
+/// 以日历传入的日期为锚点，一键记录今天，其他时间明确选择并确认。
 struct QuickRecordView: View {
     @Environment(AppEnvironment.self) private var env
     @Environment(\.dismiss) private var dismiss
@@ -22,7 +21,15 @@ struct QuickRecordView: View {
     @State private var editingName = ""
     @State private var removePresetTarget: ScheduleQuickPreset?
 
-    @State private var today: String = ScheduleLogic.todayString()
+    @State private var today = ScheduleLogic.todayString()
+    @State private var enterTime = false
+    @State private var recordTime = Date()
+    @State private var pickedPreset: String?
+    @State private var showAllPresets = false
+    @State private var reportDate: String
+    @State private var detailDay: String?
+    @State private var focusRecord: Int64?
+    private var needsConfirmation: Bool { target.date < today || enterTime }
     @State private var todayRecords: [ScheduleRecordItem] = []
     @State private var todayLoading = false
     @State private var todayError: String?
@@ -35,7 +42,7 @@ struct QuickRecordView: View {
     @State private var reportLoading = false
     @State private var reportError: String?
     @State private var filterItems: [RecordItemStat] = []
-    @State private var hoverIndex: Int?
+    private var hoverIndex: Int? { bars.firstIndex { $0.date == detailDay } }
     @State private var reportSeq = 0
     @State private var todaySeq = 0
 
@@ -54,7 +61,13 @@ struct QuickRecordView: View {
         self.model = model
         self.target = target
         _tab = State(initialValue: target.initialTab == "report" ? "report" : "record")
+        _range = State(initialValue: target.initialTab == "report" ? "day" : "7")
         _selectedItemKey = State(initialValue: target.itemKey ?? "")
+        _reportDate = State(initialValue: target.date)
+        _focusRecord = State(initialValue: target.recordID)
+        _detailDay = State(initialValue: target.recordID == nil ? nil : target.date)
+        _recordTime = State(initialValue: target.date == ScheduleLogic.todayString() ? Date() :
+                            (ScheduleLogic.parseLocal(target.date) ?? Date()))
     }
 
     // MARK: - 派生数据
@@ -102,10 +115,13 @@ struct QuickRecordView: View {
         var map: [String: [ScheduleRecordItem]] = [:]
         for record in report?.records ?? [] {
             let date = Self.dateOf(record.recordedAt)
-            if !date.isEmpty { map[date, default: []].append(record) }
+            if !date.isEmpty && (detailDay == nil || detailDay == date) {
+                map[date, default: []].append(record)
+            }
         }
         return map.keys.sorted(by: >).map { date in
             let sorted = (map[date] ?? []).sorted { a, b in
+                if a.id != b.id && (a.id == focusRecord || b.id == focusRecord) { return a.id == focusRecord }
                 if a.recordedAt != b.recordedAt { return a.recordedAt > b.recordedAt }
                 return a.id > b.id
             }
@@ -163,7 +179,7 @@ struct QuickRecordView: View {
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
-            .navigationTitle("记一笔")
+            .navigationTitle(target.date < today && tab == "record" ? "补记当天" : "记一笔")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -180,6 +196,13 @@ struct QuickRecordView: View {
         } message: { record in
             Text("确定删除「\(record.itemName)」这条记录吗？")
         }
+        .modifier(ScheduleToastOverlay(text: model.toastText, style: model.toastStyle))
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            today = ScheduleLogic.todayString()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            today = ScheduleLogic.todayString()
+        }
         .task {
             await initialLoad()
         }
@@ -192,7 +215,7 @@ struct QuickRecordView: View {
     private var tabBar: some View {
         let palette = env.theme.palette
         return HStack(spacing: 6) {
-            tabButton("记一笔", value: "record", selected: tab == "record")
+            tabButton(target.date < today ? "补记当天" : "记一笔", value: "record", selected: tab == "record")
             tabButton("报表", value: "report", selected: tab == "report")
             Spacer(minLength: 0)
         }
@@ -236,17 +259,48 @@ struct QuickRecordView: View {
                 ErrorBanner(message: todayError ?? "", retry: { Task { await loadToday() } })
                     .padding(.bottom, 8)
             }
-            AlbumFlowLayout(spacing: 8) {
-                ForEach(items) { item in
+            HStack {
+                Label(target.date, systemImage: "lock").font(.subheadline.monospacedDigit())
+                Spacer()
+                if target.date == today {
+                    Toggle("指定时间", isOn: $enterTime)
+                        .font(.subheadline).tint(palette.leaf)
+                        .fixedSize()
+                        .onChange(of: enterTime) { _, _ in pickedPreset = nil }
+                }
+            }
+            .padding(.bottom, 12)
+            if needsConfirmation {
+                IhomyDateField("发生时间", selection: $recordTime, mode: .time, latest: Date(), style: .labeled)
+                    .padding(.bottom, 12)
+            }
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(Array(items.prefix(showAllPresets ? items.count : 4))) { item in
                     chipButton(item)
                 }
+            }
+            if items.count > 4 {
+                Button(showAllPresets ? "收起" : "全部 · \(items.count)") { showAllPresets.toggle() }
+                    .font(.subheadline).tint(palette.leafInk).frame(minHeight: 40)
+            }
+            if needsConfirmation {
+                let chosen = items.first { $0.key == pickedPreset }
+                Button {
+                    if let chosen { Task { await onTap(chosen, at: recordTime) } }
+                } label: {
+                    Text(chosen.map { "确认补记 · \($0.name) \(Self.timeOf(Self.formatRecordedAt(recordTime)))" } ?? "请选择要补记的项目")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: true))
+                .disabled(chosen == nil || !pendingKeys.isEmpty || recordTime > Date())
+                .padding(.top, 12)
             }
             if items.isEmpty {
                 emptyHint("还没有预设事件，点「管理事件」添加")
             }
 
             HStack(alignment: .center) {
-                Text("今日记录")
+                Text(target.date == today ? "今日记录" : "当天记录")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.text)
                 Spacer()
@@ -268,8 +322,8 @@ struct QuickRecordView: View {
                         .foregroundStyle(palette.textTertiary)
                 }
                 .padding(.vertical, 12)
-            } else if todayRecords.isEmpty {
-                emptyHint("今天还没有记录")
+            } else if todayRecords.isEmpty && todayError == nil {
+                emptyHint("这天还没有记录")
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -284,32 +338,37 @@ struct QuickRecordView: View {
     }
 
     private func chipButton(_ item: ScheduleQuickPreset) -> some View {
-        let palette = env.theme.palette
+        let p = env.theme.palette
         let pending = pendingKeys.contains(item.key)
         let count = todayCounts[item.key] ?? 0
+        let last = todayRecords.filter { $0.itemKey == item.key }.map(\.recordedAt).max()
+        let selected = needsConfirmation && pickedPreset == item.key
+        let icons = ["default-poop": "toilet", "default-water": "drop.fill",
+                     "default-period": "calendar.badge.clock", "default-shower": "shower.fill"]
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
         return Button {
-            Task { await onTap(item) }
+            if needsConfirmation { pickedPreset = item.key }
+            else { Task { await onTap(item) } }
         } label: {
-            HStack(spacing: 6) {
-                Text(item.name)
-                    .font(.system(size: 13))
-                    .foregroundStyle(palette.text)
-                if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(palette.brand)
-                        .frame(minWidth: 18, minHeight: 18)
-                        .background(palette.brand.opacity(0.18), in: Capsule())
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Image(systemName: icons[item.key] ?? "pencil.circle").foregroundStyle(p.leafInk)
+                    Text(item.name).font(.body.weight(.medium)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    if pending { ProgressView().controlSize(.small) }
                 }
+                Text("\(count) 次" + (last.map { " · 上次 \(Self.timeOf($0))" } ?? ""))
+                    .font(.caption.monospacedDigit()).foregroundStyle(p.textSecondary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(palette.card, in: Capsule())
-            .overlay(Capsule().strokeBorder(palette.border, lineWidth: 1))
-            .opacity(pending ? 0.55 : 1)
+            .foregroundStyle(p.text)
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+            .background(selected ? p.leafWash : p.card, in: shape)
+            .overlay(shape.strokeBorder(selected ? p.leaf : p.border, lineWidth: selected ? 1.5 : 1))
         }
         .buttonStyle(.plain)
-        .disabled(pending)
+        .disabled(pending || target.date > today || todayLoading)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private func todayRow(_ record: ScheduleRecordItem) -> some View {
@@ -324,7 +383,7 @@ struct QuickRecordView: View {
                 .foregroundStyle(palette.text)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
-                Task { await deleteToday(record) }
+                deleteTarget = record
             } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 12))
@@ -332,7 +391,7 @@ struct QuickRecordView: View {
                     .padding(5)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("撤回")
+            .accessibilityLabel("删除")
         }
         .padding(.horizontal, 2)
         .padding(.vertical, 6)
@@ -459,6 +518,13 @@ struct QuickRecordView: View {
                     .font(.system(size: 13))
                     .foregroundStyle(palette.text)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                IhomyMenu("调整顺序") {
+                    IhomyMenuButton("上移") { movePreset(item, offset: -1) }.disabled(items.first?.key == item.key)
+                    IhomyMenuButton("下移") { movePreset(item, offset: 1) }.disabled(items.last?.key == item.key)
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down").frame(width: 36, height: 40)
+                }
+                .accessibilityLabel("调整顺序")
                 Button {
                     startRename(item)
                 } label: {
@@ -493,11 +559,23 @@ struct QuickRecordView: View {
     private var reportTab: some View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 0) {
+            IhomyDateField(range == "day" ? "统计日期" : "统计截至", selection: Binding(
+                get: { min(ScheduleLogic.parseLocal(reportDate) ?? Date(), Date()) },
+                set: { value in
+                    let day = ScheduleLogic.stringLocal(value)
+                    guard reportDate != day else { return }
+                    reportDate = day
+                    detailDay = nil
+                    focusRecord = nil
+                    Task { await loadReport() }
+                }
+            ), latest: Date(), style: .labeled)
+            .padding(.bottom, 10)
+            AlbumFlowLayout(spacing: 0) {
+                rangeButton("当天", value: "day")
                 rangeButton("近 7 天", value: "7")
                 rangeButton("近 30 天", value: "30")
-                rangeButton("本月", value: "month")
-                Spacer(minLength: 0)
+                rangeButton(String(reportDate.prefix(7)) == String(today.prefix(7)) ? "本月" : "当月", value: "month")
             }
             .padding(.bottom, 8)
 
@@ -514,11 +592,11 @@ struct QuickRecordView: View {
                     .padding(.top, 8)
             }
 
-            if report == nil && reportLoading {
+            if reportLoading && report == nil {
                 LoadingBlock()
-            } else {
+            } else if reportError == nil {
                 kpiRow
-                chartBlock
+                if range != "day" { chartBlock }
                 detailsBlock
             }
         }
@@ -530,6 +608,8 @@ struct QuickRecordView: View {
         return Button {
             guard range != value else { return }
             range = value
+            detailDay = nil
+            focusRecord = nil
             Task { await loadReport() }
         } label: {
             Text(title)
@@ -625,13 +705,15 @@ struct QuickRecordView: View {
                         ForEach(barsValue.indices, id: \.self) { index in
                             let bar = barsValue[index]
                             Button {
-                                hoverIndex = hoverIndex == index ? nil : index
+                                detailDay = detailDay == bar.date ? nil : bar.date
+                                focusRecord = nil
+                                editingId = nil
                             } label: {
                                 VStack(spacing: 4) {
                                     ZStack(alignment: .bottom) {
                                         Color.clear.frame(height: 100)
                                         UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 3)
-                                            .fill(palette.brand)
+                                            .fill(detailDay == bar.date ? palette.leafInk : palette.brand)
                                             .frame(width: min(14, max(colWidth - 4, 4)), height: bar.height)
                                     }
                                     .frame(maxWidth: .infinity)
@@ -642,8 +724,13 @@ struct QuickRecordView: View {
                                         .fixedSize()
                                 }
                                 .frame(width: colWidth)
+                                .background(detailDay == bar.date ? palette.leafWash : Color.clear,
+                                            in: RoundedRectangle(cornerRadius: 5))
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                            .accessibilityLabel("\(bar.date)，\(bar.count) 次")
+                            .accessibilityAddTraits(detailDay == bar.date ? .isSelected : [])
                         }
                     }
                     .frame(width: available, alignment: .leading)
@@ -666,11 +753,18 @@ struct QuickRecordView: View {
     private var detailsBlock: some View {
         let palette = env.theme.palette
         return VStack(alignment: .leading, spacing: 0) {
-            Text("记录明细")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(palette.text)
-                .padding(.top, 12)
-                .padding(.bottom, 6)
+            HStack {
+                Text(detailDay.map { "\($0) 明细" } ?? "记录明细")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(palette.text)
+                Spacer()
+                if detailDay != nil {
+                    Button("全部日期") { detailDay = nil; focusRecord = nil }
+                        .font(.subheadline).tint(palette.leafInk)
+                }
+            }
+            .padding(.top, 12)
+            .padding(.bottom, 6)
 
             if groups.isEmpty {
                 emptyHint("还没有明细")
@@ -687,6 +781,8 @@ struct QuickRecordView: View {
                                 editTimeRow(record)
                             } else {
                                 detailRow(record)
+                                    .background(record.id == focusRecord ? palette.leafWash : Color.clear,
+                                                in: RoundedRectangle(cornerRadius: 8))
                             }
                         }
                     }
@@ -857,8 +953,8 @@ struct QuickRecordView: View {
             let list: [ScheduleRecordItem] = try await env.api.get(
                 "/schedule/record/list",
                 query: [
-                    URLQueryItem(name: "from", value: today),
-                    URLQueryItem(name: "to", value: today)
+                    URLQueryItem(name: "from", value: target.date),
+                    URLQueryItem(name: "to", value: target.date)
                 ]
             )
             guard seq == todaySeq else { return }
@@ -875,7 +971,7 @@ struct QuickRecordView: View {
         let seq = reportSeq
         reportLoading = true
         reportError = nil
-        hoverIndex = nil
+        editingId = nil
         let bounds = rangeBounds(range)
         do {
             let baseQuery = [
@@ -903,8 +999,10 @@ struct QuickRecordView: View {
     }
 
     private func rangeBounds(_ kind: String) -> (from: String, to: String) {
-        let end = today
+        let end = reportDate
         switch kind {
+        case "day":
+            return (end, end)
         case "month":
             return ("\(String(end.prefix(7)))-01", end)
         case "30":
@@ -934,24 +1032,43 @@ struct QuickRecordView: View {
 
     // MARK: - 记一笔 / 撤回 / 今日删除
 
-    private func onTap(_ item: ScheduleQuickPreset) async {
-        guard !pendingKeys.contains(item.key) else { return }
+    private func onTap(_ item: ScheduleQuickPreset, at time: Date? = nil) async {
+        guard !pendingKeys.contains(item.key), env.session.isLoggedIn else { return }
+        let now = Date()
+        let currentDate = ScheduleLogic.todayString(now)
+        today = currentDate
+        guard target.date <= currentDate, time != nil || target.date == currentDate else {
+            model.toast("请先确认补记时间", style: .warning)
+            return
+        }
+        if let time, time > now || ScheduleLogic.stringLocal(time) != target.date {
+            model.toast("请选择当天已经发生的时间", style: .warning)
+            return
+        }
         pendingKeys.insert(item.key)
         let started = Date()
         defer { releaseLock(item.key, started: started) }
         do {
+            let recordedAt = time.map { String(Self.formatRecordedAt($0).prefix(16)) + ":00" }
             let created: ScheduleRecordItem = try await env.api.post(
                 "/schedule/record",
-                body: ScheduleRecordRequest(itemKey: item.key, itemName: item.name)
+                body: ScheduleRecordRequest(itemKey: item.key, itemName: item.name, recordedAt: recordedAt),
+                idempotencyKey: UUID().uuidString
             )
-            if !todayRecords.contains(where: { $0.id == created.id }) {
-                if Self.dateOf(created.recordedAt) == today {
-                    todayRecords.insert(created, at: 0)
-                }
+            let alreadyListed = todayRecords.contains(where: { $0.id == created.id })
+            if Self.dateOf(created.recordedAt) == target.date && !alreadyListed {
+                todayRecords.append(created)
+                todayRecords.sort { $0.recordedAt > $1.recordedAt }
+            }
+            pickedPreset = nil
+            notifyChanged()
+            if created.canUndo && !alreadyListed {
+                showUndo(created)
+            } else {
+                if undoRecord?.id == created.id { undoRecord = nil }
+                model.toast(created.created == nil ? "已记录" : "这笔已记录，请勿重复提交", style: .normal)
             }
             if report != nil { await loadReport() }
-            notifyChanged()
-            showUndo(created)
         } catch {
             model.toast(apiMessage(error), style: .error)
         }
@@ -980,6 +1097,7 @@ struct QuickRecordView: View {
     }
 
     private func undoRecordNow(_ record: ScheduleRecordItem) async {
+        guard record.canUndo, undoRecord?.id == record.id else { return }
         undoTask?.cancel()
         undoRecord = nil
         do {
@@ -993,22 +1111,11 @@ struct QuickRecordView: View {
         }
     }
 
-    private func deleteToday(_ record: ScheduleRecordItem) async {
-        do {
-            try await env.api.deleteVoid("/schedule/record/\(record.id)")
-            todayRecords.removeAll { $0.id == record.id }
-            if report != nil { await loadReport() }
-            notifyChanged()
-            model.toast("已删除", style: .success)
-        } catch {
-            model.toast(apiMessage(error), style: .error)
-        }
-    }
-
     private func deleteRecord(_ record: ScheduleRecordItem) async {
         deleteTarget = nil
         do {
             try await env.api.deleteVoid("/schedule/record/\(record.id)")
+            if undoRecord?.id == record.id { undoRecord = nil }
             model.toast("已删除", style: .success)
             notifyChanged()
             await loadToday()
@@ -1042,6 +1149,13 @@ struct QuickRecordView: View {
         do {
             try await env.api.putVoid("/schedule/record/\(record.id)", body: ScheduleRecordUpdateRequest(recordedAt: value))
             cancelEditTime()
+            if undoRecord?.id == record.id { undoRecord = nil }
+            let movedTo = Self.dateOf(value)
+            if movedTo != Self.dateOf(record.recordedAt) {
+                reportDate = movedTo
+                detailDay = movedTo
+                focusRecord = record.id
+            }
             model.toast("时间已更新", style: .success)
             notifyChanged()
             await loadToday()
@@ -1052,6 +1166,12 @@ struct QuickRecordView: View {
     }
 
     // MARK: - 预设管理行为
+
+    private func movePreset(_ item: ScheduleQuickPreset, offset: Int) {
+        guard let index = items.firstIndex(where: { $0.key == item.key }), items.indices.contains(index + offset) else { return }
+        items.swapAt(index, index + offset)
+        persistPresets()
+    }
 
     private func startManage() {
         managing = true

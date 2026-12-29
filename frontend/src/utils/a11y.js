@@ -5,6 +5,8 @@ export const a11yClick = {
     if (!el.hasAttribute('role')) el.setAttribute('role', 'button')
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0')
     el.__a11yKey = (e) => {
+      // 卡片中可能还有输入框、链接和独立按钮，不能代它们处理按键。
+      if (e.target !== el || e.defaultPrevented || e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault()
         el.click()

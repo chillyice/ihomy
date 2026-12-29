@@ -72,10 +72,52 @@ class ScheduleRecordServiceTest {
         assertThat(saved.getItemName()).isEqualTo("喝水");
         assertThat(saved.getClientKey()).isEqualTo("ulid-1");
         assertThat(saved.getRecordedAt()).isNotNull();
-        assertThat(view).containsEntry("id", 101L)
+        assertThat(view).containsEntry("id", 101L).containsEntry("created", true)
                 .containsEntry("itemKey", "water")
                 .containsEntry("itemName", "喝水");
         assertThat((String) view.get("recordedAt")).matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}");
+    }
+
+    @Test
+    void backfillKeepsOccurrenceSeparateFromCreationAndMatchesOnlyTheExactSecond() {
+        LocalDateTime at = LocalDate.now().minusMonths(1).atTime(10, 15, 23);
+        ScheduleRecordDTO dto = dto("water", "喝水");
+        dto.setRecordedAt(at);
+        ArgumentCaptor<ScheduleRecord> saved = ArgumentCaptor.forClass(ScheduleRecord.class);
+        Map<String, Object> view = service.create(USER, FAMILY, dto, "past-water");
+
+        verify(mapper).findLatestByItemBetween(USER, "water", at, at);
+        verify(mapper).insert(saved.capture());
+        assertThat(saved.getValue().getRecordedAt()).isEqualTo(at);
+        assertThat(saved.getValue().getCreatedAt()).isAfter(at);
+        assertThat(saved.getValue().getClientKey()).isEqualTo("past-water");
+        assertThat(view).containsEntry("created", true);
+    }
+
+    @Test
+    void backfillRecognizesExactDuplicateAndClientReplayWithoutAllowingUndo() {
+        LocalDateTime at = LocalDate.now().minusDays(1).atTime(10, 15);
+        ScheduleRecordDTO dto = dto("water", "喝水");
+        dto.setRecordedAt(at);
+        ScheduleRecord existing = record(59L, "water", "喝水", at);
+        when(mapper.findLatestByItemBetween(USER, "water", at, at)).thenReturn(existing);
+        when(mapper.findByClientKey(USER, "retry")).thenReturn(existing);
+
+        assertThat(service.create(USER, FAMILY, dto, "other")).containsEntry("id", 59L).containsEntry("created", false);
+        assertThat(service.create(USER, FAMILY, dto, "retry")).containsEntry("id", 59L).containsEntry("created", false);
+        verify(mapper).findLatestByItemBetween(USER, "water", at, at);
+        verify(mapper, never()).insert(any(ScheduleRecord.class));
+    }
+
+    @Test
+    void backfillRejectsFutureAndUnsupportedDatesBeforeLookingUpAnOccurrence() {
+        ScheduleRecordDTO dto = dto("water", "喝水");
+        dto.setRecordedAt(LocalDateTime.now().plusMinutes(1));
+        assertCode(() -> service.create(USER, FAMILY, dto, null), ResultCode.BAD_REQUEST);
+        dto.setRecordedAt(LocalDateTime.of(999, 12, 31, 23, 59));
+        assertCode(() -> service.create(USER, FAMILY, dto, null), ResultCode.BAD_REQUEST);
+        verify(mapper, never()).findLatestByItemBetween(any(), any(), any(), any());
+        verify(mapper, never()).insert(any(ScheduleRecord.class));
     }
 
     @Test
@@ -96,7 +138,7 @@ class ScheduleRecordServiceTest {
 
         Map<String, Object> view = service.create(USER, FAMILY, dto("water", "喝水"), "ulid-new");
 
-        assertThat(view).containsEntry("id", 56L);
+        assertThat(view).containsEntry("id", 56L).containsEntry("created", false);
         verify(mapper, never()).insert(any(ScheduleRecord.class));
     }
 
@@ -110,7 +152,7 @@ class ScheduleRecordServiceTest {
 
         Map<String, Object> view = service.create(USER, FAMILY, dto("water", "喝水"), "ulid-race");
 
-        assertThat(view).containsEntry("id", 57L);
+        assertThat(view).containsEntry("id", 57L).containsEntry("created", false);
     }
 
     @Test

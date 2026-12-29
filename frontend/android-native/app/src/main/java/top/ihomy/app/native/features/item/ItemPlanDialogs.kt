@@ -178,6 +178,44 @@ internal fun WallLengthDialog(
     }
 }
 
+internal data class PlanWallReview(
+    val plan: FloorPlanData, val source: Long, val originals: Map<Long, List<Pt>>,
+    val linked: PlanChange, val alone: PlanChange, val detached: Boolean,
+)
+
+@Composable
+internal fun WallChoiceDialog(review: PlanWallReview, answer: (ItemDecision) -> Unit) {
+    var selection by remember(review) { mutableIntStateOf(if (review.detached) 1 else -1) }
+    val option = if (selection == 1) review.alone else review.linked
+    val plan = review.plan
+    val ids = review.linked.changes.keys + review.alone.review + option.overlaps
+    val changed = listOf(review.source) + (ids - review.source).sorted()
+    val blocked = plan.furnitures.filter { f ->
+        val shape = option.changes[f.roomId]
+        shape != null && f.placed() && fitFurniture(f, review.originals[f.roomId].orEmpty()) && !fitFurniture(f, shape)
+    }
+    fun area(shape: List<Pt>) = fmtArea((polyArea(shape)/plan.scale/plan.scale).toFloat())
+    EpDialog(title = "核对相邻房间", onDismiss = { answer(ItemDecision.Cancel) }, width = 432.dp, footer = {
+        EpButton("取消", { answer(ItemDecision.Cancel) }, dialog = true)
+        EpButton("应用", { answer(if (selection == 1) ItemDecision.Alone else ItemDecision.Apply) },
+            kind = EpButtonKind.Primary, dialog = true, enabled = selection >= 0 && option.valid && blocked.isEmpty())
+    }) {
+        PlanOptions(listOf("联动共墙", "仅改本间"), selection) { selection = it }
+        PlanSketch(changed.map { option.changes[it] ?: review.originals[it].orEmpty() })
+        if (selection < 0) PlanNote("预览联动后的轮廓。请选择如何处理相邻房间。")
+        if (!option.valid) PlanNote("联动后会产生无效轮廓，请调整墙边或仅改本间。", true)
+        for (rid in changed) {
+            val name = plan.rooms.find { it.id == rid }?.name ?: continue
+            val before = review.originals[rid].orEmpty()
+            val after = option.changes[rid] ?: before
+            PlanNote(name+"   "+area(before)+" → "+area(after)+" m²", before != after)
+        }
+        if (selection == 1) PlanNote("相邻房间保持原位，共墙可能分开。")
+        if (option.overlaps.isNotEmpty()) PlanNote("轮廓有重叠，请核对后再应用。", true)
+        if (blocked.isNotEmpty()) PlanNote("请先移动越界家具 · "+blocked.joinToString("、") { it.name }, true)
+    }
+}
+
 internal data class ReshapeChoice(val input: List<Room>, val outlines: List<List<Pt>>, val impact: PlanImpact)
 
 @Composable
@@ -285,11 +323,13 @@ internal fun PlacementReview(
     var depth by remember { mutableStateOf(fmtMeters(f.fh()/scale)) }
     var name by remember { mutableStateOf(f.name) }
     var category by remember { mutableStateOf(f.type ?: "其他") }
+    var rotation by remember { mutableIntStateOf(f.rotation ?: 0) }
     var busy by remember { mutableStateOf(false) }
     val w = (planMetres(width) ?: 0f) * scale
     val h = (planMetres(depth) ?: 0f) * scale
-    val draft = f.copy(name = name.trim(), type = category, roomId = room.id, x = (x - w/2).toDouble(), y = (y - h/2).toDouble(), w = w.toDouble(), h = h.toDouble())
-    val wall = remember(draft,shape) { nearestFurnitureWall(draft, shape) }
+    val draft = f.copy(name = name.trim(), type = category, rotation = rotation, roomId = room.id, x = (x - w/2).toDouble(), y = (y - h/2).toDouble(), w = w.toDouble(), h = h.toDouble())
+    val walls = remember(draft,shape) { nearbyFurnitureWalls(draft, shape) }
+    val overlaps = remember(draft,plan.furnitures) { furnitureOverlaps(draft,plan.furnitures) }
     val current = plan.furnitures.firstOrNull { it.id == f.id && it.placed() }
     val fits = fitFurniture(draft, shape)
     fun place() {
@@ -298,7 +338,7 @@ internal fun PlacementReview(
         busy = true
         scope.launch {
             try {
-                val fields = FurniturePayload(room.id, name.trim(), draft.type, draft.x, draft.y, draft.w, draft.h).itemFields()
+                val fields = FurniturePayload(room.id, name.trim(), draft.type, draft.x, draft.y, draft.w, draft.h).itemFields().withFields { put("rotation", rotation) }
                 if (f.id > 0) commands.write("/item/furniture/${f.id}/placement", fields.withFields { put("action", "PLACE") }, plan.houseId)
                 else commands.write("/item/furniture", fields, plan.houseId, "CREATE")
                 onSaved()
@@ -309,9 +349,12 @@ internal fun PlacementReview(
     }
     EpDialog(title = "${room.name} · 摆放家具", width = 412.dp, onDismiss = { if (!busy && !saving) onCancel() }, footer = {
         EpButton("重选位置", { onRepick(draft) }, enabled = !busy && !saving && w > 0 && h > 0, dialog = true)
-        EpButton("放在这里", ::place, dialog = true, kind = EpButtonKind.Primary, enabled = fits && !busy && !saving && name.isNotBlank(), loading = busy || saving)
+        EpButton(if (overlaps.isEmpty()) "放在这里" else "确认叠放", ::place, dialog = true, kind = EpButtonKind.Primary, enabled = fits && !busy && !saving && name.isNotBlank(), loading = busy || saving)
     }) {
-        PlanSketch(listOf(shape, rectCorners(draft)), active = 1)
+        PlanSketch(listOf(shape) + overlaps.take(4).map { rectCorners(it) } + listOf(rectCorners(draft)), active = overlaps.take(4).size + 1)
+        if (overlaps.isNotEmpty()) {
+            PlanNote("与${overlaps.joinToString("、", limit = 3) { it.name }}重叠。可以微调或确认叠放。", true)
+        }
         if (!fits) PlanNote("需把家具完整放进房间，可微调或重新点选。", true)
         if (f.id > 0) PlanNote("$name · 保留原家具和柜内物品")
         else {
@@ -323,13 +366,17 @@ internal fun PlacementReview(
         PlanNumber("宽（米）", width) { width = it }
         PlanNumber("深（米）", depth) { depth = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EpButton("交换宽深", { val temp = width; width = depth; depth = temp })
-            if (wall != null) EpButton("贴墙", {
+            EpButton("旋转 90° · 当前 $rotation°", {
+                val temp = width; width = depth; depth = temp
+                rotation = (rotation + 90) % 360
+            })
+        }
+        walls.forEach { wall ->
+            EpButton("贴${wall.side}墙 · ${fmtMeters(wall.distance/scale)} m", {
                 x = wall.box.fx() + w/2
                 y = wall.box.fy() + h/2
-            }, enabled = wall.distance > .001f)
+            }, enabled = wall.distance > .001f, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp))
         }
-        if (wall != null) PlanNote("距最近可对齐的墙 ${fmtMeters(wall.distance/scale)} m")
         PlanNote("微调 1 厘米")
         PlanOptions(listOf("←", "↑", "↓", "→"), -1) {
             when (it) {

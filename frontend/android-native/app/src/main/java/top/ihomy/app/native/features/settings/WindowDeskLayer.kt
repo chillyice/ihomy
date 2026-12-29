@@ -169,18 +169,22 @@ internal fun DeskPlanPreview(
     }
 }
 
+// 外壳与插画共用可见条件，未摆放物件时不缩窄工作区。
+@Composable
+internal fun activeDeskPrefs(path: String): WindowDeskPrefs? {
+    val scene = LocalWindowDesk.current ?: return null
+    if (scene.editing || scene.plan.isEmpty() || path.endsWith("/edit") || path.endsWith("/new") ||
+        path.startsWith("/vault") || path.startsWith("/games/")) return null
+    return rememberSettingsValue("ihomy:window-desk:v1", read = ::loadWindowDeskPrefs).takeIf { it.enabled }
+}
+
 /** 界面只为可见的物件建立触控区域，空白处仍由下面的列表和按钮接收手势。 */
 @Composable
 internal fun WindowDeskLayer(
-    user: AuthUser, modules: List<HomeModule>, path: String, studioWidth: Int,
+    user: AuthUser, modules: List<HomeModule>, path: String, studioWidth: Int, prefs: WindowDeskPrefs,
     open: (String, String) -> Unit,
 ) {
     val scene = LocalWindowDesk.current ?: return
-    val prefs = rememberSettingsValue("ihomy:window-desk:v1", read = ::loadWindowDeskPrefs)
-    if (!prefs.enabled || scene.editing || scene.plan.isEmpty()) return
-    val current = path.substringBefore('?')
-    if (current.endsWith("/edit") || current.endsWith("/new") ||
-        current.startsWith("/vault") || current.startsWith("/games/")) return
     val gates = LocalNavGates.current
     val items = scene.visibleObjects(prefs, modules, gates, user.role == "CHILD" || gates.displayMode == "child", user.familyId)
     val panel = with(LocalDensity.current) { studioWidth.toDp().value }
@@ -189,8 +193,9 @@ internal fun WindowDeskLayer(
         val height = maxHeight.value
         // 按实测工作区宽度定位到栏外。大屏有足够留白时完整显示，小屏仅在边缘露出。
         val margin = ((width - panel) / 2f).coerceAtLeast(0f)
-        val seats = remember(items, scene.plan, width, height, margin) {
-            deskSeats(items, scene.plan, width, height, 0f, margin)
+        val withinMargin = path.substringBefore('?') != "/home"
+        val seats = remember(items, scene.plan, width, height, margin, withinMargin) {
+            deskSeats(items, scene.plan, width, height, 0f, margin, withinMargin)
         }
         for (seat in seats) {
             key(path, scene.seed, seat.item.key, width, height, panel) {

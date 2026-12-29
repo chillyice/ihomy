@@ -2,7 +2,7 @@
   <div class="mobile-more">
     <div class="more-section paper-surface" v-for="(g, gi) in groups" :key="g.category">
       <div class="more-section-title" :data-ornament="ornaments?.get(g)">{{ g.label }}</div>
-      <div class="more-grid">
+      <div class="more-grid" @keydown="moveListFocus($event, '.more-item', true)">
         <div
           v-a11y-click
           v-for="(m, mi) in g.items"
@@ -31,6 +31,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { moveListFocus } from '@/utils/listNavigation'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
@@ -78,12 +79,12 @@ html.warm-paper-page .more-section {
   padding-left: 4px;
 }
 html.dark .more-section-title {
-  color: rgba(232, 220, 200, 0.5);
+  color: var(--color-text-secondary);
 }
 
 .more-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px 8px;
 }
 
@@ -124,12 +125,20 @@ html.dark .more-icon {
 }
 
 .more-label {
-  font-size: 12px;
+  font-size: 0.8125rem;
+  max-width: 100%;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
   color: var(--color-text-primary, #333);
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
 }
 html.dark .more-label {
   color: #e8dcc8;
+}
+@media (max-width: 350px) {
+  .more-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 </style>

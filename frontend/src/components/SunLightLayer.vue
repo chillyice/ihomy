@@ -20,8 +20,8 @@
         class="bright-spot sky-tint"
         :style="{ background: skyTint.background, '--sky-opacity': skyTint.opacity }"
       ></div>
-      <div v-if="shadowEnabled && diffuseSkyStyle" class="bright-spot" :style="diffuseSkyStyle"></div>
-      <div v-if="shadowEnabled && roomShadeLayer" class="room-shade" :style="roomShadeLayer"></div>
+      <div v-if="shadowEnabled && diffuseSkyStyle" class="bright-spot" :style="layerStyle(diffuseSkyStyle)"></div>
+      <div v-if="shadowEnabled && roomShadeLayer" class="room-shade" :style="layerStyle(roomShadeLayer)"></div>
       <WindowProjection
         v-if="lightLayerOpacity > 0 || stormLight"
         :key="stormLight ? 'lightning' : 'sun'"
@@ -62,7 +62,7 @@
         v-if="(lampDivOpacity ?? 0) > 0.01"
         class="lamp-light lamp-light-pendulum"
         :style="{
-          opacity: lampDivOpacity,
+          opacity: sceneOpacity(lampDivOpacity),
           top: '38.2%',
           width: lampRadius * 2 + 'vmax',
           height: lampRadius * 2 + 'vmax',
@@ -89,7 +89,7 @@
       :open-sashes="openSashes"
     />
     <!-- 灰尘粒子:光路中的飘浮微粒(天气系数实时应用,opacity 为 0 时移除) -->
-    <div v-if="(lightLayerOpacity ?? 0) > 0.01" class="dust-layer" :style="{ opacity: lightLayerOpacity ?? 0 }">
+    <div v-if="(lightLayerOpacity ?? 0) > 0.01" class="dust-layer" :style="{ opacity: sceneOpacity(lightLayerOpacity ?? 0) }">
       <div
         v-for="d in dustParticles"
         :key="d.id"
@@ -157,6 +157,9 @@ import WindowProjection from './WindowProjection.vue'
 import WindowDrift from './WindowDrift.vue'
 
 const themeStore = useThemeStore()
+// 日照时整层一次合成，夜间 display: contents 时在各自亮度上衰减，不改变光影时钟或用户设置。
+const sceneOpacity = (opacity) => `calc(${opacity ?? 1} * var(--local-strength, 1))`
+const layerStyle = (style) => ({ ...style, opacity: sceneOpacity(style.opacity) })
 defineProps({ occluders: { type: Array, default: () => [] } })
 
 // 从 App.vue 注入同一 useSunLight 实例(与 AppSidebar 控制台灯共享状态)
@@ -370,12 +373,27 @@ html.dark .blob-5 {
   }
 }
 
+.sun-light-layer.scene-reading:not(.is-preview) {
+  --scene-strength: 0.35;
+}
+.sun-light-layer.scene-work:not(.is-preview) {
+  --scene-strength: 0.58;
+}
+:global(body.el-popup-parent--hidden .sun-light-layer:not(.is-preview)),
+:global(body:has(.el-overlay:not([style*='display: none']), .cmd-panel, .long-press-menu) .sun-light-layer:not(.is-preview)) {
+  --scene-strength: 0.18;
+}
+.sun-light-layer {
+  --local-strength: var(--scene-strength, 1);
+}
 .room-lighting {
   --room-lamp-mask: none;
   --lamp-mask: var(--room-lamp-mask);
   display: contents;
 }
 .room-lighting.is-daylit {
+  opacity: var(--scene-strength, 1);
+  --local-strength: 1;
   --lamp-mask: none;
   -webkit-mask-image: var(--room-lamp-mask);
   mask-image: var(--room-lamp-mask);
@@ -406,10 +424,10 @@ html.dark .blob-5 {
 
 .sky-tint {
   --sky-opacity: 0;
-  opacity: var(--sky-opacity);
+  opacity: calc(var(--sky-opacity) * var(--local-strength));
 }
 html.dark .sky-tint {
-  opacity: calc(var(--sky-opacity) * 0.62);
+  opacity: calc(var(--sky-opacity) * 0.62 * var(--local-strength));
 }
 
 /* 台灯光源:氛围层最高(盖在弹窗之上,像灯照在纸面) */
@@ -485,6 +503,7 @@ html.dark .sky-tint {
 }
 
 .vignette {
+  opacity: var(--local-strength);
   position: fixed;
   inset: 0;
   z-index: var(--z-atmos);
@@ -676,6 +695,21 @@ html.dark .sky-tint {
   }
   50% {
     transform: translate(calc(-50% + var(--lamp-swing)), -50%) scaleX(1.03);
+  }
+}
+.snow-layer,
+.rain-layer,
+.fog-layer {
+  opacity: var(--scene-strength, 1);
+}
+@media (prefers-contrast: more), (prefers-reduced-transparency: reduce) {
+  .sun-light-layer:not(.is-preview) {
+    --scene-strength: 0 !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sun-light-layer:not(.is-preview) :is(.dust-layer, .snow-layer, .rain-layer) {
+    display: none;
   }
 }
 </style>

@@ -18,7 +18,7 @@
       @read="$emit('read', book)"
     />
   </el-dialog>
-  <div v-else class="card library-preview">
+  <div v-else class="card library-preview" @keydown.esc.stop="$emit('close')">
     <div class="library-preview-head paper-heading">
       <span>{{ $t('library.detail') }}</span>
       <el-button :icon="Close" size="small" text :aria-label="$t('common.close')" @click="$emit('close')" />
@@ -110,5 +110,12 @@ onBeforeUnmount(() => {
   margin-bottom: 10px;
   color: var(--color-text-secondary);
   font-size: 13px;
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  .library-preview-head .el-button {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 16px;
+  }
 }
 </style>

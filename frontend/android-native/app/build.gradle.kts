@@ -29,11 +29,23 @@ val releaseStoreFile = rootProject.file("../android/" + (keystoreProps.getProper
 val ihomyApplicationId = (project.findProperty("ihomy.applicationId") as String?) ?: "top.ihomy.app"
 val ihomyApiBase = (project.findProperty("ihomy.apiBase") as String?) ?: "https://ihomy.top/api"
 
+// 原生立体画布只打包离线渲染源码，不引入站点、账号或网络接口。
+val planAssets = layout.buildDirectory.dir("generated/planAssets")
+val copyPlanScene by tasks.registering(Sync::class) {
+    from("../../src/views/item") {
+        include("roomDesign.js", "scene/shaders.js", "scene/snapshot.js", "scene/geometry.js",
+            "scene/renderer.js", "scene/native.html")
+    }
+    into(planAssets.map { it.dir("itemPlan") })
+}
+tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(copyPlanScene) }
+
 android {
     namespace = "top.ihomy.app.nativeclient"
     compileSdk = 36
 
     sourceSets.getByName("main").assets.srcDir("../../workspaces")
+    sourceSets.getByName("main").assets.srcDir(planAssets)
     // 与 Web 早安和天气窗共用相同的场景原图。
     sourceSets.getByName("main").assets.srcDir("../../src/assets/morning")
     sourceSets.getByName("main").assets.srcDir("../../src/assets/lighting")

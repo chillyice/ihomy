@@ -20,6 +20,10 @@ private struct ItemFeedback: ViewModifier {
                         Color.black.opacity(0.25).ignoresSafeArea()
                         VStack(alignment: .leading, spacing: 16) {
                             Text(question.title).font(.headline)
+                            if let junction = question.junction {
+                                ItemWallChoices(store: store, question: question, review: junction)
+                                    .id(question.id)
+                            } else {
                             ScrollView {
                                 Text(question.message).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                             }
@@ -30,6 +34,7 @@ private struct ItemFeedback: ViewModifier {
                                 Button(question.button) { store.answer(true, id: question.id) }.buttonStyle(
                                     .borderedProminent)
                             }.frame(minHeight: 44)
+                            }
                         }.padding(20).foregroundStyle(p.text).tint(p.brand).background(
                             p.card, in: RoundedRectangle(cornerRadius: 18)
                         )
@@ -52,6 +57,68 @@ private struct ItemFeedback: ViewModifier {
                         .padding(18).background(p.card, in: RoundedRectangle(cornerRadius: 14))
                 }
             }
+    }
+}
+
+private struct ItemWallChoices: View {
+    let store: ItemStore
+    let question: ItemQuestion
+    let review: ItemWallReview
+    @State private var choice = -1
+
+    private var edit: ItemPlanEdit { choice == 1 ? review.alone : review.linked }
+    private var ids: [Int64] {
+        let ids = Set(review.linked.changes.keys).union(review.alone.review).union(edit.overlaps)
+        return [review.source] + ids.filter { $0 != review.source }.sorted()
+    }
+    private var blocked: [String] {
+        (store.floorPlan?.safeFurnitures ?? []).compactMap { f in
+            guard let room = f.roomId, let old = review.original[room], let shape = edit.changes[room], let box = f.box,
+                ItemGeometry.fits(box, old), !ItemGeometry.fits(box,shape) else { return nil }
+            return f.displayName
+        }
+    }
+
+    private func comparison(_ id: Int64) -> String {
+        let name = store.floorPlan?.safeRooms.first { $0.id == id }?.displayName ?? ""
+        let original = review.original[id] ?? []
+        let next = edit.changes[id] ?? original
+        let d = CGFloat(store.floorScale * store.floorScale)
+        return name + String(format: "   %.2f → %.2f m²",ItemGeometry.area(original)/d,ItemGeometry.area(next)/d)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    ForEach(0..<2, id: \.self) { i in
+                        Button {
+                            choice = i
+                        } label: {
+                            Label(i == 0 ? "联动共墙" : "仅改本间", systemImage: i == choice ? "checkmark.circle.fill" : "circle")
+                                .frame(minHeight: 40)
+                        }.buttonStyle(.bordered)
+                    }
+                }
+                ItemShapePreview(paths: ids.map { edit.changes[$0] ?? review.original[$0] ?? [] }, invalid: !edit.valid)
+                    .frame(height: 124)
+                if choice < 0 { Text("预览联动后的轮廓。请选择如何处理相邻房间。") }
+                if !edit.valid { Text("联动后会产生无效轮廓，请调整墙边或仅改本间。") }
+                ForEach(ids, id: \.self) { id in
+                    Text(comparison(id)).monospacedDigit()
+                }
+                if choice == 1 { Text("相邻房间保持原位，共墙可能分开。") }
+                if !edit.overlaps.isEmpty { Text("轮廓有重叠，请核对后再应用。") }
+                if !blocked.isEmpty { Text("请先移动越界家具 · " + blocked.joined(separator: "、")) }
+            }.font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+        }.frame(maxHeight: 380)
+        HStack {
+            Button("取消") { store.answer(false, id: question.id) }
+            Spacer()
+            Button(question.button) { store.answer(true,id: question.id,alone: choice == 1) }
+                .buttonStyle(.borderedProminent).disabled(choice < 0 || !edit.valid || !blocked.isEmpty)
+        }.frame(minHeight: 44)
+        .onAppear { if review.detached { choice = 1 } }
     }
 }
 

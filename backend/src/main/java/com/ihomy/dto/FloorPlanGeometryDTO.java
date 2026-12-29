@@ -43,5 +43,9 @@ public record FloorPlanGeometryDTO(
             @NotNull @DecimalMin("-9999999999.99") @DecimalMax("9999999999.99") BigDecimal y,
             @NotNull @DecimalMin("0.01") @DecimalMax("9999999999.99") BigDecimal w,
             @NotNull @DecimalMin("0.01") @DecimalMax("9999999999.99") BigDecimal h,
-            @Positive Long roomId) {}
+            @Positive Long roomId, Integer rotation) {
+        public FurnitureChange(Long id, BigDecimal x, BigDecimal y, BigDecimal w, BigDecimal h, Long roomId) {
+            this(id, x, y, w, h, roomId, null);
+        }
+    }
 }

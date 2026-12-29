@@ -19,6 +19,8 @@ public class FurnitureDTO extends ItemWriteDTO {
     private java.math.BigDecimal y;
     private java.math.BigDecimal w;
     private java.math.BigDecimal h;
+    /** 顺时针朝向。w/h 始终为旋转后的外框。 */
+    private Integer rotation;
     @jakarta.validation.constraints.Size(max = 255)
     private String note;
 }

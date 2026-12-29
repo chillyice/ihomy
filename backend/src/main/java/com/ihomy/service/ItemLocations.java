@@ -35,6 +35,34 @@ final class ItemLocations {
         return new BizException(ResultCode.BAD_REQUEST, "请选择房间或家具内的有效位置");
     }
 
+    static Integer rotation(Integer angle) {
+        if (angle != null && (angle < 0 || angle >= 360 || angle % 90 != 0)) {
+            throw new BizException(ResultCode.BAD_REQUEST, "家具朝向只能按直角旋转");
+        }
+        return angle;
+    }
+
+    // 存储坐标以家具正面朝下的初始朝向为基准。API 继续收发当前外框中的点，
+    // 旧客户端仍能显示和编辑。旋转只改家具，不批量覆盖柜内物品或私密记录。
+    record Point(BigDecimal x, BigDecimal y) {
+        Point turn(int angle) {
+            if (x == null || y == null) return this;
+            return switch (Math.floorMod(angle, 360)) {
+                case 90 -> new Point(BigDecimal.ONE.subtract(y), x);
+                case 180 -> new Point(BigDecimal.ONE.subtract(x), BigDecimal.ONE.subtract(y));
+                case 270 -> new Point(y, BigDecimal.ONE.subtract(x));
+                default -> this;
+            };
+        }
+    }
+
+    static void rotatePin(Item item, Furniture f, boolean toLocal) {
+        if (f == null || f.getRotation() == null || f.getRotation() == 0) return;
+        var point = new Point(item.getRelX(), item.getRelY()).turn(toLocal ? -f.getRotation() : f.getRotation());
+        item.setRelX(point.x());
+        item.setRelY(point.y());
+    }
+
     static void clear(Item item) {
         item.setMarkSource(DictConst.MARK_NONE);
         item.setRelX(null);
@@ -71,6 +99,7 @@ final class ItemLocations {
                     || furniture.getH().signum() <= 0 || room == null) throw invalidPoint();
             var shape = new FloorPlanShape(json, room.getGeometry());
             if (!shape.fits(furniture)) throw invalidPoint();
+            rotatePin(item, furniture, true);
         } else {
             if (room == null || !Objects.equals(item.getRoomId(), room.getId())) throw invalidPoint();
             var shape = new FloorPlanShape(json, room.getGeometry());

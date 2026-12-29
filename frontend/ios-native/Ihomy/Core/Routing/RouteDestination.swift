@@ -183,6 +183,7 @@ struct RouteDestination: View {
         case "color": ColorToolView()
         case "unit": UnitToolView()
         case "world-time": WorldTimeToolView()
+        case "ai-playground": AiWorkspaceView()
         case "almanac": AlmanacToolView()
         case "markdown": MarkdownReaderToolView()
         case "loan": LoanCalculatorToolView()

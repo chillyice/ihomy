@@ -2,6 +2,136 @@ import XCTest
 @testable import Ihomy
 
 final class ItemPlanContractTests: XCTestCase {
+    func testRoomTranslationTracksSharedNormalAndReleasesStuckVertices() throws {
+        let a = ItemGeometry.template(400,300)
+        let b = ItemGeometry.template(300,120).map { CGPoint(x: $0.x+400,y: $0.y) }
+        let c = ItemGeometry.template(300,180).map { CGPoint(x: $0.x+400,y: $0.y+120) }
+        let motion = ItemRoomMove(id: 1, rooms: [1:a,2:Array(b.reversed()),3:c,4:a])
+        XCTAssertEqual(motion.gaps(CGPoint(x:-20,y:0)).count,2)
+        let gap = motion.gaps(CGPoint(x:-20,y:140))
+        XCTAssertEqual(gap.count,1)
+        XCTAssertEqual(try XCTUnwrap(gap.first).width,20,accuracy:0.001)
+        XCTAssertTrue(motion.gaps(CGPoint(x:-20,y:300)).isEmpty)
+        XCTAssertTrue(motion.gaps(CGPoint(x:20,y:0)).isEmpty)
+        XCTAssertTrue(motion.gaps(CGPoint(x:0,y:30)).isEmpty)
+        XCTAssertEqual(motion.offset(CGPoint(x:9,y:0),radius:12).x,0,accuracy:0.001)
+        XCTAssertEqual(motion.offset(CGPoint(x:16,y:0),radius:12).x,0,accuracy:0.001)
+        XCTAssertEqual(motion.offset(CGPoint(x:19,y:0),radius:12).x,19,accuracy:0.001)
+        XCTAssertEqual(motion.offset(CGPoint(x:4,y:0),radius:0).x,4,accuracy:0.001)
+    }
+
+    func testSceneSearchUsesVisibleFloorAndClearsUnknownMarkerIDs() throws {
+        let json = #"{"houseId":3,"houseName":"家","floor":0,"rooms":[{"id":7,"name":"书房"}],"furnitures":[{"id":6,"roomId":7,"name":"玄关柜"}],"items":[{"id":1,"name":"钥匙扣","roomId":7},{"id":42,"name":"钥匙","aliases":"HOME","furnitureId":6,"position":"第二格"}]}"#
+        let plan = try JSONDecoder().decode(ItemFloorPlanResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(plan.sceneItems("钥匙").map(\.id), [42,1])
+        XCTAssertEqual(plan.sceneItems("书房").map(\.id), [1,42])
+        XCTAssertEqual(plan.sceneItems("home").first?.path, "家 › 0F › 书房 › 玄关柜 › 第二格")
+        XCTAssertTrue(plan.sceneItems("其他楼层").isEmpty)
+        let lamp = #"{"id":9007199254740993,"roomId":7,"anchorVersion":2,"name":"灯名","domain":"light","state":"on","available":true}"#
+        let device = try JSONDecoder().decode(ItemPlanDevice.self, from: Data(lamp.utf8))
+        let projection = ItemSceneProjection(plan, focus: nil, outlines: [:])
+        let data = projection.frameData([device], night: false, pins: true, focus: device.id, room: 8)
+        XCTAssertTrue(data.contains("\"focus\":\"9007199254740993\""))
+        XCTAssertFalse(data.contains("\"room\":\"8\""))
+        XCTAssertFalse(data.contains("灯名"))
+    }
+
+    func testSceneConfirmationUsesCurrentPermissionsAndVersions() throws {
+        let wire = """
+        {"link":"live","stamp":"abcd","planVersion":3,"control":true,"manage":false,
+          "devices":[{"id":7,"anchorVersion":2,"name":"书桌","domain":"light","available":true,
+          "controllable":true,"state":"on","stateMicros":98}],
+          "scenes":[{"id":9,"name":"阅读","ids":[7],"anchorVersions":{"7":2}}]}
+        """
+        func decode(_ source: String) throws -> PlanDeviceList {
+            try JSONDecoder().decode(PlanDeviceList.self,from: Data(source.utf8))
+        }
+        let current = try decode(wire)
+        let run = ItemPlanAction(rows: current.devices, scene: try XCTUnwrap(current.scenes.first))
+        XCTAssertTrue(run.valid(current))
+        XCTAssertTrue(ItemPlanAction(rows: current.devices,turnOn: true).valid(current))
+        XCTAssertFalse(run.valid(try decode(wire.replacingOccurrences(of: "live", with: "offline"))))
+        XCTAssertFalse(run.valid(try decode(wire.replacingOccurrences(of: ":true", with: ":false"))))
+        XCTAssertFalse(run.valid(try decode(wire.replacingOccurrences(of: ":2", with: ":3"))))
+        var stale = try decode(wire.replacingOccurrences(of: ":98", with: ":97"))
+        stale.devices[0].state = "off"
+        stale.preserveState(current)
+        XCTAssertEqual(stale.devices.first?.state, "on")
+        stale.devices.removeAll()
+        stale.preserveState(current)
+        XCTAssertFalse(run.valid(stale))
+        XCTAssertTrue(stale.devices.isEmpty)
+    }
+
+    func testFixedOuterEdgeAdjustsOnlyRoomsSharingTheMovingWall() throws {
+        func rect(_ x: CGFloat,_ y: CGFloat,_ w: CGFloat,_ h: CGFloat) -> [CGPoint] {
+            ItemGeometry.corners(CGRect(x: x, y: y, width: w, height: h))
+        }
+        let rooms: RoomOutlines = [
+            1: rect(0,340,540,350), 2: rect(540,340,400,350), 3: rect(540,0,400,340)
+        ]
+        let frame = try XCTUnwrap(ItemRectangle(rooms, id: 2, scale: 100))
+        XCTAssertTrue(frame.fixedRight)
+        let next = frame.size(4.2, 3.5, scale: 100, right: true, bottom: true)
+        let edit = ItemGeometry.edit(rooms, id: 2, after: next, normalOnly: true)
+        XCTAssertTrue(edit.valid)
+        XCTAssertEqual(Set(edit.changes.keys), [1,2])
+        XCTAssertEqual(ItemGeometry.area(try XCTUnwrap(edit.changes[2])) / 10000, 14.70, accuracy: 1e-6)
+        XCTAssertEqual(ItemGeometry.area(try XCTUnwrap(edit.changes[1])) / 10000, 18.20, accuracy: 1e-6)
+        XCTAssertEqual(ItemGeometry.polyBBox(next).maxX, 940)
+    }
+
+    func testOpeningsRespectTheWallAndCalibratedScale() {
+        let room = ItemGeometry.template(400, 300)
+        let door = ItemPlanOpening(edge: 0, type: "door", offset: 2, width: 1, sill: 0, height: 2.1, swing: -1)
+        var finish = ItemRoomFinish(floor: "wood", height: 2.7, openings: [door], review: nil)
+        XCTAssertTrue(finish.valid(room, 100))
+        XCTAssertFalse(finish.valid(room, 150))
+        finish.height = 1.5
+        XCTAssertFalse(finish.valid(room, 100))
+        finish.height = 2.7
+        finish.openings.append(door)
+        XCTAssertFalse(finish.valid(room, 100))
+    }
+
+    func testLabelsLeaveSpaceForConfirmedDoorsOnEitherSideOfTheWall() throws {
+        let room = ItemGeometry.template(400, 300)
+        let door = ItemPlanOpening(edge: 0, type: "door", offset: 1.5, width: 1, sill: 0, height: 2.1, swing: -1)
+        var finish = ItemRoomFinish(floor: "wood", height: nil, openings: [door], review: nil)
+        XCTAssertEqual(finish.doorFrames(room, 100), [CGRect(x: 150, y: -100, width: 100, height: 100)])
+        finish.openings[0].swing = 1
+        let reserved = finish.doorFrames(room, 100)
+        XCTAssertEqual(reserved, [CGRect(x: 150, y: 0, width: 100, height: 100)])
+        let point = try XCTUnwrap(ItemGeometry.roomTitle(room, avoiding: reserved, size: CGSize(width: 86, height: 110)))
+        XCTAssertFalse(reserved[0].intersects(CGRect(x: point.x-43, y: point.y-55, width: 86, height: 110)))
+        XCTAssertTrue(finish.doorFrames(room, 200).isEmpty)
+        finish.review = true
+        XCTAssertTrue(finish.doorFrames(room, 100).isEmpty)
+    }
+
+    func testProjectionUsesExactIdentifiersAndNeverSharesNamesOrDeviceStatesWhileFinding() throws {
+        let id: Int64 = 9007199254740993
+        let decoder = JSONDecoder()
+        let input = #"{"houseId":3,"floor":0,"rooms":[{"id":9007199254740993,"name":"房间名"}],"furnitures":[{"id":3,"roomId":9007199254740993,"name":"柜子名","type":"衣柜","rotation":90,"x":10,"y":40,"w":60,"h":120}],"items":[{"id":42,"name":"物品名","furnitureId":3,"relX":0,"relY":1,"markSource":"MANUAL"}]}"#
+        let plan = try decoder.decode(ItemFloorPlanResponse.self, from: Data(input.utf8))
+        let rooms: RoomOutlines = [id: ItemGeometry.template(400,300)]
+        let result = ItemSceneProjection(plan, focus: 42, outlines: rooms)
+        XCTAssertTrue(result.model.contains("\"9007199254740993\""))
+        XCTAssertTrue(result.model.contains("\"rotation\":90"))
+        XCTAssertFalse(result.model.contains("名"))
+        let lamp = #"{"id":17,"anchorVersion":2,"name":"灯名","domain":"light","state":"on","available":true,"attributes":{"brightness":128}}"#
+        let device = try decoder.decode(ItemPlanDevice.self, from: Data(lamp.utf8))
+        let normal = ItemSceneProjection(plan, focus: nil, outlines: rooms).frameData([device], night: true)
+        XCTAssertTrue(normal.contains("brightness"))
+        XCTAssertFalse(normal.contains("灯名"))
+        let found = result.frameData([device], night: true)
+        XCTAssertTrue(found.contains("\"devices\":[]"))
+        XCTAssertTrue(found.contains("\"level\":\"point\""))
+        XCTAssertTrue(found.contains("\"x\":10"))
+        XCTAssertTrue(found.contains("\"y\":160"))
+        XCTAssertFalse(found.contains("名"))
+    }
+
     func testPinHistoryNeedsTheExactPlanRevisionAfterSave() throws {
         let decoder = JSONDecoder()
         let old = try decoder.decode(
@@ -40,6 +170,13 @@ final class ItemPlanContractTests: XCTestCase {
             ))
         XCTAssertNil(reg.uniqueTarget(rooms: [], furniture: cabinets))
         let target = try XCTUnwrap(reg.uniqueTarget(rooms: [], furniture: [cabinets[0]]))
+        let rooms = try JSONDecoder().decode([ItemRoom].self, from: Data(#"[{"id":7,"name":"门厅","familyId":42,"floor":0}]"#.utf8))
+        let extra = try JSONDecoder().decode([ItemFurniture].self, from: Data(
+            #"[{"id":12,"name":"玄关柜","familyId":42,"roomId":7},{"id":13,"familyId":42,"roomId":9}]"#.utf8))
+        let choices = ItemDestinationChoice.choices([],rooms,cabinets + extra,owner: 42,family: 43)
+        XCTAssertEqual(choices.map(\.id), ["r7","f10","f12"])
+        XCTAssertTrue(choices[1].title.hasSuffix(" · #10"))
+        XCTAssertTrue(choices[2].title.hasSuffix(" · #12"))
         XCTAssertEqual(target.furniture, 10)
         XCTAssertEqual(target.room, 7)
         XCTAssertTrue(ItemRegistration.accepts(owner: 42, home: 43, room: nil, furniture: cabinets[0]))
@@ -134,6 +271,24 @@ final class ItemPlanContractTests: XCTestCase {
         XCTAssertFalse(ItemGeometry.fits(rect.offsetBy(dx: 30, dy: 0), room))
     }
 
+    func testTwoWallDistancesAndStackingOnlyCountOccupiedAreaInCurrentRoom() throws {
+        let rect = CGRect(x: 40, y: 20, width: 120, height: 60)
+        let walls = ItemGeometry.nearbyFurnitureWalls(rect, ItemGeometry.template(400, 300, cutW: 140, cutH: 130))
+        XCTAssertEqual(walls.map(\.side), ["上","左"])
+        XCTAssertEqual(walls.map(\.distance), [20, 40])
+        let source = """
+          [{"id":5,"roomId":1,"x":40,"y":20,"w":120,"h":60},
+           {"id":6,"roomId":1,"type":"地毯","x":0,"y":0,"w":120,"h":60},
+           {"id":7,"roomId":2,"x":0,"y":0,"w":120,"h":60},
+           {"id":8,"roomId":1,"x":160,"y":0,"w":120,"h":60},
+           {"id":9,"roomId":1,"x":159,"y":0,"w":120,"h":60},
+           {"id":10,"roomId":1,"y":0,"w":120,"h":60}]
+          """
+        let rows = try JSONDecoder().decode([ItemFurniture].self, from: Data(source.utf8))
+        XCTAssertEqual(ItemGeometry.furnitureOverlaps(rect,room: 1,type: "书桌",id: 5,in: rows).map(\.id),[9])
+        XCTAssertTrue(ItemGeometry.furnitureOverlaps(rect,room: 1,type: "地毯",id: 5,in: rows).isEmpty)
+    }
+
     func testNotchesAndExactInput() {
         for (corner, p) in [
             ("NE", CGPoint(x: 350, y: 60)), ("NW", CGPoint(x: 70, y: 60)),
@@ -165,6 +320,26 @@ final class ItemPlanContractTests: XCTestCase {
         let moved = ItemGeometry.moveCorner(study, index: 1, to: CGPoint(x: 420, y: 40), rightAngle: true)
         XCTAssertEqual(moved[2].x, 420)
         XCTAssertEqual(moved[0].y, 40)
+    }
+
+    func testPartialChoiceKeepsTwoEndsOfLongWall() throws {
+        let path = ItemGeometry.resizeWall(study, 0, pixels: 420, fixedEnd: false)
+        let top = bedroom.map { CGPoint(x: $0.x, y: $0.y/2) }
+        let bottom = top.map { CGPoint(x: $0.x, y: $0.y+160) }
+        let rooms: RoomOutlines = [1: study, 2: top, 3: bottom]
+        let joined = ItemGeometry.edit(rooms, id: 1, after: path, connectSections: true)
+        XCTAssertTrue(joined.valid && joined.overlaps.isEmpty)
+        XCTAssertEqual(joined.changes.count, 3)
+        XCTAssertEqual(try XCTUnwrap(joined.changes[3]?.first).x, 420, accuracy: 0.001)
+        let longer = bedroom.map { CGPoint(x: $0.x, y: $0.y*2-160) }
+        let stepped = ItemGeometry.edit([1: study, 2: longer], id: 1, after: path, connectSections: true)
+        let result = try XCTUnwrap(stepped.changes[2])
+        XCTAssertTrue(stepped.valid && stepped.overlaps.isEmpty)
+        XCTAssertEqual(result.count, 8)
+        XCTAssertTrue(longer.allSatisfy { result.contains($0) })
+        XCTAssertEqual(ItemGeometry.area(result), 288000, accuracy: 0.01)
+        XCTAssertEqual(top[0].x, 360)
+        XCTAssertEqual(ItemGeometry.edit(rooms, id: 1, after: path, isolated: true, connectSections: true).changes.count, 1)
     }
 
     func testWallAndPartial() throws {

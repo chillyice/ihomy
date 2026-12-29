@@ -17,6 +17,8 @@ struct ItemPlanInspector: View {
     @State private var dy = 0.0
     @State private var roomName = ""
     @State private var addItem = false
+    @State private var roomFinish = false
+    @State private var dimensions = false
 
     private var room: ItemRoom? { store.floorPlan?.safeRooms.first { $0.id == target.room } }
     private var path: [CGPoint] { store.outlines[target.room] ?? [] }
@@ -114,6 +116,12 @@ struct ItemPlanInspector: View {
             }
             if changingName && after != path { Text("请先单独保存名称，再调整轮廓。").font(.footnote) }
             if !update.valid { Text("轮廓无效，请检查墙边和拐角。至少保留三个点。").font(.subheadline) } else { impact(update) }
+        }.sheet(isPresented: $dimensions) {
+            if let room, let frame = ItemRectangle(store.outlines,id: target.room,scale: store.floorScale) {
+                ItemRectanglePanel(store: store,room: room,frame: frame) { dismiss() }
+            }
+        }.sheet(isPresented: $roomFinish) {
+            if let room { ItemFinishPanel(store: store,room: room) { dismiss() } }
         }.sheet(isPresented: $addItem) {
             ItemFormSheet(store: store, existing: nil, defaultRoom: target.room)
         }.onAppear {
@@ -189,6 +197,12 @@ struct ItemPlanInspector: View {
 
     @ViewBuilder private var roomControls: some View {
         TextField("房间名", text: $roomName).itemInputBox()
+        if let frame = ItemRectangle(store.outlines,id: target.room,scale: store.floorScale) {
+            Button("宽 \(ItemGeometry.measure(frame.width)) × 深 \(ItemGeometry.measure(frame.depth)) m · 调整") { dimensions = true }
+                .disabled(roomName != room?.displayName || after != path).frame(minHeight: 44)
+        }
+        Button(room?.finish.review == true ? "门窗需核对 · 调整材质" : "门窗与材质") { roomFinish = true }
+            .disabled(roomName != room?.displayName || after != path).frame(minHeight: 44)
         Button("放在房间里") { addItem = true }
             .disabled(roomName != room?.displayName || after != path).frame(minHeight: 44)
         Button("再画一间") {

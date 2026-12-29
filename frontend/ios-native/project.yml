@@ -46,6 +46,11 @@ targets:
       - path: ../public/kada-media
         type: folder
         buildPhase: resources
+      - path: ../src/views/item/scene
+        type: folder
+        buildPhase: resources
+      - path: ../src/views/item/roomDesign.js
+        buildPhase: resources
       - path: ../src/assets/windowdesk
         type: folder
         buildPhase: resources

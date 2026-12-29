@@ -203,6 +203,7 @@ import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage } from 'element-plus'
 import { usePlaybackLighting } from '@/utils/useSunLight'
+import { usePinchZoomWhile } from '@/composables/usePinchZoom'
 import ContentReport from '@/components/ContentReport.vue'
 import { usePrivacyMessages } from '@/views/usePrivacyMessages'
 import { useUserStore } from '@/stores/user'
@@ -225,6 +226,8 @@ const { t } = useI18n()
 usePrivacyMessages()
 const userStore = useUserStore()
 usePlaybackLighting(() => props.visible)
+// 图片查看期间放开双指缩放(手机/平板),关闭即恢复默认禁止缩放
+usePinchZoomWhile(() => props.visible)
 
 const index = ref(0)
 const playing = ref(false)
@@ -243,6 +246,7 @@ const speeds = [
 
 let playTimer = null
 let touchStartX = 0
+let pinching = false
 
 const stripRef = ref(null)
 
@@ -415,9 +419,21 @@ const onKey = (e) => {
 
 // touch swipe
 const onTouchStart = (e) => {
+  // 双指捏合交给页面缩放,不能当成左右滑动切图
+  if (e.touches.length > 1) {
+    pinching = true
+    return
+  }
+  if (pinching) return
   touchStartX = e.touches[0].clientX
 }
 const onTouchEnd = (e) => {
+  if (pinching || e.touches.length > 0) {
+    if (e.touches.length === 0) pinching = false
+    return
+  }
+  // 放大状态下的滑动用于平移图片,不触发切换
+  if (window.visualViewport && window.visualViewport.scale > 1.01) return
   const dx = e.changedTouches[0].clientX - touchStartX
   if (Math.abs(dx) > 50) {
     dx < 0 ? next() : prev()

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ihomy.mapper.AiTurnMapper">
+    <sql id="owner">family_id=#{o.fid} AND user_id=#{o.uid}</sql>
+    <sql id="fields">id,thread_id AS threadId,title,prompt,reply,status,source_image AS sourceImage,output_image AS outputImage</sql>
+    <select id="recent" resultType="com.ihomy.mapper.AiTurnMapper$Turn">
+        SELECT id,thread_id AS threadId,title,'' AS prompt,'' AS reply,status,NULL AS sourceImage,NULL AS outputImage FROM (
+          SELECT id,thread_id,title,status,created_at,
+                 ROW_NUMBER() OVER (PARTITION BY thread_id ORDER BY created_at DESC,id DESC) AS rn
+          FROM sys_ai_turn WHERE <include refid="owner"/> AND status!='DELETED'
+        ) s WHERE rn=1 ORDER BY created_at DESC,id DESC
+    </select>
+    <select id="history" resultType="com.ihomy.mapper.AiTurnMapper$Turn">
+        SELECT <include refid="fields"/> FROM sys_ai_turn WHERE <include refid="owner"/>
+        AND thread_id=#{thread} AND status!='DELETED' ORDER BY created_at DESC,id DESC LIMIT 100
+    </select>
+    <select id="find" resultType="com.ihomy.mapper.AiTurnMapper$Turn">
+        SELECT <include refid="fields"/> FROM sys_ai_turn WHERE <include refid="owner"/> AND id=#{id} AND status!='DELETED'
+    </select>
+    <select id="used" resultType="int">
+        SELECT COUNT(*) FROM sys_ai_turn WHERE <include refid="owner"/> AND created_at>=CURRENT_DATE
+    </select>
+    <select id="imagesUsed" resultType="int">
+        SELECT COUNT(*) FROM sys_ai_turn WHERE <include refid="owner"/> AND created_at>=CURRENT_DATE AND output_image IS NOT NULL
+    </select>
+    <select id="canView" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM sys_ai_turn WHERE <include refid="owner"/> AND thread_id=#{thread}
+            AND status!='DELETED' AND (source_image=#{picture} OR (output_image=#{picture} AND status='DONE')))
+    </select>
+    <insert id="insert">
+        INSERT INTO sys_ai_turn(id,thread_id,family_id,user_id,title,prompt,reply,status,source_image,output_image)
+        VALUES(#{t.id},#{t.threadId},#{o.fid},#{o.uid},#{t.title},#{t.prompt},'', 'RUNNING',#{t.sourceImage},#{t.outputImage})
+    </insert>
+    <update id="finish">
+        UPDATE sys_ai_turn SET reply=#{reply},status=#{status} WHERE <include refid="owner"/> AND id=#{id} AND status='RUNNING'
+    </update>
+    <update id="rename">
+        UPDATE sys_ai_turn SET title=#{title} WHERE <include refid="owner"/> AND thread_id=#{thread} AND status!='DELETED'
+    </update>
+    <update id="erase">
+        UPDATE sys_ai_turn SET title='',prompt='',reply='',source_image=NULL,status='DELETED' WHERE <include refid="owner"/> AND thread_id=#{thread}
+    </update>
+    <delete id="purge">DELETE FROM sys_ai_turn WHERE status='DELETED' AND created_at &lt; CURRENT_DATE</delete>
+</mapper>

@@ -77,11 +77,15 @@ export function provideItemWrites({ houses, currentHouseId, floorPlan, planReady
   const busy = ref(false),
     notice = ref(''),
     retry = shallowRef(null),
-    unknown = ref(false)
+    unknown = ref(false),
+    reloading = ref(false)
   const supported = computed(() => planReady.value && planSupported(floorPlan.value))
-  let epoch = 0
+  let epoch = 0,
+    pendingRead = null
   function invalidate() {
     epoch++
+    pendingRead = null
+    reloading.value = false
     retry.value?.(false)
     retry.value = null
     unknown.value = false
@@ -90,19 +94,34 @@ export function provideItemWrites({ houses, currentHouseId, floorPlan, planReady
     savedEdit.value = false
   }
   onScopeDispose(invalidate)
-  async function reload(afterSave = false, method) {
-    const session = epoch
+  // 回执已确认以后，重试只共用本轮回读。迟到的失败不能清掉新账号的图纸。
+  function reload(afterSave = false, method) {
+    const house = currentHouseId.value
+    if (pendingRead && pendingRead.house === house && pendingRead.afterSave === afterSave && pendingRead.method === method)
+      return pendingRead.promise
+    const read = { house, afterSave, method }
+    pendingRead = read
+    reloading.value = true
+    read.promise = readBack(read)
+    return read.promise
+  }
+  async function readBack(read) {
     try {
-      if (!(await refresh(method, afterSave))) throw Error('reload')
-      if (epoch === session) notice.value = ''
+      const loaded = await refresh(read.method, read.afterSave)
+      if (pendingRead !== read) return false
+      if (!loaded) throw Error('reload')
+      notice.value = ''
       return true
     } catch (e) {
-      if ([401, 403, 404].includes(responseCode(e))) {
-        await rejectChange(e)
-        return false
-      }
-      if (epoch === session) notice.value = afterSave ? 'confirmedOffline' : 'conflictPlan'
+      if (pendingRead !== read) return false
+      if ([401, 403, 404].includes(responseCode(e))) await rejectChange(e)
+      else notice.value = read.afterSave ? 'confirmedOffline' : 'conflictPlan'
       return false
+    } finally {
+      if (pendingRead === read) {
+        pendingRead = null
+        reloading.value = false
+      }
     }
   }
   async function rejectChange(error) {
@@ -160,8 +179,9 @@ export function provideItemWrites({ houses, currentHouseId, floorPlan, planReady
         try {
           await after?.(response.data)
         } catch {
-          notice.value = 'confirmedOffline'
+          if (epoch === session) notice.value = 'confirmedOffline'
         }
+        if (epoch !== session || identity.value !== account) throw Object.assign(Error('expired'), { abandoned: true })
         if (!notice.value) await reload(true, method)
         return response.data ?? {}
       }
@@ -193,7 +213,7 @@ export function provideItemWrites({ houses, currentHouseId, floorPlan, planReady
       throw e
     }
   }
-  const api = { busy, unknown, notice, retry, supported, write, preview, invalidate, reload, rejectChange }
+  const api = { busy, unknown, notice, retry, reloading, supported, write, preview, invalidate, reload, rejectChange }
   provide(writes, api)
   return api
 }

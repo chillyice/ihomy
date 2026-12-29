@@ -342,6 +342,7 @@ import { aiApi, albumApi, photoApi } from '@/api'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import { usePlaybackLighting } from '@/utils/useSunLight'
+import { usePinchZoomWhile } from '@/composables/usePinchZoom'
 import { readWeatherBgConfig, saveWeatherBgConfig, weatherSceneThemes, weatherStyleIds } from '@/utils/weatherBackground'
 
 const { t } = useI18n()
@@ -350,6 +351,8 @@ const { t } = useI18n()
 const capability = ref('chat')
 const previewOpen = ref(false)
 usePlaybackLighting(previewOpen)
+// 图片预览打开时放开双指缩放
+usePinchZoomWhile(previewOpen)
 const statusMap = ref({})
 const statusLoaded = ref(false)
 const currentStatus = computed(() => statusMap.value[capability.value] || { available: false, model: '' })

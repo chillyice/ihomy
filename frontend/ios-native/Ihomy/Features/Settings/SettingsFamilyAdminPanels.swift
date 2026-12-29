@@ -211,6 +211,12 @@ struct SettingsAiModel: Decodable, Identifiable {
     let baseUrl: String?
     let model: String?
     let timeoutRaw: SettingsJSONValue?
+    let chatRounds: Int?
+    let chatMaxTokens: Int?
+    let chatTemperature: Double?
+    let chatProtocol: String?
+    let chatThinking: String?
+    let chatEffort: String?
     let apiKeySet: Bool?
     let secretKeySet: Bool?
     let builtin: Bool?
@@ -220,6 +226,12 @@ struct SettingsAiModel: Decodable, Identifiable {
     enum CodingKeys: String, CodingKey {
         case rawId = "id", name, type, provider, baseUrl, model
         case timeoutRaw = "timeoutMs", apiKeySet, secretKeySet, builtin
+        case chatRounds
+        case chatMaxTokens
+        case chatTemperature
+        case chatProtocol
+        case chatThinking
+        case chatEffort
     }
 }
 
@@ -264,8 +276,14 @@ private struct SettingsAiModelRequest: Encodable {
     let secretKey: String?
     let model: String
     let timeoutMs: String
+    let chatRounds: String
+    let chatMaxTokens: String
+    let chatTemperature: String
+    let chatProtocol: String
+    let chatThinking: String
+    let chatEffort: String
 
-    enum CodingKeys: String, CodingKey { case name, type, provider, baseUrl, apiKey, secretKey, model, timeoutMs }
+    enum CodingKeys: String, CodingKey { case name, type, provider, baseUrl, apiKey, secretKey, model, timeoutMs, chatRounds, chatMaxTokens, chatTemperature, chatProtocol, chatThinking, chatEffort }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
@@ -277,6 +295,12 @@ private struct SettingsAiModelRequest: Encodable {
         if let secretKey, !secretKey.isEmpty { try container.encode(secretKey, forKey: .secretKey) }
         try container.encode(model, forKey: .model)
         try container.encode(timeoutMs, forKey: .timeoutMs)
+        try container.encode(chatRounds, forKey: .chatRounds)
+        try container.encode(chatMaxTokens, forKey: .chatMaxTokens)
+        try container.encode(chatTemperature, forKey: .chatTemperature)
+        try container.encode(chatProtocol, forKey: .chatProtocol)
+        try container.encode(chatThinking, forKey: .chatThinking)
+        try container.encode(chatEffort, forKey: .chatEffort)
     }
 }
 
@@ -303,6 +327,12 @@ private struct SettingsAiModelForm {
     var secretKey = ""
     var model = ""
     var timeoutMs = ""
+    var chatRounds = ""
+    var chatMaxTokens = ""
+    var chatTemperature = ""
+    var chatProtocol = "CHAT"
+    var chatThinking = "DEFAULT"
+    var chatEffort = "MEDIUM"
     var apiKeySet = false
     var secretKeySet = false
 }
@@ -324,6 +354,8 @@ struct SettingsAiPanel: View {
     @State private var showModelSheet = false
     @State private var savingModel = false
     @State private var modelForm = SettingsAiModelForm()
+    @State private var pendingProbe: SettingsAiModel?
+    @State private var probingId: Int64?
     @State private var pendingDelete: SettingsAiModel?
     @State private var bindingFeature: String?
 
@@ -408,6 +440,10 @@ struct SettingsAiPanel: View {
         .sheet(isPresented: $showModelSheet) {
             modelEditorSheet
         }
+        .confirmationDialog("向已保存的模型发送简短请求，可能产生费用，不会发送聊天记录。", isPresented: Binding(get: { pendingProbe != nil }, set: { if !$0 { pendingProbe = nil } }), titleVisibility: .visible, presenting: pendingProbe) { model in
+            Button("测试连接") { Task { await probeModel(model) } }
+            Button("取消", role: .cancel) {}
+        }
         .confirmationDialog("删除该模型后,绑定它的功能将变为未配置(停用)。确定删除?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }), titleVisibility: .visible) {
             Button("删除", role: .destructive) {
                 if let target = pendingDelete { Task { await deleteModel(target) } }
@@ -462,6 +498,12 @@ struct SettingsAiPanel: View {
                             secretKey: "",
                             model: item.model ?? "",
                             timeoutMs: item.timeoutInt.map(String.init) ?? "",
+                            chatRounds: item.chatRounds.map { String($0) } ?? "",
+                            chatMaxTokens: item.chatMaxTokens.map { String($0) } ?? "",
+                            chatTemperature: item.chatTemperature.map { String($0) } ?? "",
+                            chatProtocol: item.chatProtocol ?? "CHAT",
+                            chatThinking: item.chatThinking ?? "DEFAULT",
+                            chatEffort: item.chatEffort ?? "MEDIUM",
                             apiKeySet: item.apiKeySet ?? false,
                             secretKeySet: item.secretKeySet ?? false
                         )
@@ -483,6 +525,10 @@ struct SettingsAiPanel: View {
                     }
                     .buttonStyle(.plain)
                 }
+            }
+            if item.type == "LLM" && canManage {
+                Button(probingId == item.id ? "连接测试中…" : "测试连接") { pendingProbe = item }
+                    .disabled(probingId != nil)
             }
             Text("\(item.model ?? "—") · \(item.baseUrl?.isEmpty == false ? (item.baseUrl ?? "") : "默认地址")")
                 .font(.caption)
@@ -585,7 +631,7 @@ struct SettingsAiPanel: View {
                         SettingsSegmentedPicker(options: [("OpenAI 兼容", "OPENAI"), ("百度短语音", "BAIDU")], selection: $modelForm.provider)
                     }
 
-                    SettingsFormLabel(text: modelForm.provider == "BAIDU" ? "识别接口地址(百度 server_api)" : "服务地址(OpenAI 兼容,不含路径)")
+                    SettingsFormLabel(text: modelForm.provider == "BAIDU" ? "识别接口地址(百度 server_api)" : "服务地址（含版本号，如 /v1）")
                     TextField(modelForm.provider == "BAIDU" ? "https://vop.baidu.com/server_api" : "https://api.deepseek.com", text: $modelForm.baseUrl)
                         .font(.subheadline)
                         .textInputAutocapitalization(.never)
@@ -611,6 +657,32 @@ struct SettingsAiPanel: View {
                         .autocorrectionDisabled()
                         .ihomyField(palette: palette)
 
+                    if modelForm.type == "LLM" {
+                        IhomyChoiceField("聊天协议", selection: $modelForm.chatProtocol, options: [
+                            ("CHAT", "OpenAI Chat Completions"), ("RESPONSES", "OpenAI Responses"),
+                            ("ANTHROPIC", "Anthropic Messages"), ("QWEN", "Qwen / vLLM"), ("DEEPSEEK", "DeepSeek")
+                        ], showsTitle: true)
+                        IhomyChoiceField("思考模式", selection: $modelForm.chatThinking, options: [
+                            ("DEFAULT", "跟随模型"), ("OFF", "关闭"), ("ON", "开启")
+                        ], showsTitle: true)
+                        if modelForm.chatThinking == "ON" && !["QWEN", "DEEPSEEK"].contains(modelForm.chatProtocol) {
+                            IhomyChoiceField("推理等级", selection: $modelForm.chatEffort, options: [
+                                ("LOW", "低"), ("MEDIUM", "中"), ("HIGH", "高")
+                            ], showsTitle: true)
+                        }
+                        SettingsFormLabel(text: "聊天历史轮数（默认 6）")
+                        TextField("0–12，留空用默认值", text: $modelForm.chatRounds)
+                            .keyboardType(.numberPad)
+                            .ihomyField(palette: palette)
+                        SettingsFormLabel(text: "聊天最大输出 Token")
+                        TextField("1–32768，留空用默认值", text: $modelForm.chatMaxTokens)
+                            .keyboardType(.numberPad)
+                            .ihomyField(palette: palette)
+                        SettingsFormLabel(text: "聊天温度（0–2）")
+                        TextField("0–2，留空用默认值", text: $modelForm.chatTemperature)
+                            .keyboardType(.decimalPad)
+                            .ihomyField(palette: palette)
+                    }
                     SettingsFormLabel(text: "调用超时(毫秒)")
                     TextField("缺省 30000", text: $modelForm.timeoutMs)
                         .font(.subheadline)
@@ -699,7 +771,13 @@ struct SettingsAiPanel: View {
             apiKey: modelForm.apiKey.isEmpty ? nil : modelForm.apiKey,
             secretKey: modelForm.secretKey.isEmpty ? nil : modelForm.secretKey,
             model: model,
-            timeoutMs: timeout
+            timeoutMs: timeout,
+            chatRounds: modelForm.chatRounds,
+            chatMaxTokens: modelForm.chatMaxTokens,
+            chatTemperature: modelForm.chatTemperature.replacingOccurrences(of: ",", with: "."),
+            chatProtocol: modelForm.chatProtocol,
+            chatThinking: modelForm.chatThinking,
+            chatEffort: modelForm.chatEffort
         )
         do {
             if let id = modelForm.id {
@@ -710,6 +788,22 @@ struct SettingsAiPanel: View {
             showModelSheet = false
             infoMessage = "已保存"
             await load()
+        } catch {
+            errorText = apiMessage(error)
+        }
+    }
+
+    private struct ProbeResult: Decodable { let elapsedMs: Int }
+
+    private func probeModel(_ item: SettingsAiModel) async {
+        guard probingId == nil else { return }
+        probingId = item.id
+        defer { probingId = nil }
+        errorText = nil
+        infoMessage = nil
+        do {
+            let result: ProbeResult = try await env.api.post("/ai/models/\(item.id)/probe", body: [String:String]())
+            infoMessage = "连接成功 · \(result.elapsedMs) ms"
         } catch {
             errorText = apiMessage(error)
         }

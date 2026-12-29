@@ -126,6 +126,9 @@ import top.ihomy.app.nativeclient.core.theme.Palette
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
 import top.ihomy.app.nativeclient.features.book.apiMessage
 import top.ihomy.app.nativeclient.features.book.showToast
+import top.ihomy.app.nativeclient.features.chat.ChatNavState
+import top.ihomy.app.nativeclient.features.tools.AlmanacDayDialog
+import top.ihomy.app.nativeclient.features.tools.AlmanacLogic
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -249,7 +252,7 @@ private fun typeLabel(type: String): String = when (type) {
 }
 
 private fun filterLabel(filter: String): String =
-    if (filter == FILTER_RECENT) "近期" else typeLabel(filter)
+    if (filter == FILTER_RECENT) "本月和下月" else typeLabel(filter)
 
 private fun sourceOf(item: SchedItem): String {
     val raw = item.source
@@ -308,7 +311,8 @@ private fun sortEvents(rows: List<SchedItem>): List<SchedItem> = rows.sortedWith
 }
 
 private fun matchFilter(kind: String, filter: String): Boolean =
-    filter == FILTER_RECENT || filter == "ALL" || typeOfKind(kind) == filter
+    if (kind == "RECORD") filter == "RECORD"
+    else filter == FILTER_RECENT || filter == "ALL" || typeOfKind(kind) == filter
 
 private fun buildList(
     days: Map<String, List<SchedItem>>,
@@ -343,6 +347,14 @@ private fun saveSourcePrefs(context: Context, value: Map<String, Boolean>) {
     val editor = prefs.edit()
     SOURCE_OPTIONS.forEach { option -> editor.putBoolean(option, value[option] != false) }
     editor.apply()
+}
+
+// 私密记录不代表有安排，避免连续打卡让整个月的日期都带上日程标记。
+internal fun hasCalendarSchedule(items: List<SchedItem>): Boolean = items.any { it.kind != "RECORD" }
+
+internal fun calendarWeekStart(selectedDate: String): String {
+    val date = LocalDate.parse(selectedDate)
+    return date.minusDays((date.dayOfWeek.value - 1).toLong()).toString()
 }
 
 private fun buildMonthGrid(year: Int, month: Int): List<GridCell> {
@@ -572,7 +584,7 @@ private fun RowActionIcon(
 ) {
     Box(
         modifier = modifier
-            .size(width = 26.dp, height = 28.dp)
+            .size(48.dp)
             .clip(RoundedCornerShape(8.dp))
             .tap(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
@@ -829,9 +841,10 @@ private fun ToolbarRightControls(
         if (loggedIn) {
             SourceFilterButton(prefs = sourcePrefs, onToggle = onToggleSource)
         }
-        if (loggedIn) {
+        val today = schedToday()
+        if (loggedIn && canLogDay(selectedDate, today)) {
             WebButton(
-                text = "记一笔",
+                text = if (selectedDate < today) "补记" else "记一笔",
                 onClick = onQuickRecord,
                 small = false,
             )
@@ -1003,65 +1016,37 @@ private fun UpcomingBar(
 ) {
     if (items.isEmpty()) return
     val palette = LocalPalette.current
-    val chipShape = RoundedCornerShape(999.dp)
+    var expanded by remember(today) { mutableStateOf(false) }
     ScheduleCard(
-        modifier = Modifier.padding(bottom = 12.dp),
-        padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        modifier = Modifier.padding(bottom = 10.dp),
+        padding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         paper = true,
     ) {
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.padding(vertical = 4.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Notifications,
-                    contentDescription = null,
-                    tint = palette.brand,
-                    modifier = Modifier.size(14.dp),
-                )
-                Text(
-                    text = "近期日程提醒",
-                    color = palette.text2,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                )
-            }
-            items.forEach { item ->
-                val date = item.date.orEmpty()
+        (if (expanded) items else items.take(1)).forEachIndexed { index, item ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    modifier = Modifier
-                        .clip(chipShape)
-                        .background(Color.Transparent, chipShape)
-                        .border(1.dp, palette.border, chipShape)
-                        .tap { onPick(item) }
-                        .padding(horizontal = 10.dp, vertical = 3.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).tap { onPick(item) },
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = upcomingDateLabel(date, today, tomorrow),
-                        color = brandHover(palette),
-                        fontSize = 13.sp,
-                        maxLines = 1,
+                    if (index == 0) Icon(
+                        imageVector = Icons.Filled.Notifications,
+                        contentDescription = "未来 7 天",
+                        tint = palette.brand,
+                        modifier = Modifier.size(15.dp),
                     )
+                    Text(upcomingDateLabel(item.date.orEmpty(), today, tomorrow), color = brandHover(palette), fontSize = 13.sp)
+                    Text(item.time?.ifBlank { "全天" } ?: "全天", color = palette.text2, fontSize = 13.sp)
                     Text(
-                        text = item.time?.takeIf { it.isNotBlank() } ?: "全天",
-                        color = palette.text2,
-                        fontSize = 13.sp,
-                        maxLines = 1,
+                        item.title, color = palette.text, fontSize = 13.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
+                }
+                if (index == 0 && items.size > 1) {
                     Text(
-                        text = item.title,
-                        color = palette.text,
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.widthIn(max = 160.dp),
+                        if (expanded) "收起" else "另 ${items.size - 1} 项",
+                        fontSize = 13.sp, color = palette.leafInk,
+                        modifier = Modifier.tap { expanded = !expanded }.padding(horizontal = 8.dp, vertical = 12.dp),
                     )
                 }
             }
@@ -1083,6 +1068,8 @@ private fun CalendarCard(
     selectedDate: String,
     today: String,
     compact: Boolean,
+    weekOnly: Boolean,
+    onToggleWeek: () -> Unit,
     onSelectDate: (String) -> Unit,
     onChangeMonth: (Int) -> Unit,
 ) {
@@ -1098,26 +1085,33 @@ private fun CalendarCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
+            val move: (Int) -> Unit = {
+                if (weekOnly) onSelectDate(LocalDate.parse(selectedDate).plusWeeks(it.toLong()).toString())
+                else onChangeMonth(it)
+            }
             Row(
+                modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                CalArrow(onClick = { onChangeMonth(-1) }) {
+                CalArrow(label = if (weekOnly) "上一周" else "上个月", onClick = { move(-1) }) {
                     EpGlyphIcon(EpGlyph.ArrowLeft, palette.text2, size = 14.dp)
                 }
                 Text(
-                    text = monthTitle(year, month),
+                    text = if (compact) "${year}年${month}月" else monthTitle(year, month),
                     color = palette.text,
                     fontSize = if (compact) 15.sp else 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
-                    modifier = Modifier.widthIn(min = if (compact) 0.dp else 110.dp),
+                    modifier = Modifier.weight(1f, fill = false),
                 )
-                CalArrow(onClick = { onChangeMonth(1) }) {
+                CalArrow(label = if (weekOnly) "下一周" else "下个月", onClick = { move(1) }) {
                     EpGlyphIcon(EpGlyph.ArrowRight, palette.text2, size = 14.dp)
                 }
             }
+            WebButton(text = if (weekOnly) "月历" else "周历", onClick = onToggleWeek, small = true)
+            Spacer(Modifier.width(6.dp))
             WebButton(text = "今天", onClick = { onSelectDate(today) }, small = true)
         }
         Spacer(Modifier.height(12.dp))
@@ -1140,7 +1134,10 @@ private fun CalendarCard(
             }
         }
         Spacer(Modifier.height(6.dp))
-        grid.chunked(7).forEachIndexed { rowIndex, rowCells ->
+        val rows = grid.chunked(7).filter { week ->
+            if (weekOnly) week.first().date == calendarWeekStart(selectedDate) else week.any { it.inMonth }
+        }
+        rows.forEachIndexed { rowIndex, rowCells ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -1149,7 +1146,7 @@ private fun CalendarCard(
                     CalendarCell(
                         cell = cell,
                         info = calendarDays[cell.date],
-                        hasSchedule = events[cell.date].orEmpty().isNotEmpty(),
+                        hasSchedule = hasCalendarSchedule(events[cell.date].orEmpty()),
                         selected = cell.date == selectedDate,
                         isToday = cell.date == today,
                         compact = compact,
@@ -1158,13 +1155,14 @@ private fun CalendarCard(
                     )
                 }
             }
-            if (rowIndex < 5) Spacer(Modifier.height(4.dp))
+            if (rowIndex < rows.lastIndex) Spacer(Modifier.height(4.dp))
         }
     }
 }
 
 @Composable
 private fun CalArrow(
+    label: String,
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
@@ -1172,7 +1170,8 @@ private fun CalArrow(
     val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = Modifier
-            .size(28.dp)
+            .size(32.dp)
+            .semantics { contentDescription = label }
             .clip(shape)
             .background(Color.Transparent, shape)
             .border(1.dp, palette.border, shape)
@@ -1201,15 +1200,18 @@ private fun CalendarCell(
         info.lunarDay == 1 -> info.lunarMonthText.orEmpty()
         else -> info.lunarText.orEmpty()
     }
-    val hasFestival = info != null && (!info.festivals.isNullOrEmpty() || !info.term.isNullOrBlank())
-    val dots = buildList {
-        if (hasSchedule) add(palette.brand)
-        if (hasFestival) add(palette.accent)
-    }
+    val marker = info?.festivals?.firstOrNull { it.isNotBlank() } ?: info?.term.orEmpty()
+    val secondary = marker.ifBlank { lunar }
     val holiday = info?.holiday
     Box(
         modifier = modifier
-            .heightIn(min = if (compact) 48.dp else 62.dp)
+            .heightIn(min = if (compact) 52.dp else 62.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = listOfNotNull(
+                    cell.date, if (isToday) "今天" else null, if (selected) "已选中" else null,
+                    if (hasSchedule) "有日程" else null,
+                ).joinToString("，")
+            }
             .clip(shape)
             .background(if (selected) palette.leafWash else Color.Transparent, shape)
             .then(if (selected) Modifier.border(1.dp, palette.leaf, shape) else Modifier)
@@ -1254,10 +1256,10 @@ private fun CalendarCell(
                     maxLines = 1,
                 )
             }
-            if (!compact && lunar.isNotBlank()) {
+            if (secondary.isNotBlank()) {
                 Text(
-                    text = lunar,
-                    color = palette.text2,
+                    text = secondary,
+                    color = if (marker.isNotBlank()) palette.accent else palette.text2,
                     fontSize = 11.sp,
                     lineHeight = 14.sp,
                     maxLines = 1,
@@ -1266,23 +1268,8 @@ private fun CalendarCell(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
-            if (dots.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.height(6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    dots.forEachIndexed { index, color ->
-                        if (index == 0 || !compact) {
-                            Box(
-                                modifier = Modifier
-                                    .size(5.dp)
-                                    .clip(CircleShape)
-                                    .background(color),
-                            )
-                        }
-                    }
-                }
+            if (hasSchedule) {
+                Box(Modifier.size(5.dp).clip(CircleShape).background(palette.brand))
             }
         }
         if (holiday != null) {
@@ -1475,7 +1462,7 @@ private fun ScheduleRowView(
             if (checkable) {
                 Box(
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(48.dp)
                         .semantics(mergeDescendants = true) { contentDescription = toggleLabel }
                         .tap(enabled = !busy) { onToggle(item) },
                     contentAlignment = Alignment.Center,
@@ -1484,32 +1471,6 @@ private fun ScheduleRowView(
                         checked = done,
                         onCheckedChange = { onToggle(item) },
                         enabled = !busy,
-                    )
-                }
-            }
-            if (editable) {
-                RowActionIcon(
-                    onClick = { onEdit(item) },
-                    enabled = !busy,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Edit,
-                        contentDescription = "编辑",
-                        tint = palette.text2,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-            if (deletable) {
-                RowActionIcon(
-                    onClick = { onDelete(item) },
-                    enabled = !busy,
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Delete,
-                        contentDescription = "删除",
-                        tint = if (palette.isDark) palette.danger else Color(0xFFB96058),
-                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
@@ -1567,59 +1528,25 @@ private fun ScheduleRowView(
         }
 
         if (narrow) {
-            Column(
+            Row(
                 modifier = rowModifier,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    SchedBadge(badgeText, badgeKind)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        text = item.time?.takeIf { it.isNotBlank() } ?: "全天",
-                        color = brandHover(palette),
-                        fontSize = 13.sp,
-                        maxLines = 1,
-                        modifier = Modifier.widthIn(min = 40.dp),
-                    )
-                    Text(
-                        text = item.title,
-                        color = palette.text,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
+                        text = item.title, color = palette.text, fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textDecoration = if (done) TextDecoration.LineThrough else null,
-                        modifier = Modifier.weight(1f),
                     )
-                    if (hint.isNotBlank()) {
-                        Text(
-                            text = hint,
-                            color = palette.text2,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 84.dp),
-                        )
-                    }
+                    Text(
+                        listOf(item.time?.ifBlank { "全天" } ?: "全天", badgeText, hint, doneTag)
+                            .filter { it.isNotBlank() }.joinToString(" · "),
+                        color = palette.text2, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                if (hasActions || doneTag.isNotBlank()) Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (doneTag.isNotBlank()) {
-                        Text(
-                            text = doneTag,
-                            color = brandHover(palette),
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                        )
-                    }
-                    Spacer(Modifier.weight(1f))
-                    actions()
-                }
+                if (hasActions) actions()
             }
         } else {
             Row(
@@ -1672,30 +1599,17 @@ private fun ScheduleRowView(
 // 当日详情
 // ---------------------------------------------------------------------------
 
-private data class DayNote(
-    val label: String,
-    val title: String,
-    val kind: String,
-)
-
-private fun buildDayNotes(info: CalendarDayDto?): List<DayNote> {
-    if (info == null) return emptyList()
-    val rows = mutableListOf<DayNote>()
-    val seen = mutableSetOf<String>()
-    fun push(label: String, rawTitle: String?, workday: Boolean) {
-        val name = rawTitle.orEmpty()
-        if (name.isBlank() || !seen.add(name)) return
-        rows.add(DayNote(label = label, title = name, kind = if (workday) "workday" else "festival"))
+private fun dayCalendarSummary(info: CalendarDayDto?): String = buildList {
+    if (info == null) return@buildList
+    val lunar = info.lunarMonthText.orEmpty() + info.lunarText.orEmpty()
+    if (lunar.isNotEmpty()) add("农历$lunar")
+    addAll(info.festivals.orEmpty())
+    info.term?.let { add(it) }
+    info.holiday?.let {
+        add(it.name.orEmpty())
+        add(if (it.type == "HOLIDAY") "休息" else "补班")
     }
-    info.festivals.orEmpty().forEach { name -> push("节日", name, false) }
-    push("节气", info.term, false)
-    val holiday = info.holiday
-    if (holiday != null) {
-        val rest = holiday.type == "HOLIDAY"
-        push(if (rest) "节日" else "上班", holiday.name, !rest)
-    }
-    return rows
-}
+}.filter { it.isNotBlank() }.distinct().joinToString(" · ")
 
 @Composable
 private fun DayPanel(
@@ -1711,14 +1625,12 @@ private fun DayPanel(
     onDelete: (SchedItem) -> Unit,
     onToggle: (SchedItem) -> Unit,
     onLogin: () -> Unit,
+    onAlmanac: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    val notes = buildDayNotes(info)
-    val lunarText = if (info != null) {
-        "农历" + info.lunarMonthText.orEmpty() + info.lunarText.orEmpty()
-    } else {
-        ""
-    }
+    val notes = dayCalendarSummary(info)
+    val (records, planned) = items.partition { it.kind == "RECORD" }
+    var showRecords by remember(date, loggedIn) { mutableStateOf(false) }
     ScheduleCard(
         modifier = modifier,
         padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
@@ -1733,16 +1645,14 @@ private fun DayPanel(
                 color = palette.text,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
             )
-            if (lunarText.isNotBlank()) {
-                Text(
-                    text = lunarText,
-                    color = palette.text2,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+            if (date in AlmanacLogic.MIN_DATE..AlmanacLogic.MAX_DATE) {
+                WebButton(text = "老黄历", onClick = onAlmanac)
             }
+        }
+        if (notes.isNotEmpty()) {
+            Text(notes, color = palette.text2, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
         }
         Spacer(Modifier.height(14.dp))
         if (!loggedIn) {
@@ -1768,9 +1678,9 @@ private fun DayPanel(
                 )
             }
         }
-        if (items.isNotEmpty() || notes.isNotEmpty()) {
+        if (planned.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items.forEach { item ->
+                planned.forEach { item ->
                     ScheduleRowView(
                         item = item,
                         canEdit = loggedIn,
@@ -1782,28 +1692,6 @@ private fun DayPanel(
                         onToggle = onToggle,
                     )
                 }
-                notes.forEach { note ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(palette.card)
-                            .border(1.dp, palette.border, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 12.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        SchedBadge(note.label, note.kind)
-                        Text(
-                            text = note.title,
-                            color = palette.text,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
             }
         } else if (loggedIn) {
             Text(
@@ -1812,6 +1700,27 @@ private fun DayPanel(
                 fontSize = 13.sp,
                 modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp, bottom = 8.dp),
             )
+        }
+        if (loggedIn && records.isNotEmpty()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                    .clip(RoundedCornerShape(10.dp)).background(palette.leafWash)
+                    .tap { showRecords = !showRecords }.padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "个人记录 · ${records.size} 笔", modifier = Modifier.weight(1f),
+                    fontSize = 13.sp, fontWeight = FontWeight.Medium, color = palette.leafInk,
+                )
+                Text(if (showRecords) "收起" else "仅自己可见 · 展开", fontSize = 12.sp, color = palette.text2)
+            }
+            if (showRecords) records.asReversed().forEach { record ->
+                Spacer(Modifier.height(6.dp))
+                ScheduleRowView(
+                    item = record, canEdit = true, busy = busy, narrow = narrow,
+                    onOpen = onOpen, onEdit = onEdit, onDelete = onDelete, onToggle = onToggle,
+                )
+            }
         }
     }
 }
@@ -1947,8 +1856,16 @@ private fun UndatedCard(
         modifier = modifier,
         padding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
     ) {
-        SectionLabel("待安排（${items.size}）")
-        Spacer(Modifier.height(16.dp))
+        var expanded by remember { mutableStateOf(false) }
+        Row(
+            Modifier.fillMaxWidth().tap { expanded = !expanded }.heightIn(min = 40.dp),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionLabel("待安排（${items.size}）")
+            Text(if (expanded) "收起" else "展开", color = palette.leafInk, fontSize = 13.sp)
+        }
+        if (!expanded) return@ScheduleCard
+        Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items.forEach { item ->
                 val shape = RoundedCornerShape(10.dp)
@@ -2199,6 +2116,8 @@ fun ScheduleScreen(
     }
     var filter by remember(routeFilter) { mutableStateOf(routeFilter ?: FILTER_RECENT) }
     var selectedDate by remember(routeDate) { mutableStateOf(routeDate ?: today) }
+    var weekOnly by remember { mutableStateOf(false) }
+    var showAlmanac by remember { mutableStateOf(false) }
     var cursor by remember(routeDate) { mutableStateOf(YearMonth.from(LocalDate.parse(selectedDate))) }
     var focusId by remember(initialFocus, routeFilter) {
         mutableStateOf(initialFocus?.takeIf { routeFilter != null && initialTab == "plan" })
@@ -2246,6 +2165,7 @@ fun ScheduleScreen(
     var detailKind by remember { mutableStateOf("PLAN") }
     var detailId by remember { mutableStateOf<Long?>(null) }
     var quickVisible by remember { mutableStateOf(false) }
+    var quickDate by remember { mutableStateOf(today) }
     var quickTab by remember { mutableStateOf("record") }
     var quickItemKey by remember { mutableStateOf("") }
     var quickItemName by remember { mutableStateOf("") }
@@ -2298,7 +2218,8 @@ fun ScheduleScreen(
     val listGroups = remember(visibleListDays, filter) {
         buildList(visibleListDays, filter)
     }
-    val showUndated = loggedIn && undated.isNotEmpty()
+    val showUndated = view == VIEW_LIST && loggedIn && undated.isNotEmpty() &&
+        (filter == FILTER_RECENT || filter == "PLAN")
     val hasData = if (view == VIEW_CALENDAR) {
         calendarDays.isNotEmpty() || eventsDays.isNotEmpty()
     } else {
@@ -2323,18 +2244,13 @@ fun ScheduleScreen(
 
     // ---- 交互 ----
     fun selectDate(date: String) {
+        if (!isDateString(date)) return
         selectedDate = date
-        val target = runCatching { YearMonth.from(LocalDate.parse(date)) }.getOrNull()
-        if (target != null && target != cursor) cursor = target
+        cursor = YearMonth.from(LocalDate.parse(date))
     }
 
     fun changeMonth(delta: Int) {
-        val next = cursor.plusMonths(delta.toLong())
-        cursor = next
-        val selectedMonth = runCatching { YearMonth.from(LocalDate.parse(selectedDate)) }.getOrNull()
-        if (selectedMonth != next) {
-            selectedDate = next.atDay(1).toString()
-        }
+        selectDate(LocalDate.parse(selectedDate).plusMonths(delta.toLong()).toString())
     }
 
     fun openCreate(date: String) {
@@ -2343,8 +2259,12 @@ fun ScheduleScreen(
         editorVisible = true
     }
 
-    fun openQuickRecord(tab: String = "record", itemKey: String = "", itemName: String = "") {
-        if (!loggedIn) return
+    fun openQuickRecord(
+        tab: String = "record", itemKey: String = "", itemName: String = "",
+        anchor: String = if (view == VIEW_LIST) today else selectedDate,
+    ) {
+        if (!loggedIn || !canLogDay(anchor, today)) return
+        quickDate = anchor
         quickTab = tab
         quickItemKey = itemKey
         quickItemName = itemName
@@ -2412,7 +2332,7 @@ fun ScheduleScreen(
     fun openDetail(item: SchedItem) {
         when {
             item.kind == "RECORD" -> {
-                openQuickRecord("report", item.itemKey.orEmpty(), item.title)
+                openQuickRecord("report", item.itemKey.orEmpty(), item.title, item.date ?: selectedDate)
             }
             isReadOnlySource(item) -> {
                 val link = item.link
@@ -2706,7 +2626,7 @@ fun ScheduleScreen(
             loggedIn = loggedIn,
             loading = loading,
             phone = device.isPhone,
-            selectedDate = selectedDate,
+            selectedDate = if (view == VIEW_LIST) today else selectedDate,
             sourcePrefs = sourcePrefs,
             onViewChange = { view = it },
             onFilterChange = {
@@ -2734,6 +2654,8 @@ fun ScheduleScreen(
             selectedDate = selectedDate,
             today = today,
             compact = compactCal,
+            weekOnly = weekOnly,
+            onToggleWeek = { weekOnly = !weekOnly },
             onSelectDate = ::selectDate,
             onChangeMonth = ::changeMonth,
         )
@@ -2747,7 +2669,8 @@ fun ScheduleScreen(
             items = dayItems,
             loggedIn = loggedIn,
             busy = busyKey != null,
-            narrow = narrowRow,
+            narrow = narrowRow || wide,
+            onAlmanac = { showAlmanac = true },
             onOpen = ::openDetail,
             onEdit = ::openEdit,
             onDelete = ::requestDelete,
@@ -2818,10 +2741,8 @@ fun ScheduleScreen(
                     calendarSlot()
                     daySlot(Modifier.padding(top = 12.dp))
                 } else {
+                    if (showUndated) undatedSlot(Modifier.padding(bottom = 12.dp))
                     listSlot()
-                }
-                if (showUndated) {
-                    undatedSlot(Modifier.padding(top = 12.dp))
                 }
             }
         }
@@ -2869,7 +2790,7 @@ fun ScheduleScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(pageScroll)
-                        .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp),
+                        .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 16.dp + ChatNavState.actionInset),
                 ) {
                     toolbar()
                     narrowBody()
@@ -2959,9 +2880,6 @@ fun ScheduleScreen(
                                             .verticalScroll(rightScroll),
                                     ) {
                                         daySlot(Modifier)
-                                        if (showUndated) {
-                                            undatedSlot(Modifier.padding(top = 12.dp))
-                                        }
                                     }
                                 }
                             } else {
@@ -2973,9 +2891,6 @@ fun ScheduleScreen(
                                 ) {
                                     calendarSlot()
                                     daySlot(Modifier.padding(top = 12.dp))
-                                    if (showUndated) {
-                                        undatedSlot(Modifier.padding(top = 12.dp))
-                                    }
                                 }
                             }
                         } else {
@@ -2985,10 +2900,8 @@ fun ScheduleScreen(
                                     .weight(1f)
                                     .verticalScroll(pageScroll),
                             ) {
+                                if (showUndated) undatedSlot(Modifier.padding(bottom = 12.dp))
                                 listSlot()
-                                if (showUndated) {
-                                    undatedSlot(Modifier.padding(top = 12.dp))
-                                }
                             }
                         }
                     }
@@ -3035,8 +2948,20 @@ fun ScheduleScreen(
         )
     }
 
-    if (quickVisible) {
+    if (showAlmanac) {
+        AlmanacDayDialog(
+            initialDate = selectedDate,
+            onDismiss = { showAlmanac = false },
+            onSelect = { date ->
+                selectDate(date)
+                showAlmanac = false
+            },
+        )
+    }
+
+    if (quickVisible && loggedIn) {
         QuickRecordDialog(
+            initialDate = quickDate,
             initialTab = quickTab,
             initialItemKey = quickItemKey,
             initialItemName = quickItemName,

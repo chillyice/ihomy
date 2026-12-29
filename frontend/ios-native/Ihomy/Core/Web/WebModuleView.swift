@@ -12,6 +12,7 @@ struct WebModuleView: View {
     let title: String
     var query: [URLQueryItem] = []
     var onCloseCall: (() -> Void)? = nil
+    var onOfficeDraft: ((String) -> Bool)? = nil
 
     @StateObject private var model = WebContainerModel()
     @State private var confirmingImportClose = false
@@ -197,6 +198,7 @@ struct WebModuleView: View {
                 model.errorMessage = "页面地址无效"
                 return
             }
+            model.officeDraft = onOfficeDraft
             model.callPage = onCloseCall != nil && path == "/chat" && !env.session.isReview
             await model.start(url: url, session: env.session, theme: env.theme)
         }
@@ -303,6 +305,23 @@ private final class HostSessionHandler: NSObject, WKScriptMessageHandlerWithRepl
                       session.familyScopeKey == self.scope else { return false }
                 return true
             }, reply: replyHandler)
+            return
+        }
+        if action == "officeDraft" || action == "officeExport" {
+            guard source.window != nil, let current = source.url, Self.trusted(current),
+                  current.path == "/tools/ai-playground", let deliver = owner.officeDraft,
+                  URLComponents(url: current, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "office", value: "1")) == true else {
+                replyHandler(["handled": false], nil)
+                return
+            }
+            if action == "officeDraft", let text = request["text"] as? String, (1...8000).contains(text.utf16.count) {
+                replyHandler(["handled": deliver(text)], nil)
+            } else if action == "officeExport", let ext = request["ext"] as? String,
+                      ["docx","xlsx","png","txt","md","csv","pdf"].contains(ext),
+                      let payload = request["data"] as? String, payload.utf8.count <= 12_000_000,
+                      let file = Data(base64Encoded: payload), !file.isEmpty {
+                replyHandler(["handled": owner.exportOffice(file, ext: ext)], nil)
+            } else { replyHandler(["handled": false], nil) }
             return
         }
         if action == "mealDevice" || action == "mealAlerts" {
@@ -445,6 +464,20 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         watchdog = nil
     }
     private var pickerDelegate: DocumentPickerDelegate?
+    var officeDraft: ((String) -> Bool)?
+    func exportOffice(_ data: Data, ext: String) -> Bool {
+        guard let presenter = topViewController() else { return false }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("ihomy-" + UUID().uuidString).appendingPathExtension(ext)
+        do {
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
+            sheet.completionWithItemsHandler = { _, _, _, _ in try? FileManager.default.removeItem(at: url) }
+            sheet.popoverPresentationController?.sourceView = presenter.view
+            sheet.popoverPresentationController?.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+            presenter.present(sheet, animated: true)
+            return true
+        } catch { return false }
+    }
 
     func start(url: URL, session: SessionStore, theme: ThemeStore, recovering: Bool = false) async {
         guard HostSessionHandler.trusted(url) else {
@@ -481,7 +514,14 @@ final class WebContainerModel: NSObject, ObservableObject, WKNavigationDelegate,
         // 只标识需要宿主会话，凭证仍通过同源主框架消息通道传递。
         configuration.applicationNameForUserAgent = [configuration.applicationNameForUserAgent, "IhomyHost/1"]
             .compactMap { $0 }.joined(separator: " ")
-        configuration.websiteDataStore = .nonPersistent()
+        if officeDraft != nil && url.path == "/tools/ai-playground" {
+            let key = "ihomy.office.webstore." + session.familyScopeKey
+            let identifier = UserDefaults.standard.string(forKey: key).flatMap { UUID(uuidString: $0) } ?? UUID()
+            UserDefaults.standard.set(identifier.uuidString, forKey: key)
+            configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: identifier)
+        } else {
+            configuration.websiteDataStore = .nonPersistent()
+        }
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []

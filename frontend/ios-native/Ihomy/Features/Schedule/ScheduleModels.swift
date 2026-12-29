@@ -470,11 +470,15 @@ struct ScheduleRecordItem: Decodable, Identifiable {
     let itemKey: String
     let itemName: String
     let recordedAt: String
+    let created: Bool?
+
+    var canUndo: Bool { created == true }
 }
 
 struct ScheduleRecordRequest: Encodable {
     let itemKey: String
     let itemName: String
+    var recordedAt: String? = nil
 }
 
 struct ScheduleRecordUpdateRequest: Encodable {
@@ -677,11 +681,16 @@ struct ScheduleQuickTarget: Identifiable, Hashable {
     var initialTab: String = "today"
     var itemKey: String?
     var itemName: String?
+    var date: String = ScheduleLogic.todayString()
+    var recordID: Int64?
 
     var id: String { uid }
 
-    static func record() -> ScheduleQuickTarget { ScheduleQuickTarget(initialTab: "today") }
-    static func report(itemKey: String?, itemName: String?) -> ScheduleQuickTarget {
-        ScheduleQuickTarget(initialTab: "report", itemKey: itemKey, itemName: itemName)
+    static func record(date: String = ScheduleLogic.todayString()) -> ScheduleQuickTarget {
+        ScheduleQuickTarget(initialTab: "record", date: date)
+    }
+
+    static func report(itemKey: String?, itemName: String?, date: String, recordID: Int64?) -> ScheduleQuickTarget {
+        ScheduleQuickTarget(initialTab: "report", itemKey: itemKey, itemName: itemName, date: date, recordID: recordID)
     }
 }

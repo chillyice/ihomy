@@ -77,9 +77,17 @@ internal fun SettingsAiPanel() {
     var formSecretKey by remember { mutableStateOf("") }
     var formModel by remember { mutableStateOf("") }
     var formTimeout by remember { mutableStateOf("") }
+    var chatRounds by remember { mutableStateOf("") }
+    var chatMaxTokens by remember { mutableStateOf("") }
+    var chatTemperature by remember { mutableStateOf("") }
+    var chatProtocol by remember { mutableStateOf("CHAT") }
+    var chatThinking by remember { mutableStateOf("DEFAULT") }
+    var chatEffort by remember { mutableStateOf("MEDIUM") }
     var apiKeySet by remember { mutableStateOf(false) }
     var secretKeySet by remember { mutableStateOf(false) }
     var savingModel by remember { mutableStateOf(false) }
+    var probeTarget by remember { mutableStateOf<JsonObject?>(null) }
+    var probing by remember { mutableStateOf(false) }
     var deleteTarget by remember { mutableStateOf<JsonObject?>(null) }
 
     fun load() {
@@ -110,6 +118,12 @@ internal fun SettingsAiPanel() {
         formBaseUrl = row?.string("baseUrl") ?: ""
         formModel = row?.string("model") ?: ""
         formTimeout = row?.longOrNull("timeoutMs")?.toString() ?: ""
+        chatRounds = row?.string("chatRounds") ?: ""
+        chatMaxTokens = row?.string("chatMaxTokens") ?: ""
+        chatTemperature = row?.string("chatTemperature") ?: ""
+        chatProtocol = row?.string("chatProtocol") ?: "CHAT"
+        chatThinking = row?.string("chatThinking") ?: "DEFAULT"
+        chatEffort = row?.string("chatEffort") ?: "MEDIUM"
         formApiKey = ""
         formSecretKey = ""
         apiKeySet = row?.bool("apiKeySet") == true
@@ -134,6 +148,12 @@ internal fun SettingsAiPanel() {
                     put("baseUrl", baseUrl)
                     put("model", formModel)
                     put("timeoutMs", formTimeout.trim())
+                    put("chatRounds", chatRounds.trim())
+                    put("chatMaxTokens", chatMaxTokens.trim())
+                    put("chatTemperature", chatTemperature.trim())
+                    put("chatProtocol", chatProtocol)
+                    put("chatThinking", chatThinking)
+                    put("chatEffort", chatEffort)
                     if (formApiKey.isNotBlank()) put("apiKey", formApiKey)
                     if (formSecretKey.isNotBlank()) put("secretKey", formSecretKey)
                 }
@@ -253,7 +273,7 @@ internal fun SettingsAiPanel() {
                     "模型名称" to 1.2f,
                     "类型" to 1.1f,
                     "模型标识" to 1.2f,
-                    "服务地址(OpenAI 兼容,不含路径)" to 1.4f,
+                    "服务地址" to 1.4f,
                     "操作" to 0.8f,
                 ),
                 rowCount = models.size,
@@ -278,6 +298,11 @@ internal fun SettingsAiPanel() {
                         BoxIconButton(glyph = EpGlyph.Delete, danger = true, onClick = { deleteTarget = m })
                     }
                 }
+            }
+            models.filter { it.string("type") == "LLM" }.forEach { m ->
+                EpButton(text = (if (probing) "测试中 · " else "测试连接 · ") + m.string("name").orEmpty(), onClick = {
+                    if (!probing) probeTarget = m
+                }, kind = EpButtonKind.Primary, plain = true, small = true)
             }
         }
 
@@ -362,7 +387,7 @@ internal fun SettingsAiPanel() {
                 }
             }
             val baidu = formType == "ASR" && formProvider == "BAIDU"
-            EpField(label = if (baidu) "识别接口地址(百度 server_api)" else "服务地址(OpenAI 兼容,不含路径)") {
+            EpField(label = if (baidu) "识别接口地址(百度 server_api)" else "服务地址（含版本号，如 /v1）") {
                 EpInput(
                     value = formBaseUrl,
                     onValueChange = { formBaseUrl = it },
@@ -394,6 +419,29 @@ internal fun SettingsAiPanel() {
                     placeholder = if (baidu) "dev_pid 如 1537(普通话)" else "如 deepseek-chat",
                 )
             }
+            if (formType == "LLM") {
+                EpField(label = "聊天协议") {
+                    SettingsSelect(value = chatProtocol, options = listOf("CHAT" to "OpenAI Chat Completions", "RESPONSES" to "OpenAI Responses", "ANTHROPIC" to "Anthropic Messages", "QWEN" to "Qwen / vLLM", "DEEPSEEK" to "DeepSeek"),
+                        onSelect = { chatProtocol = it }, modifier = Modifier.fillMaxWidth())
+                }
+                EpField(label = "思考模式") {
+                    SettingsSelect(value = chatThinking, options = listOf("DEFAULT" to "跟随模型", "OFF" to "关闭", "ON" to "开启"),
+                        onSelect = { chatThinking = it }, modifier = Modifier.fillMaxWidth())
+                }
+                if (chatThinking == "ON" && chatProtocol !in listOf("QWEN", "DEEPSEEK")) EpField(label = "推理等级") {
+                    SettingsSelect(value = chatEffort, options = listOf("LOW" to "低", "MEDIUM" to "中", "HIGH" to "高"),
+                        onSelect = { chatEffort = it }, modifier = Modifier.fillMaxWidth())
+                }
+                EpField(label = "聊天历史轮数（默认 6）") {
+                    EpInput(value = chatRounds, onValueChange = { chatRounds = it.filter(Char::isDigit) }, placeholder = "0–12，留空用默认值")
+                }
+                EpField(label = "聊天最大输出 Token") {
+                    EpInput(value = chatMaxTokens, onValueChange = { chatMaxTokens = it.filter(Char::isDigit) }, placeholder = "1–32768，留空用默认值")
+                }
+                EpField(label = "聊天温度（0–2）") {
+                    EpInput(value = chatTemperature, onValueChange = { chatTemperature = it.replace(',', '.') }, placeholder = "0–2，留空用默认值")
+                }
+            }
             EpField(label = "调用超时(毫秒)") {
                 EpInput(
                     value = formTimeout,
@@ -402,6 +450,28 @@ internal fun SettingsAiPanel() {
                 )
             }
         }
+    }
+
+    probeTarget?.let { m ->
+        EpConfirmDialog(
+            title = "测试连接",
+            message = "使用已保存的 ${m.string("name")} 发送一条简短请求，可能产生费用。不会发送聊天记录。",
+            onDismiss = { probeTarget = null },
+            onConfirm = {
+                probeTarget = null
+                probing = true
+                scope.launch {
+                    try {
+                        val result = env.api.post<JsonObject, JsonElement>("/ai/models/${m.long("id")}/probe", buildJsonObject {})
+                        context.toast("连接成功 · ${result.long("elapsedMs")} ms")
+                    } catch (e: Exception) {
+                        context.toast((e as? ApiError)?.userMessage ?: "连接测试失败")
+                    } finally {
+                        probing = false
+                    }
+                }
+            },
+        )
     }
 
     deleteTarget?.let { m ->

@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +38,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,14 +104,15 @@ fun PickerField(
     val shape = RoundedCornerShape(10.dp)
     val inputBg = palette.card
     val borderColor = palette.border
+    val focus = LocalFocusManager.current
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 38.dp)
+            .heightIn(min = 46.dp)
             .clip(shape)
             .background(inputBg, shape)
             .border(1.dp, borderColor, shape)
-            .epClickable(onClick = onClick)
+            .epClickable { focus.clearFocus(); onClick() }
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -111,7 +120,7 @@ fun PickerField(
             text = value.ifBlank { placeholder },
             color = if (value.isBlank()) palette.text3 else palette.text,
             fontSize = 14.sp,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -153,44 +162,36 @@ fun ChoiceDialog(
                 EpInput(query, { query = it }, placeholder = "输入名称筛选", clearable = true)
                 if (filtered.isEmpty()) PlanNote("没有匹配项")
             }
-            if (allowClear) {
-                val active = selected == null
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (active) palette.leafWash else Color.Transparent)
-                        .epClickable { onSelect(null); onDismiss() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = clearLabel,
-                        color = if (active) palette.leafInk else palette.text2,
-                        fontSize = 14.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    )
-                }
-            }
-            filtered.forEach { (key, label) ->
-                val active = key == selected
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (active) palette.leafWash else Color.Transparent)
-                        .epClickable { onSelect(key); onDismiss() }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = label,
-                        color = if (active) palette.leafInk else palette.text,
-                        fontSize = 14.sp,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (active) Text(text = "✓", color = palette.leafInk, fontSize = 14.sp)
+            // 长列表单独滚动，换筛选词时从头显示，避免软键盘和列表挤走筛选框。
+            val density = LocalDensity.current
+            val keyboard = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+            val viewport = LocalConfiguration.current.screenHeightDp.dp - keyboard
+            val listHeight = (viewport * .82f - 164.dp).coerceIn(108.dp, 520.dp)
+            val choices = if (allowClear) listOf(null to clearLabel) + filtered else filtered
+            key(query.trim()) {
+                LazyColumn(Modifier.fillMaxWidth().heightIn(max = listHeight)) {
+                    items(choices) { (id, label) ->
+                        val active = id == selected
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) palette.leafWash else Color.Transparent)
+                                .epClickable { onSelect(id); onDismiss() }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (active) palette.leafInk else palette.text,
+                                fontSize = 14.sp,
+                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                modifier = Modifier.weight(1f),
+                            )
+                            if (active) Text(text = "✓", color = palette.leafInk, fontSize = 14.sp)
+                        }
+                    }
                 }
             }
             if (options.isEmpty() && !allowClear) {
@@ -827,6 +828,7 @@ fun ItemFormDialog(
             )
         },
     ) {
+        val focus = LocalFocusManager.current
         EpField("物品名") {
             EpInput(value = name, onValueChange = { name = it.take(100) }, placeholder = "如：工具箱")
         }
@@ -850,7 +852,7 @@ fun ItemFormDialog(
             !canPin -> PlanNote("可先填写文字，绘制房间并摆好家具后再标点。")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (canPin) EpButton(if (source == "MANUAL") "调整标点" else "图上标点", { showPin = true })
+            if (canPin) EpButton(if (source == "MANUAL") "调整标点" else "图上标点", { focus.clearFocus(); showPin = true })
             if (pin != null) EpButton("清除标点", { pin = null; source = "NONE"; cleared = true })
         }
         EpField("可见范围") {

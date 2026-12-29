@@ -5,22 +5,18 @@ import SwiftUI
 /// - 暖居每组包一张纸卡(14/10/16 内边距 + 卡底/边线 + 圆角 14),其余主题直接铺在纸面上;
 /// - 四列宫格,图标 52×52、圆角 14、品牌色 8%/12% 底,标题 12pt 单行。
 struct MobileMoreGridView: View {
+    var onSelection: (() -> Void)? = nil
     @Environment(AppEnvironment.self) private var env
     @Environment(MobileScrollCoordinator.self) private var scrollCoordinator
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: 4)
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var groups: [MobileNavGroup] {
-        let userId = env.session.user?.id
-        return MobileNavigation.buildNavGroups(
-            modules: env.mobileTabs.modules,
-            hasOps: env.session.isOps || env.session.isOwner,
-            child: WarmFeatureGateVisibility.displayMode(userId: userId) == "child",
-            isVisible: { code in
-                WarmFeatureGateVisibility.isVisible(featureId: code, userId: userId)
-            }
-        )
+    private var columns: [GridItem] {
+        let count = typeSize.isAccessibilitySize ? 2 : 4
+        return Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: count)
     }
+
+    private var groups: [MobileNavGroup] { visibleModuleGroups(env) }
 
     var body: some View {
         let palette = env.theme.palette
@@ -68,7 +64,7 @@ struct MobileMoreGridView: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(group.label)
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(isDark ? Color(hex: 0xE8DCC8).opacity(0.5) : palette.textSecondary)
+                .foregroundStyle(palette.textSecondary)
                 .padding(.leading, 4)
                 .padding(.bottom, 12)
 
@@ -96,6 +92,7 @@ struct MobileMoreGridView: View {
 
     private func itemCell(_ item: MobileNavItem, palette: ThemePalette, isDark: Bool) -> some View {
         Button {
+            onSelection?()
             env.router.pushMobile(MobileNavigation.route(forPath: item.path))
         } label: {
             VStack(spacing: 6) {
@@ -107,9 +104,9 @@ struct MobileMoreGridView: View {
                 .frame(width: 52, height: 52)
 
                 Text(item.title)
-                    .font(.system(size: 12))
+                    .font(.caption)
                     .foregroundStyle(isDark ? Color(hex: 0xE8DCC8) : palette.text)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity)
@@ -121,6 +118,83 @@ struct MobileMoreGridView: View {
 }
 
 /// 宫格图标:52×52 圆角 14,浅色 8% 品牌底 / 深色 12%,按压单独缩到 0.92。
+// 功能检索沿用全部功能的家庭身份、儿童模式和设备开关。
+@MainActor
+private func visibleModuleGroups(_ env: AppEnvironment) -> [MobileNavGroup] {
+    let userId = env.session.user?.id
+    return MobileNavigation.buildNavGroups(
+        modules: env.mobileTabs.modules,
+        hasOps: env.session.isOps || env.session.isOwner,
+        child: WarmFeatureGateVisibility.displayMode(userId: userId) == "child",
+        isVisible: { code in WarmFeatureGateVisibility.isVisible(featureId: code, userId: userId) }
+    )
+}
+
+struct ModuleSearchButton: View {
+    @Environment(AppEnvironment.self) private var env
+    @State private var presented = false
+    @State private var query = ""
+
+    private var matches: [MobileNavItem] {
+        let keyword = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        return visibleModuleGroups(env).flatMap(\.items).filter { item in
+            keyword.isEmpty || item.title.localizedCaseInsensitiveContains(keyword) || item.code.localizedCaseInsensitiveContains(keyword)
+        }
+    }
+
+    var body: some View {
+        Button {
+            query = ""
+            presented = true
+        } label: {
+            Image(systemName: "magnifyingglass")
+                .font(.body.weight(.medium))
+                .foregroundStyle(env.theme.palette.text)
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("搜索功能")
+        .keyboardShortcut("k", modifiers: .command)
+        .sheet(isPresented: $presented) {
+            NavigationStack {
+                List(matches) { item in
+                    Button {
+                        presented = false
+                        let route = MobileNavigation.route(forPath: item.path)
+                        if env.layout.isMobileLayout {
+                            env.router.pushMobile(route)
+                        } else {
+                            env.router.desktopPath = [route]
+                        }
+                    } label: {
+                        Label(item.title, systemImage: MobileNavigation.iconSymbol(for: item.code))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .listRowBackground(env.theme.palette.card)
+                }
+                .overlay {
+                    if !query.isEmpty && matches.isEmpty { ContentUnavailableView.search(text: query) }
+                }
+                .scrollContentBackground(.hidden)
+                .ihomyPageBackground(env.theme.palette)
+                .navigationTitle("全部功能")
+                .navigationBarTitleDisplayMode(.inline)
+                .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索功能")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("关闭") { presented = false }
+                    }
+                }
+            }
+            .tint(env.theme.palette.brand)
+            .task { await env.mobileTabs.loadModules(env: env) }
+        }
+    }
+}
+
 private struct MobileMoreIcon: View {
     let symbol: String
     let palette: ThemePalette

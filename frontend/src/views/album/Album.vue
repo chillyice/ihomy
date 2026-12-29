@@ -3,7 +3,7 @@
   <div ref="root" class="page">
     <Breadcrumb :items="[{ label: t('album.title') }]" />
 
-    <PageToolbar>
+    <PageToolbar v-if="!narrowDetail">
       <template v-if="!selectMode">
         <div class="tb-left album-tb-left">
           <el-input
@@ -34,9 +34,17 @@
           </div>
         </div>
         <div class="tb-right">
-          <template v-if="!isMobile">
+          <template v-if="!compactToolbar">
             <div v-if="!wideList" class="view-toggle">
-              <button class="vt-btn" :class="{ active: viewMode === 'grid' }" :title="t('common.viewGrid')" @click="viewMode = 'grid'">
+              <button
+                type="button"
+                class="vt-btn"
+                :class="{ active: viewMode === 'grid' }"
+                :aria-pressed="viewMode === 'grid'"
+                :aria-label="t('common.viewGrid')"
+                :title="t('common.viewGrid')"
+                @click="viewMode = 'grid'"
+              >
                 <svg viewBox="0 0 16 16" width="14" height="14">
                   <rect x="1.5" y="1.5" width="5" height="5" rx="1" fill="currentColor" />
                   <rect x="9.5" y="1.5" width="5" height="5" rx="1" fill="currentColor" />
@@ -44,7 +52,15 @@
                   <rect x="9.5" y="9.5" width="5" height="5" rx="1" fill="currentColor" />
                 </svg>
               </button>
-              <button class="vt-btn" :class="{ active: viewMode === 'list' }" :title="t('common.viewList')" @click="viewMode = 'list'">
+              <button
+                type="button"
+                class="vt-btn"
+                :class="{ active: viewMode === 'list' }"
+                :aria-pressed="viewMode === 'list'"
+                :aria-label="t('common.viewList')"
+                :title="t('common.viewList')"
+                @click="viewMode = 'list'"
+              >
                 <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
                   <path d="M2 4h12M2 8h12M2 12h12" />
                 </svg>
@@ -56,14 +72,16 @@
             <el-button v-if="backupAvailable" @click="openBackupSettings">{{ t('album.backupToolbar') }}</el-button>
           </template>
           <!-- 手机:其余动作收进「更多」,只留搜索 + 更多 + 新建,工具栏不再换行挤压 -->
-          <el-dropdown v-else trigger="click" @command="onMoreCommand">
+          <el-dropdown v-else-if="userStore.isLoggedIn || !wideList" trigger="click" @command="onMoreCommand">
             <el-button :aria-label="t('album.moreActions')"
               ><el-icon><MoreFilled /></el-icon
             ></el-button>
             <template #dropdown>
               <el-dropdown-menu>
-                <el-dropdown-item command="cascade">{{ t('cascade.title') }}</el-dropdown-item>
-                <el-dropdown-item v-if="topAlbums.length" command="select">{{ t('album.select') }}</el-dropdown-item>
+                <el-dropdown-item v-if="userStore.isLoggedIn" command="cascade">{{ t('cascade.title') }}</el-dropdown-item>
+                <el-dropdown-item v-if="userStore.isLoggedIn && topAlbums.length" command="select">{{
+                  t('album.select')
+                }}</el-dropdown-item>
                 <el-dropdown-item v-if="!wideList" command="toggleView">{{
                   viewMode === 'grid' ? t('common.viewList') : t('common.viewGrid')
                 }}</el-dropdown-item>
@@ -90,9 +108,9 @@
       <!-- 宽屏双栏(≥900px 且屏幕短边 ≥600dp,判定只在 useDevice):
            左栏紧凑相册行只负责选择,右栏渲详情(受控 id,不走路由);两列各自滚。
            多选是纯选择场景,退回整宽卡片网格(保留 pick-badge 交互)。 -->
-      <div v-if="wideList" ref="wideEl" class="wide-cols album-wide" :style="colStyle">
-        <div class="wide-col album-pane">
-          <div v-if="topAlbums.length" class="album-pane-list">
+      <div v-if="showPanel" ref="wideEl" class="wide-cols album-wide" :class="{ single: narrowDetail }" :style="colStyle">
+        <div v-show="wideList" ref="listPane" class="wide-col album-pane">
+          <div v-if="topAlbums.length" class="album-pane-list" @keydown="moveListFocus($event, '.album-pane-row')">
             <div
               v-a11y-click
               v-for="a in topAlbums"
@@ -122,25 +140,30 @@
           />
         </div>
         <div class="wide-col album-detail-pane">
+          <button v-if="narrowDetail" type="button" class="back-to-list" @click="clearActive">
+            <el-icon><ArrowLeft /></el-icon>{{ t('album.familyTitle') }}
+          </button>
           <AlbumDetail v-if="activeAlbumId" :album-id="activeAlbumId" inline @open-album="selectAlbum" @close="clearActive">
             <template #actions>
-              <template v-if="activeAlbum && canManage(activeAlbum)">
-                <el-tooltip :content="t('common.edit')" placement="top" :show-after="300">
-                  <el-button size="small" text @click="openEditor(activeAlbum)">
-                    <el-icon><Edit /></el-icon>
+              <span v-if="wideList || (activeAlbum && canManage(activeAlbum))" class="album-panel-actions">
+                <template v-if="activeAlbum && canManage(activeAlbum)">
+                  <el-tooltip :trigger-keys="[]" :content="t('common.edit')" placement="top" :show-after="300">
+                    <el-button size="small" text :aria-label="t('common.edit')" @click="openEditor(activeAlbum)">
+                      <el-icon><Edit /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                  <el-tooltip :trigger-keys="[]" :content="t('common.delete')" placement="top" :show-after="300">
+                    <el-button size="small" text type="danger" :aria-label="t('common.delete')" @click="onDel(activeAlbum)">
+                      <el-icon><Delete /></el-icon>
+                    </el-button>
+                  </el-tooltip>
+                </template>
+                <el-tooltip :trigger-keys="[]" v-if="wideList" :content="t('common.close')" placement="top" :show-after="300">
+                  <el-button size="small" text :aria-label="t('common.close')" @click="clearActive">
+                    <el-icon><Close /></el-icon>
                   </el-button>
                 </el-tooltip>
-                <el-tooltip :content="t('common.delete')" placement="top" :show-after="300">
-                  <el-button size="small" text type="danger" @click="onDel(activeAlbum)">
-                    <el-icon><Delete /></el-icon>
-                  </el-button>
-                </el-tooltip>
-              </template>
-              <el-tooltip :content="t('common.close')" placement="top" :show-after="300">
-                <el-button size="small" text :aria-label="t('common.close')" @click="clearActive">
-                  <el-icon><Close /></el-icon>
-                </el-button>
-              </el-tooltip>
+              </span>
             </template>
           </AlbumDetail>
           <div v-else class="card pane-empty">{{ t('album.pickAlbumHint') }}</div>
@@ -148,7 +171,7 @@
       </div>
 
       <template v-else>
-        <div v-if="topAlbums.length && viewMode === 'list'" class="resource-list">
+        <div v-if="topAlbums.length && viewMode === 'list'" class="resource-list" @keydown="moveListFocus($event, '.rl-row')">
           <div
             v-a11y-click
             v-for="a in topAlbums"
@@ -187,56 +210,56 @@
             <span v-if="!selectMode" class="rl-actions album-vis" :class="albumVis(a)">{{ visibilityLabel(t, albumVis(a)) }}</span>
           </div>
         </div>
-        <div v-else-if="topAlbums.length" class="album-grid">
-          <div
-            v-a11y-click
-            v-for="a in topAlbums"
-            :key="a.id"
-            class="album-card card"
-            :class="{ selected: selectMode && selectedIds.includes(a.id) }"
-            @click="onAlbumClick(a)"
-            @pointerdown="pressStart(a)"
-            @pointerup="cancelPress"
-            @pointercancel="cancelPress"
-            @pointerleave="cancelPress"
-            @contextmenu.prevent
-          >
-            <div class="album-cover-wrap">
-              <div class="album-cover">
-                <AlbumThumbnail :url="a.cover" :size="64" />
+        <div v-else-if="topAlbums.length" class="album-grid" @keydown="moveListFocus($event, '.album-entry', true)">
+          <div v-for="a in topAlbums" :key="a.id" class="album-card card" :class="{ selected: selectMode && selectedIds.includes(a.id) }">
+            <div
+              v-a11y-click
+              class="album-entry"
+              :aria-pressed="selectMode ? selectedIds.includes(a.id) : undefined"
+              @click="onAlbumClick(a)"
+              @pointerdown="pressStart(a)"
+              @pointerup="cancelPress"
+              @pointercancel="cancelPress"
+              @pointerleave="cancelPress"
+              @contextmenu.prevent
+            >
+              <div class="album-cover-wrap">
+                <div class="album-cover">
+                  <AlbumThumbnail :url="a.cover" :size="64" />
+                </div>
+                <span v-if="!selectMode" class="album-vis" :class="albumVis(a)">{{ visibilityLabel(t, albumVis(a)) }}</span>
+                <span v-if="a.sharedFrom" class="album-shared">{{ sharedFromText(a.sharedFrom) }}</span>
+                <span v-if="a.sourceDeviceName" class="album-source">
+                  <span class="status-dot" :class="a.syncStatus || 'OFFLINE'"></span>{{ a.sourceDeviceName }}
+                </span>
+                <span class="album-count">{{ t('album.photoCount', { n: a.totalPhotoCount ?? a.photoCount }) }}</span>
+                <span v-if="a.childCount" class="album-subcount">{{ t('album.subAlbumCount', { n: a.childCount }) }}</span>
+                <span v-if="selectMode" class="pick-badge" :class="{ on: selectedIds.includes(a.id) }">
+                  <svg viewBox="0 0 16 16" width="12" height="12">
+                    <path
+                      d="M3 8.5 L6.5 12 L13 4.5"
+                      fill="none"
+                      stroke="#fff"
+                      stroke-width="2.4"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                </span>
               </div>
-              <span v-if="!selectMode" class="album-vis" :class="albumVis(a)">{{ visibilityLabel(t, albumVis(a)) }}</span>
-              <span v-if="a.sharedFrom" class="album-shared">{{ sharedFromText(a.sharedFrom) }}</span>
-              <span v-if="a.sourceDeviceName" class="album-source">
-                <span class="status-dot" :class="a.syncStatus || 'OFFLINE'"></span>{{ a.sourceDeviceName }}
-              </span>
-              <span class="album-count">{{ t('album.photoCount', { n: a.totalPhotoCount ?? a.photoCount }) }}</span>
-              <span v-if="a.childCount" class="album-subcount">{{ t('album.subAlbumCount', { n: a.childCount }) }}</span>
-              <span v-if="selectMode" class="pick-badge" :class="{ on: selectedIds.includes(a.id) }">
-                <svg viewBox="0 0 16 16" width="12" height="12">
-                  <path
-                    d="M3 8.5 L6.5 12 L13 4.5"
-                    fill="none"
-                    stroke="#fff"
-                    stroke-width="2.4"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  />
-                </svg>
-              </span>
+              <div class="album-info" :data-ornament="selectMode ? null : ornaments?.get(a)">
+                <div class="album-name">{{ a.name }}</div>
+                <div class="album-meta">{{ formatDate(a.createdAt) }}</div>
+              </div>
             </div>
-            <div class="album-info" :data-ornament="selectMode ? null : ornaments?.get(a)">
-              <div class="album-name">{{ a.name }}</div>
-              <div class="album-meta">{{ formatDate(a.createdAt) }}</div>
-            </div>
-            <div v-if="!selectMode && canManage(a)" class="album-actions" @click.stop>
-              <el-tooltip :content="t('common.edit')" placement="top" :show-after="300">
-                <el-button size="small" text @click="openEditor(a)"
+            <div v-if="!selectMode && canManage(a)" class="album-actions">
+              <el-tooltip :trigger-keys="[]" :content="t('common.edit')" placement="top" :show-after="300">
+                <el-button size="small" text :aria-label="t('common.edit') + ' ' + a.name" @click="openEditor(a)"
                   ><el-icon><Edit /></el-icon
                 ></el-button>
               </el-tooltip>
-              <el-tooltip :content="t('common.delete')" placement="top" :show-after="300">
-                <el-button size="small" text type="danger" @click="onDel(a)"
+              <el-tooltip :trigger-keys="[]" :content="t('common.delete')" placement="top" :show-after="300">
+                <el-button size="small" text type="danger" :aria-label="t('common.delete') + ' ' + a.name" @click="onDel(a)"
                   ><el-icon><Delete /></el-icon
                 ></el-button>
               </el-tooltip>
@@ -292,13 +315,15 @@ import { useWideCols } from '@/composables/useWideCols'
 import { useWarmOrnaments } from '@/composables/useWarmOrnaments'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import { Edit, Delete, Close, MoreFilled } from '@element-plus/icons-vue'
+import { Edit, Delete, Close, ArrowLeft, MoreFilled } from '@element-plus/icons-vue'
 import Breadcrumb from '@/components/Breadcrumb.vue'
 import VisibilityPicker from '@/components/common/VisibilityPicker.vue'
 import AudiencePicker from '@/components/common/AudiencePicker.vue'
 import PageToolbar from '@/components/PageToolbar.vue'
 import SyncDialog from '@/components/SyncDialog.vue'
 import AlbumThumbnail from '@/components/AlbumThumbnail.vue'
+import { moveListFocus } from '@/utils/listNavigation'
+import { useAlbumBrowse } from './useAlbumBrowse'
 import { albumMemoryKey, preferredAlbum } from '@/utils/albumImages'
 import PhotoCascade from './PhotoCascade.vue'
 import AlbumDetail from './AlbumDetail.vue'
@@ -310,7 +335,8 @@ const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
-const { isWide: viewWide, isMobile } = useDevice()
+const { isWide: viewWide, isMobile, compactShell, isTablet } = useDevice()
+const compactToolbar = computed(() => isMobile.value || compactShell.value || isTablet.value)
 const root = ref(null)
 const syncVisible = ref(false)
 const cascadeVisible = ref(false)
@@ -338,9 +364,8 @@ const onMoreCommand = (cmd) => {
 const albumVis = (a) => a.visibility || (a.type === 'private' ? VISIBILITY.PRIVATE : VISIBILITY.PUBLIC)
 
 // 顶层相册:层级映射的子相册不直接出现在列表页,进入父相册查看;再按关键词/来源/可见范围前端过滤(数据量小)
-const searchKeyword = ref('')
-const sourceFilter = ref('')
-const visibilityFilter = ref('')
+const listPane = ref(null)
+const { searchKeyword, sourceFilter, visibilityFilter, restoreList } = useAlbumBrowse(userStore.userInfo, root, listPane)
 const topAlbums = computed(() =>
   albums.value.filter((a) => {
     if (a.parentId) return false
@@ -376,7 +401,6 @@ const { selectMode, selectedIds, toggle, enter, exit, selectAll, pressStart, can
 const viewMode = useViewMode('album')
 const selectAllVisible = () => selectAll(topAlbums.value.filter((a) => !a.readOnly).map((a) => a.id))
 const wideList = computed(() => viewWide.value && !selectMode.value)
-const { wideEl, colStyle } = useWideCols(wideList)
 const navigation = router.options.history
 const inAlbumPanel = () => navigation.state?.ihomy === 'album-panel'
 const activeAlbumId = ref(inAlbumPanel() ? (navigation.state.albumId ?? null) : null)
@@ -390,15 +414,20 @@ watch([wideList, topAlbums], ([wide, roots]) => {
 
 // 返回键先回「全部相册」:第一次选中压一层同 URL 历史,popstate 只清选中、不离开页面
 // Android 返回键识别 album-panel 标记，也会先弹出这个同 URL 的历史项。
-let panelLayerPushed = inAlbumPanel()
+const panelLayerPushed = ref(inAlbumPanel())
+// 窗口收窄后只保留用户主动打开的详情，默认预览不改变手机列表的首屏。
+const narrowDetail = computed(() => !wideList.value && !selectMode.value && panelLayerPushed.value && !!activeAlbumId.value)
+const showPanel = computed(() => wideList.value || narrowDetail.value)
+const { wideEl, colStyle, remeasure } = useWideCols(showPanel)
+watch(wideList, remeasure)
 const selectAlbum = (id) => {
   panelClosed = false
-  if (activeAlbumId.value === id) return
+  if (activeAlbumId.value === id && inAlbumPanel()) return
   activeAlbumId.value = id
   const state = { ihomy: 'album-panel', albumId: id }
   if (inAlbumPanel()) navigation.replace(route.fullPath, state)
   else navigation.push(route.fullPath, state)
-  panelLayerPushed = true
+  panelLayerPushed.value = true
 }
 const clearActive = () => {
   panelClosed = true
@@ -413,19 +442,13 @@ const stopPanelHistory = navigation.listen((to, from) => {
   if (to !== from || to !== route.fullPath) return
   if (inAlbumPanel()) {
     panelClosed = false
-    panelLayerPushed = true
+    panelLayerPushed.value = true
     activeAlbumId.value = navigation.state.albumId ?? activeAlbumId.value
-  } else if (panelLayerPushed && !navigation.state?.windowDirectory) {
+  } else if (panelLayerPushed.value && !navigation.state?.windowDirectory) {
     panelClosed = true
-    panelLayerPushed = false
+    panelLayerPushed.value = false
     activeAlbumId.value = null
   }
-})
-// 拖窗口回到窄屏:双栏不渲染了,顺手把压着的历史层退掉,窄屏返回行为与旧版一致
-watch(viewWide, (w) => {
-  if (w) return
-  if (inAlbumPanel()) router.back()
-  else activeAlbumId.value = null
 })
 
 const load = async () => {
@@ -550,7 +573,9 @@ onMounted(() => {
     cascadeVisible.value = true
     router.replace({ path: '/album' })
   }
-  load()
+  load().then(() => {
+    if (!narrowDetail.value && !loadError.value) restoreList()
+  })
 })
 
 onBeforeUnmount(() => {
@@ -580,11 +605,33 @@ onBeforeUnmount(() => {
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 16px;
 }
-/* 宽屏双栏:左 280px 相册行(只做选择)+ 右详情;列内滚动由 main.css 的 .wide-col 统一 */
+/* 窄平板给详情多留一列照片。 */
 .album-wide {
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: clamp(196px, 26%, 280px) minmax(0, 1fr);
   gap: 16px;
+}
+.album-wide.single {
+  grid-template-columns: minmax(0, 1fr);
+}
+.album-wide.single > .album-detail-pane {
+  min-width: 0;
+  max-height: calc(var(--wide-col-max, 100dvh) - var(--album-bottom, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:global(.has-tabbar .album-wide.single) {
+  --album-bottom: var(--mobile-tabbar-space);
+}
+.back-to-list {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--color-primary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
 }
 .album-pane-list {
   display: flex;
@@ -669,8 +716,15 @@ onBeforeUnmount(() => {
   line-height: 1.5;
   color: var(--color-text-secondary);
 }
+.album-panel-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .album-detail-pane {
   min-width: 0;
+  /* 转屏按照片恢复，避免浏览器再按旧像素挪一次。 */
+  overflow-anchor: none;
 }
 .pane-empty {
   display: flex;
@@ -681,11 +735,23 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 .album-card {
+  --album-inset: 20px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
   overflow: hidden;
-  cursor: pointer;
   transition:
     transform 0.15s,
     box-shadow 0.15s;
+}
+.album-entry {
+  flex: 1;
+  cursor: pointer;
+  padding: var(--album-inset) var(--album-inset) 0;
+}
+.album-entry:last-child {
+  padding-bottom: var(--album-inset);
 }
 .album-card:hover {
   transform: translateY(-3px);
@@ -776,6 +842,7 @@ onBeforeUnmount(() => {
   padding: 14px 16px 6px;
 }
 .album-name {
+  overflow-wrap: anywhere;
   font-size: 15px;
   font-weight: 600;
   color: var(--color-text);
@@ -786,14 +853,11 @@ onBeforeUnmount(() => {
   margin-top: 4px;
 }
 .album-actions {
-  /* 按钮是 inline-flex,块级容器里会按基线排版(整体偏上 2px);改 flex + 居中,
-     padding 上下对称后中线才真正与容器一致 */
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 4px;
-  padding: 6px 8px;
-  margin-bottom: 2px;
+  padding: 2px var(--album-inset) var(--album-inset);
 }
 .album-actions :deep(.el-button) {
   padding: 5px 6px;
@@ -824,6 +888,9 @@ html.theme-warm .album-grid {
 .album-filter-pair {
   display: contents;
 }
+.album-tb-left {
+  min-width: 0;
+}
 .album-search {
   width: 200px;
 }
@@ -834,6 +901,25 @@ html.theme-warm .album-grid {
   width: 120px;
 }
 
+@media (any-pointer: coarse), (max-width: 768px) {
+  .album-actions :deep(.el-button) {
+    flex: none;
+    margin-inline: 0;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .album-tb-left :deep(.el-input__wrapper),
+  .album-tb-left :deep(.el-select__wrapper) {
+    min-height: 44px;
+    font-size: 0.9375rem;
+  }
+  .album-search :deep(input) {
+    font-size: max(1rem, 16px);
+  }
+  .album-tb-left :deep(.el-input) {
+    --el-input-height: 44px;
+  }
+}
 @media (max-width: 768px) {
   /* 搜索与操作并排，两个筛选器平分第二行。 */
   :global(.mobile-layout .page-toolbar > .album-tb-left) {
@@ -857,7 +943,7 @@ html.theme-warm .album-grid {
   }
   .album-tb-left {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
   }
@@ -869,12 +955,26 @@ html.theme-warm .album-grid {
   .album-tb-left .album-filter-vis {
     width: 100%;
   }
+  .album-actions {
+    justify-content: center;
+  }
   .album-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
   .album-name {
     font-size: 14px;
+  }
+}
+@media (max-width: 540px) {
+  .album-card {
+    --album-inset: 12px;
+  }
+  .album-info {
+    padding: 12px 4px 4px;
+  }
+  html.theme-warm .album-grid {
+    gap: 12px;
   }
 }
 </style>

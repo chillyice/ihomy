@@ -1,10 +1,17 @@
 <!-- 清单模式:与月历共用同一份事件数据,按日期分组 + 类型筛选;focus 计划时滚动高亮。 -->
 <template>
   <section v-loading="loading" class="list-wrap">
-    <div v-if="!groups.length" class="empty-card card">{{ $t('schedule.listEmpty') }}</div>
+    <div v-if="!loading && !groups.length" class="empty-card card">{{ $t('schedule.listEmpty') }}</div>
     <div v-for="g in groups" :key="g.date" class="list-group">
       <div class="group-head paper-heading">
-        <span class="group-date">{{ dateTitle(g.date) }}</span>
+        <button
+          type="button"
+          class="group-date"
+          :aria-label="dateTitle(g.date) + ' · ' + $t('schedule.agenda.openDay')"
+          @click="$emit('pick', g)"
+        >
+          {{ dateTitle(g.date) }} <el-icon><ArrowRight /></el-icon>
+        </button>
         <span class="group-count">{{ g.items.length }}</span>
       </div>
       <div class="row-list">
@@ -29,6 +36,7 @@
 
 <script setup>
 // 分组与排序来自 utils/scheduleList(纯函数,已有单测);本组件只负责渲染与高亮
+import { ArrowRight } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { weekdayKey } from '@/utils/scheduleCalendar'
 import ScheduleRow from './ScheduleRow.vue'
@@ -42,7 +50,7 @@ const props = defineProps({
   canEdit: { type: Boolean, default: true },
   loading: { type: Boolean, default: false },
 })
-defineEmits(['open', 'edit', 'delete', 'toggle', 'toggle-task'])
+defineEmits(['pick', 'open', 'edit', 'delete', 'toggle', 'toggle-task'])
 const { t } = useI18n()
 
 const dateTitle = (date) => {
@@ -90,5 +98,17 @@ const isFocused = (it) => props.focus != null && it.kind === 'PLAN' && String(it
 .row-list :deep(.focused) {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+.group-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 44px;
+  font: inherit;
+  color: var(--leaf-ink);
+  cursor: pointer;
 }
 </style>

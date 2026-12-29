@@ -204,6 +204,7 @@ private struct ItemPageBody: View {
     @State private var aiTarget: ItemAiTarget?
     @State private var batchTarget: ItemBatchTarget?
     @State private var showSavedRulers = false
+    @State private var showingScene = false
     @State private var confirm: ItemConfirm?
 
     @State private var roomSelectMode = false
@@ -312,6 +313,14 @@ private struct ItemPageBody: View {
         }
         .sheet(item: $reading) { row in
             ItemReadRecord(store: store, row: row)
+        }
+        .fullScreenCover(isPresented: $showingScene) {
+            if let plan = store.floorPlan, store.floorReady {
+                ItemSceneView(store: store, plan: plan, searching: initialSearch || store.searched || store.searchBusy || store.searchError)
+                    .id("\(plan.houseId ?? 0)-\(plan.floor ?? 0)-\(plan.planVersion ?? 0)")
+            } else {
+                Button("返回平面图") { showingScene = false }
+            }
         }
         .sheet(item: $store.inspect) { ItemPlanInspector(store: store,target: $0) }
         .sheet(item: $store.placement) { ItemPlacementPanel(store: store,draft: $0) }
@@ -809,6 +818,7 @@ private struct ItemPageBody: View {
                 ZStack(alignment: .topTrailing) {
                     ItemFloorPlanCanvas(
                         store: store,
+                        onOpenScene: { showingScene = true },
                         onCreateRoomGeometry: { pts in
                             roomTarget = ItemRoomSheetTarget(
                                 existing: store.allRooms.first { $0.id == store.drawTarget },
@@ -2086,7 +2096,7 @@ private struct ItemFloorSidebarContent: View {
     private func matchesFurniture(_ f: ItemFurniture) -> Bool {
         let q = furnitureQuery.trimmingCharacters(in: .whitespacesAndNewlines)
         if q.isEmpty { return true }
-        return [f.displayName, f.type ?? "", furnitureRoom(f)?.displayName ?? ""]
+        return [f.displayName, f.type ?? "", furnitureRoom(f)?.displayName ?? "", f.note ?? "", "#\(f.id)"]
             .contains { $0.localizedCaseInsensitiveContains(q) }
     }
 
@@ -2425,7 +2435,7 @@ private struct ItemFloorSidebarContent: View {
                 VStack(alignment: .leading,spacing: 3) {
                     Label(f.displayName,systemImage: locked ? "lock" : ItemDict.furnitureIcon(f.type))
                         .font(.subheadline.weight(.medium)).lineLimit(2)
-                    Text(parent + status).font(.caption)
+                    Text(parent + status + (f.hasGeometry ? "" : " · #\(f.id)")).font(.caption)
                         .foregroundStyle(warning ? palette.danger : palette.textSecondary)
                     if let note = f.note, !note.isEmpty {
                         Text(note).font(.caption).lineLimit(2).foregroundStyle(palette.textSecondary)

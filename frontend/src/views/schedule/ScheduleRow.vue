@@ -1,30 +1,33 @@
 <!-- 日程单行:类型/来源徽标 + 时刻 + 标题 + 提醒/循环提示 + 完成控件 + 编辑/删除。
      月历的当日详情与清单模式共用,避免两处各写一份行渲染。
      贷款还款/理财到期/食材到期是只读来源:只显示来源徽标与提示,可点击跳原页面,无勾选/编辑/删除。
-     徽标始终显示,标明这一行自身属性(纪念日/提醒/贷款还款…)。 -->
+     清单保留类型徽标，选中日简化普通日程的重复标签。 -->
 <template>
   <SwipeRow class="sched-swipe" :left-actions="leftActions" :right-actions="rightActions" :menu-items="menuItems" @action="onAction">
     <template #default="{ openMenu }">
-      <div class="sched-row" :class="{ done: done, 'read-only': readOnly }" v-a11y-click @click="$emit('open', item)">
-        <span class="sched-badge" :class="badgeClass">{{ badgeText }}</span>
-        <span class="sched-time">{{ item.time || $t('schedule.allDay') }}</span>
-        <span class="sched-title">{{ item.title }}</span>
-        <span v-if="hint" class="sched-hint">{{ hint }}</span>
-        <span v-if="doneTag" class="sched-done">{{ doneTag }}</span>
-        <span class="sched-actions" @click.stop>
-          <el-checkbox v-if="checkable" :model-value="done" @change="onCheck" />
-          <el-tooltip v-if="editable" :content="$t('common.edit')" placement="top" :show-after="300">
-            <el-button size="small" text @click="$emit('edit', item)"
-              ><el-icon><Edit /></el-icon
-            ></el-button>
-          </el-tooltip>
-          <el-tooltip v-if="deletable" :content="$t('common.delete')" placement="top" :show-after="300">
-            <el-button size="small" text type="danger" @click="$emit('delete', item)"
-              ><el-icon><Delete /></el-icon
-            ></el-button>
-          </el-tooltip>
+      <div
+        class="sched-row"
+        :class="{ done, 'read-only': readOnly, simple, occasion: item.kind === 'ANNIVERSARY' }"
+        v-a11y-click
+        @click="$emit('open', item)"
+      >
+        <span class="sched-time">
+          <el-icon v-if="item.kind === 'ANNIVERSARY'" size="18"><Present /></el-icon>
+          <template v-else>{{ item.time?.slice(0, 5) || $t('schedule.allDay') }}</template>
+        </span>
+        <span class="sched-copy">
+          <span v-if="simple" class="kind-label">{{ badgeText }}</span>
+          <span class="sched-title">{{ item.title }}</span>
+          <span v-if="!simple || hint || doneTag" class="sched-info">
+            <span v-if="!simple" class="sched-badge" :class="badgeClass">{{ badgeText }}</span>
+            <span v-if="hint" class="sched-hint">{{ hint }}</span>
+            <span v-if="doneTag" class="sched-done">{{ doneTag }}</span>
+          </span>
+        </span>
+        <span v-if="menuItems.length" class="sched-actions" @click.stop>
+          <el-checkbox v-if="checkable" :aria-label="toggleLabel" :model-value="done" @change="onCheck" />
           <!-- 长按菜单的等价按钮(D4):没有可执行项时不显示,避免弹出空菜单 -->
-          <el-tooltip v-if="menuItems.length" :content="$t('common.more')" placement="top" :show-after="300">
+          <el-tooltip :trigger-keys="[]" v-if="menuItems.length" :content="$t('common.more')" placement="top" :show-after="300">
             <el-button size="small" text :aria-label="$t('common.more')" @click.stop="openMenu($event)"
               ><el-icon><MoreFilled /></el-icon
             ></el-button>
@@ -40,7 +43,7 @@
 // 只读来源(贷款/理财/食材)没有完成语义,一律不给勾选与改删。
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Edit, Delete, MoreFilled } from '@element-plus/icons-vue'
+import { Present, MoreFilled } from '@element-plus/icons-vue'
 import { typeOfKind } from '@/utils/scheduleType'
 import { isReadOnlySource, sourceOf } from '@/utils/scheduleSource'
 import { haptic } from '@/utils/haptics'
@@ -53,6 +56,7 @@ const props = defineProps({
   record: { type: Object, default: null },
   /** 游客不显示编辑/删除 */
   canEdit: { type: Boolean, default: true },
+  inDay: Boolean,
 })
 const emit = defineEmits(['open', 'edit', 'delete', 'toggle', 'toggle-task'])
 const { t } = useI18n()
@@ -60,6 +64,8 @@ const { t } = useI18n()
 const type = computed(() => typeOfKind(props.item.kind))
 // 只读来源(贷款/理财/食材/设备日历)+ 亲友圈分享来的条目:都只展示,不可改删/勾完成
 const readOnly = computed(() => isReadOnlySource(props.item) || !!props.item.readOnly || !!props.record?.readOnly)
+// 选中日里，礼物图标和时刻已能辨认常规事项。保留读屏类型和分享来源。
+const simple = computed(() => props.inDay && !readOnly.value && ['ANNIVERSARY', 'REMINDER', 'ITEM'].includes(props.item.kind))
 const sharedFrom = computed(() => props.item.sharedFrom || props.record?.sharedFrom || null)
 const badgeText = computed(() =>
   isReadOnlySource(props.item) ? t('schedule.source.' + sourceOf(props.item)) : t('schedule.type.' + type.value),
@@ -138,22 +144,72 @@ const onAction = (item) => {
 .sched-swipe {
   border-radius: 10px;
 }
+.sched-swipe :deep(.swipe-actions) {
+  /* 避免下层操作的颜色穿过圆角抗锯齿边缘。 */
+  inset-block: 1px;
+  clip-path: inset(0 1px round 10px);
+}
+.kind-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.sched-row.simple {
+  padding-block: 5px;
+  min-height: 52px;
+}
+.sched-row.simple .sched-title {
+  font-size: 15px;
+}
 .sched-row {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 12px;
+  padding: 9px 6px;
   border-radius: 10px;
   background: var(--color-card);
-  border: 1px solid var(--color-border);
+  border: 1px solid transparent;
   min-width: 0;
   cursor: pointer;
 }
-.sched-row.done {
-  opacity: 0.6;
+.sched-row.done .sched-title {
+  color: var(--color-text-secondary);
 }
+.sched-row.occasion {
+  background: color-mix(in srgb, var(--color-accent) 8%, var(--color-card));
+  color: var(--color-accent);
+}
+.sched-row.occasion .sched-title,
+.sched-row.occasion .sched-time {
+  color: var(--color-accent);
+}
+.sched-row.occasion .sched-time {
+  display: flex;
+  justify-content: center;
+}
+.sched-copy {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.sched-info {
+  display: flex;
+  gap: 3px 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.sched-time {
+  text-align: center;
+}
+
 /* 只读来源(贷款/理财/食材):虚线边提示「这里只看看,改要去原页面」,配色沿用主题不另起色板 */
 .sched-row.read-only {
+  border-color: var(--color-border);
   border-style: dashed;
 }
 .sched-row.done .sched-title {
@@ -225,13 +281,12 @@ html.dark .sched-badge.item_expiry {
   font-weight: 600;
   color: var(--color-text);
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.55;
+  white-space: normal;
 }
 .sched-hint,
 .sched-done {
-  flex-shrink: 0;
+  min-width: 0;
   font-size: 12px;
   color: var(--color-text-secondary);
 }
@@ -248,17 +303,30 @@ html.dark .sched-badge.item_expiry {
 .sched-actions :deep(.el-button) {
   padding: 4px 5px;
 }
-@media (max-width: 768px) {
+
+.sched-actions :deep(.el-button),
+.sched-actions :deep(.el-checkbox) {
+  min-width: 34px;
+  min-height: 34px;
+  justify-content: center;
+  margin: 0;
+}
+@media (any-pointer: coarse), (max-width: 768px) {
   .sched-row {
-    flex-wrap: wrap;
-    gap: 6px 8px;
+    gap: 6px;
+    padding: 7px 0;
   }
-  .sched-title {
-    flex: 1 1 40%;
+  .sched-actions :deep(.el-button),
+  .sched-actions :deep(.el-checkbox) {
+    min-width: 44px;
+    min-height: 44px;
   }
-  .sched-actions {
-    width: 100%;
-    justify-content: flex-end;
+}
+@media (min-width: 1000px) {
+  .list-group .sched-copy {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
   }
 }
 </style>

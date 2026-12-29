@@ -102,8 +102,10 @@ def check_bundle(info, signed, profile, team, bundle_id, version, build, *, apns
             formats = entitlements.get("com.apple.developer.nfc.readersession.formats", [])
             if not info.get("NFCReaderUsageDescription", "").strip() or not isinstance(formats, list) or "TAG" not in formats:
                 raise ValueError("Check NFC Tag Reading in the main app signature and provisioning profile")
-            if entitlements.get("com.apple.developer.healthkit") is not True or not info.get("NSHealthShareUsageDescription", "").strip():
-                raise ValueError("Check HealthKit and the health read usage description")
+            if (entitlements.get("com.apple.developer.healthkit") is not True
+                    or not info.get("NSHealthShareUsageDescription", "").strip()
+                    or not info.get("NSHealthUpdateUsageDescription", "").strip()):
+                raise ValueError("Check HealthKit and both usage descriptions")
             if apns and entitlements.get("aps-environment") != "production":
                 raise ValueError("Check the production APNs entitlement")
             if app_prefix is not None:

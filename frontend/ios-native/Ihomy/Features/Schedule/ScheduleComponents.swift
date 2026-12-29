@@ -269,10 +269,7 @@ struct ScheduleRowView: View {
     var onDelete: (() -> Void)?
     var onToggle: (() -> Void)?
 
-    private var done: Bool {
-        guard ["TASK", "REMINDER", "PLAN_TASK"].contains(item.kind) else { return false }
-        return item.done == true
-    }
+    private var done: Bool { item.isDone }
 
     private var readOnly: Bool {
         item.blocksWrite || recordReadOnly
@@ -337,11 +334,11 @@ struct ScheduleRowView: View {
                 style: StrokeStyle(lineWidth: 1, dash: readOnly ? [4, 3] : [])
             )
         )
-        .opacity(done ? 0.6 : 1)
+        .opacity(done ? 0.82 : 1)
         .contentShape(Rectangle())
         .contextMenu {
             if checkable, let onToggle {
-                Button(done ? "取消完成" : "完成", action: onToggle).disabled(busy)
+                Button(done ? "取消完成" : "完成", action: onToggle)
             }
             if editable, let onEdit {
                 Button("编辑", systemImage: "pencil", action: onEdit)
@@ -374,23 +371,16 @@ struct ScheduleRowView: View {
 
     private func openButton(_ color: Color, palette: ThemePalette, compact: Bool) -> some View {
         Button(action: onOpen) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 8) {
+            HStack(spacing: 9) {
+                if item.kind == "ANNIVERSARY" || item.isReadOnlySource || item.kind == "RECORD" {
                     badge(color, palette)
+                } else {
                     timeLabel(palette)
-                    Text(item.displayTitle)
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(palette.text)
-                        .strikethrough(done)
-                        .lineLimit(compact ? 2 : 1)
-                    if !compact { annotations(palette) }
                 }
-                if compact && (!hint.isEmpty || !doneTag.isEmpty) {
-                    HStack(spacing: 8) { annotations(palette) }
-                }
+                titleLabel(palette, compact: compact)
             }
             .fixedSize(horizontal: !compact, vertical: true)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .frame(minWidth: compact ? 0 : 128, maxWidth: .infinity, minHeight: 44, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -398,15 +388,26 @@ struct ScheduleRowView: View {
         .accessibilityIdentifier("schedule-row-open-\(item.identity)")
     }
 
-    @ViewBuilder
-    private func annotations(_ palette: ThemePalette) -> some View {
-        if !hint.isEmpty {
-            Text(hint).font(.system(size: 12)).foregroundStyle(palette.textSecondary).lineLimit(2)
+    private func titleLabel(_ palette: ThemePalette, compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(item.displayTitle)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(palette.text)
+                .strikethrough(done)
+                .lineLimit(compact ? 2 : 1)
+            if !hint.isEmpty || !doneTag.isEmpty || (item.isReadOnlySource && item.time?.isEmpty == false) || item.kind == "RECORD" {
+                HStack(spacing: 6) {
+                    if item.kind == "RECORD" || (item.isReadOnlySource && item.time?.isEmpty == false) {
+                        Text(timeText).monospacedDigit()
+                    }
+                    if !hint.isEmpty { Text(hint).lineLimit(1) }
+                    if !doneTag.isEmpty { Text(doneTag).foregroundStyle(palette.leafInk) }
+                }
+                .font(.caption)
+                .foregroundStyle(palette.textSecondary)
+            }
         }
-        if !doneTag.isEmpty {
-            Text(doneTag).font(.system(size: 12)).foregroundStyle(palette.brand)
-                .fixedSize(horizontal: true, vertical: false)
-        }
+        .frame(maxWidth: env.layout.isMobileLayout ? .infinity : nil, alignment: .leading)
     }
 
     @ViewBuilder
@@ -428,7 +429,7 @@ struct ScheduleRowView: View {
                 .accessibilityHint(item.displayTitle)
                 .accessibilityIdentifier("schedule-row-toggle-\(item.identity)")
             }
-            if editable {
+            if checkable && editable {
                 Button {
                     onEdit?()
                 } label: {
@@ -443,7 +444,7 @@ struct ScheduleRowView: View {
                 .accessibilityHint(item.displayTitle)
                 .accessibilityIdentifier("schedule-row-edit-\(item.identity)")
             }
-            if deletable {
+            if checkable && deletable {
                 Button {
                     onDelete?()
                 } label: {
@@ -457,6 +458,24 @@ struct ScheduleRowView: View {
                 .accessibilityLabel("删除")
                 .accessibilityHint(item.displayTitle)
                 .accessibilityIdentifier("schedule-row-delete-\(item.identity)")
+            }
+            if !checkable && (editable || deletable) {
+                IhomyMenu("日程操作") {
+                    if editable, let onEdit {
+                        IhomyMenuButton("编辑", systemImage: "pencil", action: onEdit)
+                    }
+                    if deletable, let onDelete {
+                        IhomyMenuButton("删除", systemImage: "trash", role: .destructive, action: onDelete)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.body)
+                        .foregroundStyle(palette.textSecondary)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("更多")
+                .disabled(busy)
             }
         }
         .fixedSize(horizontal: true, vertical: false)
@@ -486,13 +505,13 @@ struct ScheduleCalendarView: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: mobile ? 4 : 12) {
                     HStack(spacing: mobile ? 4 : 8) {
-                        arrowButton("chevron.left", label: "上一月", palette: palette) { onShift(-1) }
+                        arrowButton("chevron.left", label: cells.count == 7 ? "上一周" : "上一月", palette: palette) { onShift(-1) }
                         Text(title)
                             .font(.system(size: mobile ? 15 : 16, weight: .semibold))
                             .foregroundStyle(palette.text)
                             .frame(minWidth: mobile ? 0 : 110, alignment: .center)
                             .lineLimit(1)
-                        arrowButton("chevron.right", label: "下一月", palette: palette) { onShift(1) }
+                        arrowButton("chevron.right", label: cells.count == 7 ? "下一周" : "下一月", palette: palette) { onShift(1) }
                     }
                     Spacer(minLength: 0)
                     Button(action: onToday) { Text("今天").frame(minHeight: 32) }
@@ -539,9 +558,9 @@ struct ScheduleCalendarView: View {
     private func cellView(_ cell: ScheduleCalendarCell, palette: ThemePalette, mobile: Bool) -> some View {
         let info = calendarDays[cell.date]
         let hasSchedule = (eventsDays[cell.date] ?? []).contains {
-            sourcePrefs[ScheduleLogic.source(of: $0)] != false
+            ScheduleLogic.marksCalendar($0, prefs: sourcePrefs)
         }
-        let hasFestival = !((info?.festivals ?? []).isEmpty && ((info?.term ?? "").isEmpty))
+        let occasion = info?.festivals?.first ?? info?.term ?? ""
         let isToday = cell.date == ScheduleLogic.todayString()
         let isSelected = cell.date == selected
         let lunar = info.map { ($0.lunarDay == 1 ? ($0.lunarMonthText ?? "") : ($0.lunarText ?? "")) } ?? ""
@@ -554,26 +573,16 @@ struct ScheduleCalendarView: View {
                 VStack(spacing: 1) {
                     Text("\(cell.day)")
                         .font(.system(size: mobile ? 14 : 15, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(isToday ? palette.leafInk : palette.text)
-                        .underline(isToday, color: palette.leaf)
+                        .foregroundStyle(isToday ? palette.card : palette.text)
+                        .frame(width: 23, height: 23)
+                        .background(isToday ? palette.leafInk : Color.clear, in: Circle())
+                    Text(occasion.isEmpty ? lunar : String(occasion.prefix(3)))
+                        .font(.system(size: mobile ? 10 : 11))
+                        .foregroundStyle(occasion.isEmpty ? palette.textSecondary : (palette.accent == .clear ? palette.danger : palette.accent))
                         .lineLimit(1)
-                        .frame(height: 20)
-                    if !mobile {
-                        Text(lunar)
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textSecondary)
-                            .lineLimit(1)
-                            .frame(height: 14)
-                    }
-                    HStack(spacing: 3) {
-                        if hasSchedule {
-                            Circle().fill(palette.brand).frame(width: 5, height: 5)
-                        }
-                        if hasFestival && !mobile {
-                            Circle().fill(palette.accent == .clear ? palette.danger : palette.accent).frame(width: 5, height: 5)
-                        }
-                    }
-                    .frame(height: 6)
+                        .minimumScaleFactor(0.8)
+                        .frame(height: 14)
+                    Circle().fill(hasSchedule ? palette.leaf : Color.clear).frame(width: 5, height: 5)
                 }
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: mobile ? 48 : 62, alignment: .top)
@@ -599,10 +608,12 @@ struct ScheduleCalendarView: View {
                 shape.strokeBorder(isSelected ? palette.leaf : Color.clear, lineWidth: 1)
             )
             .contentShape(shape)
-            .opacity(cell.inMonth ? 1 : 0.4)
+            .opacity(cell.inMonth ? 1 : 0.6)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(cell.date)")
+        .accessibilityLabel([cell.date, occasion.isEmpty ? lunar : occasion, isToday ? "今天" : "",
+                             info?.holiday == nil ? "" : (info?.holiday?.type == "HOLIDAY" ? "休息" : "上班"),
+                             hasSchedule ? "有安排" : ""].filter { !$0.isEmpty }.joined(separator: "，"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -623,7 +634,7 @@ struct ScheduleUpcomingView: View {
                         Image(systemName: "bell")
                             .font(.system(size: 12))
                             .foregroundStyle(palette.brand)
-                        Text("近期日程提醒")
+                        Text("未来 7 天")
                             .font(.system(size: 13))
                             .foregroundStyle(palette.textSecondary)
                             .fixedSize(horizontal: true, vertical: false)
@@ -678,6 +689,10 @@ struct ScheduleDayPanelView: View {
     let items: [ScheduleItem]
     let info: ScheduleCalendarDay?
     let isLoggedIn: Bool
+    let canShowEmpty: Bool
+    let onAlmanac: () -> Void
+    let onCreate: () -> Void
+    let onRecord: () -> Void
     let hintProvider: (ScheduleItem) -> String
     let recordReadOnlyProvider: (ScheduleItem) -> Bool
     let busyIds: Set<String>
@@ -686,29 +701,15 @@ struct ScheduleDayPanelView: View {
     let onDelete: (ScheduleItem) -> Void
     let onToggle: (ScheduleItem) -> Void
 
-    private var titleText: String {
-        let parts = date.split(separator: "-")
-        let month = parts.count > 1 ? (Int(parts[1]) ?? 0) : 0
-        let day = parts.count > 2 ? (Int(parts[2]) ?? 0) : 0
-        return "\(month) 月 \(day) 日 \(ScheduleLogic.weekdayLabel(date))"
-    }
+    @State private var recordsExpanded = false
+    @State private var anniversariesExpanded = false
+    @State private var completedExpanded = false
+    @State private var expiryExpanded = false
+    @AppStorage("ihomy.schedule.hideRecordCount") private var hideCount = false
 
     private var lunarText: String {
         guard let info else { return "" }
-        let text = (info.lunarMonthText ?? "") + (info.lunarText ?? "")
-        return text.isEmpty ? "" : "农历" + text
-    }
-
-    @ViewBuilder
-    private func heading(_ palette: ThemePalette) -> some View {
-        Text(titleText)
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(palette.text)
-        if !lunarText.isEmpty {
-            Text(lunarText)
-                .font(.system(size: 13))
-                .foregroundStyle(palette.textSecondary)
-        }
+        return "农历\(info.lunarMonthText ?? "")\(info.lunarText ?? "")"
     }
 
     private struct CalendarNote: Identifiable {
@@ -740,75 +741,129 @@ struct ScheduleDayPanelView: View {
 
     var body: some View {
         let palette = env.theme.palette
-        CardBox(padding: 16) {
-            VStack(alignment: .leading, spacing: 0) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) { heading(palette) }
-                        .fixedSize(horizontal: true, vertical: false)
-                    VStack(alignment: .leading, spacing: 4) { heading(palette) }
-                }
-                .padding(.bottom, 14)
-
+        let groups = ScheduleLogic.sections(items, signedIn: isLoggedIn)
+        return CardBox(padding: 16) {
+            VStack(alignment: .leading, spacing: 10) {
+                dayHeader(palette)
+                Divider()
                 if !isLoggedIn {
-                    HStack(spacing: 12) {
-                        Text("登录后即可查看和安排家庭日程")
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textSecondary)
-                        Button("去登录") {
-                            env.router.openMobile(.web(path: "/login", title: "登录"))
-                        }
-                        .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                    HStack {
+                        Text("登录后即可查看和安排家庭日程").font(.subheadline)
+                        Spacer(minLength: 0)
+                        Button("去登录") { env.router.openMobile(.web(path: "/login", title: "登录")) }
+                            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                     }
-                    .padding(.bottom, 10)
                 }
-
-                if items.isEmpty && calendarRows.isEmpty {
-                    if isLoggedIn {
-                        Text("这一天还没有安排")
-                            .font(.system(size: 13))
-                            .foregroundStyle(palette.textSecondary)
-                            .padding(.top, 4)
-                            .padding(.bottom, 8)
+                if let first = groups.anniversaries.first { row(first) }
+                if groups.anniversaries.count > 1 {
+                    DisclosureGroup("另有 \(groups.anniversaries.count - 1) 个纪念日", isExpanded: $anniversariesExpanded) {
+                        ForEach(Array(groups.anniversaries.dropFirst())) { row($0) }
                     }
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(items) { item in
-                            ScheduleRowView(
-                                item: item,
-                                hint: hintProvider(item),
-                                recordReadOnly: recordReadOnlyProvider(item),
-                                canEdit: isLoggedIn,
-                                busy: busyIds.contains("toggle-\(item.identity)"),
-                                onOpen: { onOpen(item) },
-                                onEdit: { onEdit(item) },
-                                onDelete: { onDelete(item) },
-                                onToggle: { onToggle(item) }
-                            )
-                        }
-                        ForEach(calendarRows) { row in
-                            HStack(spacing: 10) {
-                                Text(row.label)
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(row.isWorkday ? palette.textSecondary : (palette.accent == .clear ? palette.danger : palette.accent))
-                                    .padding(.horizontal, 8)
-                                    .frame(height: 18)
-                                    .background((row.isWorkday ? palette.textSecondary : (palette.accent == .clear ? palette.danger : palette.accent)).opacity(0.16), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-                                Text(row.title)
-                                    .font(.system(size: 14, weight: .semibold))
-                                    .foregroundStyle(palette.text)
-                                    .lineLimit(1)
-                                Spacer(minLength: 0)
-                            }
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 9)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(palette.border, lineWidth: 1))
-                        }
+                }
+                ForEach(groups.scheduled) { row($0) }
+                if isLoggedIn && canShowEmpty && groups.scheduled.isEmpty && groups.anniversaries.isEmpty &&
+                    groups.expiring.isEmpty && groups.completed.isEmpty {
+                    HStack {
+                        Text("这天没有安排").foregroundStyle(palette.textSecondary)
+                        Spacer()
+                        Button("新建日程", action: onCreate)
+                            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
                     }
+                }
+                if let first = groups.expiring.first {
+                    DisclosureGroup(isExpanded: $expiryExpanded) {
+                        ForEach(groups.expiring) { row($0) }
+                    } label: {
+                        Text("到期提醒 · \(groups.expiring.count)　\(first.displayTitle)").lineLimit(1)
+                    }
+                }
+                if !groups.completed.isEmpty {
+                    DisclosureGroup("已完成 · \(groups.completed.count)", isExpanded: $completedExpanded) {
+                        ForEach(groups.completed) { row($0) }
+                    }
+                }
+                if isLoggedIn && date <= ScheduleLogic.todayString() {
+                    privateRecords(groups.records, palette)
                 }
             }
+            .font(.subheadline)
+            .foregroundStyle(palette.text)
+            .tint(palette.leafInk)
         }
+        .onChange(of: date) { _, _ in
+            recordsExpanded = false
+            anniversariesExpanded = false
+            completedExpanded = false
+            expiryExpanded = false
+        }
+        .onChange(of: env.session.familyScopeKey) { _, _ in recordsExpanded = false }
+    }
+
+    private func dayHeader(_ palette: ThemePalette) -> some View {
+        HStack(spacing: 12) {
+            Text(String(date.suffix(2)))
+                .font(.system(size: 46, weight: .medium).monospacedDigit())
+                .foregroundStyle(palette.leafInk)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("\(ScheduleLogic.monthOf(date)) 月 · \(ScheduleLogic.weekdayLabel(date))")
+                    .font(.headline)
+                if ToolsAlmanacEngine.supports(date) {
+                    Button(action: onAlmanac) {
+                        HStack(spacing: 3) {
+                            Text(lunarText.isEmpty ? "老黄历" : "\(lunarText) · 老黄历")
+                            Image(systemName: "chevron.right").font(.caption2)
+                        }
+                        .foregroundStyle(palette.leafInk)
+                        .frame(minHeight: 32)
+                    }
+                    .buttonStyle(.plain)
+                } else if !lunarText.isEmpty {
+                    Text(lunarText).foregroundStyle(palette.textSecondary)
+                }
+                if !calendarRows.isEmpty {
+                    Text(calendarRows.map { $0.isWorkday ? "调休上班 · \($0.title)" : $0.title }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(palette.accent == .clear ? palette.danger : palette.accent)
+                }
+            }
+            Spacer(minLength: 0)
+            Image(systemName: "leaf.fill")
+                .font(.largeTitle).foregroundStyle(palette.leaf.opacity(0.36)).accessibilityHidden(true)
+        }
+    }
+
+    private func privateRecords(_ records: [ScheduleItem], _ palette: ThemePalette) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Divider()
+            HStack(spacing: 8) {
+                if !records.isEmpty {
+                    Button {
+                        recordsExpanded.toggle()
+                    } label: {
+                        Label(hideCount ? "我的记录" : "我的记录 · \(records.count) 次",
+                              systemImage: recordsExpanded ? "chevron.down" : "chevron.right")
+                    }
+                    .accessibilityValue(recordsExpanded ? "已展开" : "已收起")
+                    Button { hideCount.toggle() } label: {
+                        Image(systemName: hideCount ? "eye.slash" : "eye")
+                            .frame(width: 32, height: 40)
+                    }
+                    .accessibilityLabel(hideCount ? "显示次数" : "隐藏次数")
+                } else {
+                    Label("我的记录", systemImage: "lock")
+                }
+                Spacer(minLength: 0)
+                Button(date == ScheduleLogic.todayString() ? "记一笔" : "补记当天", action: onRecord)
+                    .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+            }
+            if recordsExpanded { ForEach(records) { row($0) } }
+        }
+    }
+
+    private func row(_ item: ScheduleItem) -> some View {
+        ScheduleRowView(item: item, hint: hintProvider(item), recordReadOnly: recordReadOnlyProvider(item),
+                        canEdit: isLoggedIn, busy: busyIds.contains("toggle-\(item.identity)"),
+                        onOpen: { onOpen(item) }, onEdit: { onEdit(item) },
+                        onDelete: { onDelete(item) }, onToggle: { onToggle(item) })
     }
 }
 
@@ -897,7 +952,7 @@ struct ScheduleUndatedView: View {
                 .foregroundStyle(palette.text)
                 .strikethrough(done)
                 .lineLimit(compact ? 2 : 1)
-                .opacity(done ? 0.6 : 1)
+                .opacity(done ? 0.82 : 1)
             Text(isTask ? "属于「\(item.planTitle ?? "")」" : "创建于 \(item.createdAt ?? "—")")
                 .font(.system(size: 12))
                 .foregroundStyle(palette.textSecondary)

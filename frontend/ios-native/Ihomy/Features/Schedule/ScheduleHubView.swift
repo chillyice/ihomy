@@ -1,16 +1,21 @@
 import SwiftUI
+import UIKit
 
-/// 日程主页:逐项对应 Web `views/schedule/Schedule.vue`。
-/// 顶部:日历/清单切换、清单分类、来源开关、记一笔、新建;
-/// 日历视图:近期提醒条 + 月历 + 当日详情 + 待安排(宽屏 62/38 双栏,窄屏纵向);
-/// 清单视图:近期(本月+下月)或分类全部,按日期分组;所有弹窗复用统一日程弹窗/详情/记一笔。
+/// 日历按选中日归拢安排、只读来源和个人记录，清单默认在本月和下月内筛选。
 struct ScheduleHubView: View {
+    @Environment(\.chatDockInset) private var chatDockInset
     @Environment(AppEnvironment.self) private var env
     @State private var model = ScheduleHubModel()
     @State private var pendingDelete: ScheduleHubDeleteTarget?
     @State private var didConfigure = false
     @State private var didApplyAction = false
     @State private var highlightedRow: String?
+    @State private var showAlmanac = false
+    @State private var createAfterAlmanac = false
+    @State private var showUpcoming = false
+    @State private var showUndated = false
+    @State private var lastToday = ScheduleLogic.todayString()
+    @AppStorage("ihomy.schedule.showMonth") private var showMonth = false
     private let initialFilter: String?
     private let initialViewMode: String
     private let initialDate: String?
@@ -64,7 +69,7 @@ struct ScheduleHubView: View {
             }
             .padding(.horizontal, mobile ? 12 : 16)
             .padding(.top, 10)
-            .padding(.bottom, 28)
+            .padding(.bottom, max(28, chatDockInset))
             .frame(maxWidth: wide ? 1100 : 760)
             .frame(maxWidth: .infinity)
         }
@@ -79,6 +84,7 @@ struct ScheduleHubView: View {
         .task {
             if !didConfigure {
                 didConfigure = true
+                model.attach(env)
                 if let initialDate, ScheduleLogic.isDateString(initialDate),
                    let year = Int(initialDate.prefix(4)), let month = Int(initialDate.dropFirst(5).prefix(2)) {
                     model.selectedDate = initialDate
@@ -86,8 +92,10 @@ struct ScheduleHubView: View {
                     model.viewMode = "calendar"
                 } else if initialViewMode == "list" {
                     model.viewMode = "list"
-                    if let initialFilter, ScheduleTypeName.allFilters.contains(initialFilter) {
+                    if let initialFilter, ScheduleTypeName.allFilters.contains(initialFilter),
+                       initialFilter != "RECORD" || model.isLoggedIn {
                         model.filter = initialFilter
+                        model.categoryHistory = initialFilter != "RECENT"
                     }
                 }
             }
@@ -97,7 +105,8 @@ struct ScheduleHubView: View {
             consumePendingDetail()
             applyInitialAction()
         }
-        .onChange(of: env.session.isLoggedIn) { _, _ in
+        .onChange(of: env.session.familyScopeKey) { _, _ in
+            pendingDelete = nil
             model.attach(env)
             Task { await model.reloadAll() }
         }
@@ -105,6 +114,8 @@ struct ScheduleHubView: View {
             guard !env.session.isReview, notice.object as? String == env.session.familyScopeKey else { return }
             Task { await model.reloadAll() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in refreshDay() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in refreshDay() }
         .modifier(ScheduleToastOverlay(text: model.toastText, style: model.toastStyle))
         .sheet(item: editorBinding) { target in
             ScheduleDialogView(
@@ -125,6 +136,26 @@ struct ScheduleHubView: View {
         .sheet(item: quickBinding) { target in
             QuickRecordView(model: model, target: target)
                 .environment(env)
+        }
+        .sheet(isPresented: $showAlmanac, onDismiss: {
+            if createAfterAlmanac {
+                createAfterAlmanac = false
+                model.openCreate(date: model.selectedDate)
+            }
+        }) {
+            NavigationStack {
+                AlmanacToolView(initialDate: model.selectedDate) { date, create in
+                    model.selectDate(date)
+                    createAfterAlmanac = create
+                    showAlmanac = false
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("关闭") { showAlmanac = false }
+                    }
+                }
+            }
+            .environment(env)
         }
         .confirmationDialog(
             "删除确认",
@@ -162,21 +193,26 @@ struct ScheduleHubView: View {
     // MARK: - 顶部工具栏
 
     private func topBar(palette: ThemePalette) -> some View {
-        let mobile = env.layout.isMobileLayout
-        let isList = model.viewMode == "list"
-        return VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 viewSwitcher(palette)
-                if isList { filterMenu(palette) }
-                if !mobile && model.isLoggedIn {
-                    Spacer(minLength: 4)
-                    scheduleActions(palette)
-                }
+                Spacer(minLength: 0)
+                if model.isLoggedIn { scheduleActions(palette) }
             }
-            if mobile && model.isLoggedIn {
-                HStack(spacing: 8) {
-                    Spacer(minLength: 0)
-                    scheduleActions(palette)
+            if model.viewMode == "list" {
+                HStack {
+                    filterMenu(palette)
+                    if model.filter != "RECENT" {
+                        IhomyMenu("查询范围") {
+                            IhomyMenuButton("本月和下月") { model.setFilter(model.filter) }
+                            IhomyMenuButton("分类历史") { model.setFilter(model.filter, history: true) }
+                        } label: {
+                            Label(model.categoryHistory ? "分类历史" : "本月和下月", systemImage: "chevron.down")
+                                .font(.subheadline)
+                                .foregroundStyle(palette.leafInk)
+                        }
+                        .accessibilityHint("切换查询范围")
+                    }
                 }
             }
         }
@@ -186,13 +222,6 @@ struct ScheduleHubView: View {
     private func scheduleActions(_ palette: ThemePalette) -> some View {
         HStack(spacing: 8) {
             sourceMenu(palette)
-            Button {
-                model.openQuickRecord(tab: "record")
-            } label: {
-                Label("记一笔", systemImage: "square.and.pencil")
-            }
-            .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-            .accessibilityLabel("记一笔")
             Button {
                 model.openCreate(date: model.selectedDate)
             } label: {
@@ -231,7 +260,7 @@ struct ScheduleHubView: View {
 
     private func filterMenu(_ palette: ThemePalette) -> some View {
         IhomyMenu("清单分类") {
-            ForEach(ScheduleTypeName.allFilters, id: \.self) { value in
+            ForEach(ScheduleTypeName.allFilters.filter { model.isLoggedIn || $0 != "RECORD" }, id: \.self) { value in
                 IhomyMenuButton {
                     model.setFilter(value)
                 } label: {
@@ -245,7 +274,7 @@ struct ScheduleHubView: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Text(ScheduleTypeName.label(model.filter))
+                Text(model.filter == "RECENT" ? "本月和下月" : ScheduleTypeName.label(model.filter))
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(palette.text)
                 Spacer(minLength: 2)
@@ -294,56 +323,67 @@ struct ScheduleHubView: View {
         if model.loadingPrimary && model.calendarDays.isEmpty && model.eventsDays.isEmpty {
             LoadingBlock()
         } else if env.layout.isWide {
-            VStack(alignment: .leading, spacing: 12) {
-                if model.isLoggedIn {
-                    ScheduleUpcomingView(items: model.pinnedUpcoming) { item in
-                        model.openUpcoming(item)
-                    }
-                }
-                ScheduleWideColumnsLayout(spacing: 16, leftRatio: 0.62) {
-                    ScheduleCalendarView(
-                        cells: model.monthCells,
-                        calendarDays: model.calendarDays,
-                        eventsDays: model.eventsDays,
-                        sourcePrefs: model.sourcePrefs,
-                        selected: model.selectedDate,
-                        title: model.monthTitle,
-                        onShift: { delta in model.shiftMonth(delta) },
-                        onToday: { model.goToday() },
-                        onSelect: { date in model.selectDate(date) }
-                    )
-                    VStack(alignment: .leading, spacing: 12) {
-                        dayPanel(palette: palette)
-                        if model.showUndated {
-                            undatedView()
-                        }
-                    }
-                }
+            ScheduleWideColumnsLayout(spacing: 16, leftRatio: 0.58) {
+                datePicker(palette)
+                dayPanel(palette: palette)
             }
         } else {
-            VStack(alignment: .leading, spacing: 12) {
-                if model.isLoggedIn {
-                    ScheduleUpcomingView(items: model.pinnedUpcoming) { item in
-                        model.openUpcoming(item)
-                    }
-                }
-                ScheduleCalendarView(
-                    cells: model.monthCells,
-                    calendarDays: model.calendarDays,
-                    eventsDays: model.eventsDays,
-                    sourcePrefs: model.sourcePrefs,
-                    selected: model.selectedDate,
-                    title: model.monthTitle,
-                    onShift: { delta in model.shiftMonth(delta) },
-                    onToday: { model.goToday() },
-                    onSelect: { date in model.selectDate(date) }
-                )
-                dayPanel(palette: palette)
-                if model.showUndated {
-                    undatedView()
-                }
+            datePicker(palette)
+            dayPanel(palette: palette)
+        }
+    }
+
+    private func datePicker(_ palette: ThemePalette) -> some View {
+        let compact = env.layout.isMobileLayout && !showMonth
+        return VStack(alignment: .leading, spacing: 6) {
+            ScheduleCalendarView(
+                cells: compact ? ScheduleLogic.weekCells(model.monthCells, selected: model.selectedDate) : model.monthCells,
+                calendarDays: model.calendarDays,
+                eventsDays: model.eventsDays,
+                sourcePrefs: model.sourcePrefs,
+                selected: model.selectedDate,
+                title: model.monthTitle,
+                onShift: { delta in
+                    if compact { model.selectDate(ScheduleLogic.addDays(model.selectedDate, 7 * delta)) }
+                    else { model.shiftMonth(delta) }
+                },
+                onToday: { model.goToday() },
+                onSelect: { model.selectDate($0) }
+            )
+            if env.layout.isMobileLayout || model.showUndated || !model.pinnedUpcoming.isEmpty {
+                calendarFooter(palette)
+            }
+            if showUpcoming && model.isLoggedIn {
+                ScheduleUpcomingView(items: model.pinnedUpcoming) { model.openUpcoming($0) }
+            }
+            if showUndated && model.showUndated { undatedView() }
+        }
+    }
+
+    private func calendarFooter(_ palette: ThemePalette) -> some View {
+        HStack(spacing: 10) {
+            if model.isLoggedIn && !model.pinnedUpcoming.isEmpty {
+                Button("未来 7 天") { showUpcoming.toggle() }
+                    .accessibilityValue(showUpcoming ? "已展开" : "已收起")
+            }
+            if !env.layout.isMobileLayout, let next = model.pinnedUpcoming.first(where: { $0.time?.isEmpty == false }) {
+                Text("\(String((next.time ?? "").prefix(5))) \(next.displayTitle)")
+                    .foregroundStyle(palette.textSecondary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if env.layout.isMobileLayout {
+                Button(showMonth ? "收起月历" : "展开月历") { showMonth.toggle() }
+            }
+            if model.showUndated {
+                Button("待安排 · \(model.undated.count)") { showUndated.toggle() }
+                    .accessibilityValue(showUndated ? "已展开" : "已收起")
             }
         }
+        .font(.subheadline)
+        .foregroundStyle(palette.leafInk)
+        .padding(.horizontal, 6)
+        .frame(minHeight: 40)
     }
 
     private func dayPanel(palette: ThemePalette) -> some View {
@@ -352,6 +392,10 @@ struct ScheduleHubView: View {
             items: model.selectedDayItems,
             info: model.selectedCalendarDay,
             isLoggedIn: model.isLoggedIn,
+            canShowEmpty: !model.loadingPrimary && model.errorText == nil,
+            onAlmanac: { showAlmanac = true },
+            onCreate: { model.openCreate(date: model.selectedDate) },
+            onRecord: { model.openQuickRecord() },
             hintProvider: { item in model.hint(for: item) },
             recordReadOnlyProvider: { item in recordReadOnly(item) },
             busyIds: model.busyIds,
@@ -394,7 +438,7 @@ struct ScheduleHubView: View {
                 ScheduleListModeView(
                     groups: model.listGroups,
                     highlightedRow: highlightedRow,
-                    loading: model.loadingPrimary,
+                    loading: model.loadingPrimary || model.errorText != nil,
                     isLoggedIn: model.isLoggedIn,
                     hintProvider: { item in model.hint(for: item) },
                     recordReadOnlyProvider: { item in recordReadOnly(item) },
@@ -412,6 +456,14 @@ struct ScheduleHubView: View {
     }
 
     // MARK: - 辅助逻辑
+
+    private func refreshDay() {
+        let today = ScheduleLogic.todayString()
+        guard today != lastToday else { return }
+        if model.selectedDate == lastToday { model.selectDate(today) }
+        lastToday = today
+        Task { await model.reloadAll() }
+    }
 
     private func recordReadOnly(_ item: ScheduleItem) -> Bool {
         switch item.kind {

@@ -16,6 +16,81 @@ struct ItemViewport {
     }
 }
 
+/// 一次手势内缓存原共墙和端点。沿墙平移时只缩短重合段，间隔始终取法向距离。
+final class ItemRoomMove {
+    struct Gap {
+        let room: Int64
+        let width: CGFloat
+        let band: [CGPoint]
+    }
+    private struct Contact {
+        let room: Int64
+        let a, u, n: CGPoint
+        let length, start, end: CGFloat
+    }
+    let original: [CGPoint]
+    private var contacts: [Contact] = []
+    private var vertices: [CGPoint] = []
+    private(set) var snap: CGPoint?
+
+    init(id: Int64, rooms: RoomOutlines) {
+        original = rooms[id] ?? []
+        let winding: CGFloat = ItemGeometry.signedArea(original) < 0 ? -1 : 1
+        for other in rooms.keys.sorted() where other != id {
+            guard let poly = rooms[other], poly.count >= 3 else { continue }
+            vertices.append(contentsOf: poly)
+            let side: CGFloat = ItemGeometry.signedArea(poly) < 0 ? -winding : winding
+            for i in original.indices {
+                let a = original[i], b = original[(i+1) % original.count]
+                let length = hypot(b.x-a.x,b.y-a.y)
+                guard length > 0.001 else { continue }
+                let u = CGPoint(x: (b.x-a.x)/length, y: (b.y-a.y)/length)
+                let n = CGPoint(x: -winding*u.y, y: winding*u.x)
+                for j in poly.indices {
+                    let c = poly[j], d = poly[(j+1) % poly.count]
+                    guard ((d.x-c.x)*u.x+(d.y-c.y)*u.y)*side < 0,
+                          ItemGeometry.segOverlap(a,b,c,d) != nil else { continue }
+                    let s = (c.x-a.x)*u.x + (c.y-a.y)*u.y
+                    let t = (d.x-a.x)*u.x + (d.y-a.y)*u.y
+                    contacts.append(Contact(room: other,a: a,u: u,n: n,length: length,start: min(s,t),end: max(s,t)))
+                }
+            }
+        }
+    }
+
+    func offset(_ raw: CGPoint, radius: CGFloat) -> CGPoint {
+        if radius > 0, let snap, hypot(raw.x-snap.x,raw.y-snap.y) <= radius*1.5 { return snap }
+        snap = nil
+        guard radius > 0 else { return raw }
+        var best = radius
+        for p in original {
+            for q in vertices {
+                let dx = q.x-p.x, dy = q.y-p.y
+                let distance = hypot(raw.x-dx,raw.y-dy)
+                if distance < best {
+                    snap = CGPoint(x: dx,y: dy)
+                    best = distance
+                }
+            }
+        }
+        return snap ?? raw
+    }
+
+    func gaps(_ delta: CGPoint) -> [Gap] {
+        contacts.compactMap { edge in
+            let a = edge.a, u = edge.u, n = edge.n
+            let width = delta.x*n.x + delta.y*n.y
+            let tangent = delta.x*u.x + delta.y*u.y
+            let lo = max(tangent,edge.start), hi = min(tangent+edge.length,edge.end)
+            guard width > 0.001, hi-lo > 0.001 else { return nil }
+            func point(_ t: CGFloat,_ d: CGFloat) -> CGPoint {
+                CGPoint(x: a.x+t*u.x+d*n.x, y: a.y+t*u.y+d*n.y)
+            }
+            return Gap(room: edge.room,width: width,band: [point(lo,0),point(hi,0),point(hi,width),point(lo,width)])
+        }
+    }
+}
+
 struct ItemPlanEdit {
     var changes: RoomOutlines
     var review = Set<Int64>()
@@ -225,28 +300,49 @@ extension ItemGeometry {
         rooms.compactMap { contains(p, $0.value) ? $0.key : nil }.sorted()
     }
 
-    static func nearestFurnitureWall(_ rect: CGRect, _ room: [CGPoint]) -> (box: CGRect, distance: CGFloat)? {
-        guard room.count >= 3, rect.width > 0, rect.height > 0 else { return nil }
-        var best: (box: CGRect, distance: CGFloat)?
-        func consider(dx: CGFloat = 0, dy: CGFloat = 0) {
+    struct WallPlacement {
+        let box: CGRect
+        let distance: CGFloat
+        let side: String
+    }
+
+    /// 每个方向只保留一个能容纳整个家具的贴墙位置。
+    static func nearbyFurnitureWalls(_ rect: CGRect, _ room: [CGPoint]) -> [WallPlacement] {
+        guard room.count >= 3, rect.width > 0, rect.height > 0 else { return [] }
+        var horizontal: WallPlacement?
+        var vertical: WallPlacement?
+        func consider(_ best: inout WallPlacement?, _ side: String, dx: CGFloat = 0, dy: CGFloat = 0) {
             let distance = hypot(dx, dy)
             let next = rect.offsetBy(dx: dx, dy: dy)
             if distance < (best?.distance ?? .infinity), fits(next, room) {
-                best = (next, distance)
+                best = WallPlacement(box: next, distance: distance, side: side)
             }
         }
         for i in room.indices {
             let a = room[i], b = room[(i + 1) % room.count]
             if abs(a.x - b.x) < 0.001, max(a.y, b.y) > rect.minY, min(a.y, b.y) < rect.maxY {
-                consider(dx: a.x - rect.minX)
-                consider(dx: a.x - rect.maxX)
+                consider(&horizontal, "左", dx: a.x - rect.minX)
+                consider(&horizontal, "右", dx: a.x - rect.maxX)
             }
             if abs(a.y - b.y) < 0.001, max(a.x, b.x) > rect.minX, min(a.x, b.x) < rect.maxX {
-                consider(dy: a.y - rect.minY)
-                consider(dy: a.y - rect.maxY)
+                consider(&vertical, "上", dy: a.y - rect.minY)
+                consider(&vertical, "下", dy: a.y - rect.maxY)
             }
         }
-        return best
+        return [horizontal, vertical].compactMap { $0 }.sorted { $0.distance < $1.distance }
+    }
+
+    static func nearestFurnitureWall(_ rect: CGRect, _ room: [CGPoint]) -> WallPlacement? {
+        nearbyFurnitureWalls(rect, room).first
+    }
+
+    static func furnitureOverlaps(_ box: CGRect, room: Int64, type: String, id: Int64?, in rows: [ItemFurniture]) -> [ItemFurniture] {
+        guard room != 0, type != "地毯", !box.isEmpty else { return [] }
+        return rows.filter { item in
+            guard item.roomId == room, item.type != "地毯", item.id != id, let other = item.box else { return false }
+            let overlap = other.intersection(box)
+            return !overlap.isNull && overlap.width > 0.001 && overlap.height > 0.001
+        }
     }
 
     static func resizeWall(_ p: [CGPoint], _ index: Int, pixels: CGFloat, fixedEnd: Bool) -> [CGPoint] {
@@ -286,18 +382,63 @@ extension ItemGeometry {
         return after
     }
 
+    /// 相邻墙更长时保留两端原坐标，仅把共同区段投影到调整后的墙上。
+    private static func sharedSections(_ old: [CGPoint], _ after: [CGPoint], _ other: [CGPoint]) -> [CGPoint]? {
+        guard old.count == after.count else { return nil }
+        var pins = [Int: CGPoint](), slots = [Int: [CGPoint]]()
+        func pin(_ i: Int, _ point: CGPoint) -> Bool {
+            if let existing = pins[i], !sameCG(existing, point, eps: 0.001) { return false }
+            pins[i] = point
+            return true
+        }
+        func distance(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x-b.x, a.y-b.y) }
+        for i in old.indices {
+            let j = (i+1) % old.count
+            let a = old[i], b = old[j], u = after[i], v = after[j]
+            func normal(_ p: CGPoint) -> CGFloat { (b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x) }
+            if abs(normal(u))+abs(normal(v)) < 1e-6 { continue }
+            func project(_ p: CGPoint) -> CGPoint {
+                let t = distance(p,a)/distance(a,b)
+                return CGPoint(x: u.x+(v.x-u.x)*t, y: u.y+(v.y-u.y)*t)
+            }
+            for k in other.indices {
+                let l = (k+1)%other.count
+                let c = other[k], d = other[l]
+                guard let hit = segOverlap(a,b,c,d) else { continue }
+                if slots[k] != nil { return nil }
+                let (left,right) = distance(hit.s,c) < distance(hit.t,c) ? (hit.s,hit.t) : (hit.t,hit.s)
+                let start = project(left), end = project(right)
+                var added = [CGPoint]()
+                if sameCG(left,c,eps: 0.001) {
+                    if !pin(k,start) { return nil }
+                } else if !sameCG(left,start,eps: 0.001) { added += [left,start] }
+                if sameCG(right,d,eps: 0.001) {
+                    if !pin(l,end) { return nil }
+                } else if !sameCG(right,end,eps: 0.001) { added += [end,right] }
+                slots[k] = added
+            }
+        }
+        return other.indices.flatMap { [pins[$0] ?? other[$0]] + (slots[$0] ?? []) }
+    }
+
     static func edit(
         _ outlines: RoomOutlines, id: Int64, after: [CGPoint],
-        isolated: Bool = false, dragging: Bool = false
+        isolated: Bool = false, dragging: Bool = false, normalOnly: Bool = false, connectSections: Bool = false
     ) -> ItemPlanEdit {
         guard let old = outlines[id] else { return ItemPlanEdit(changes: [:], valid: false) }
         var result = ItemPlanEdit(changes: [id: after])
-        var pending: [Int64: [Int: Int]] = [:]
+        var partial = Set<Int64>()
+        var pending: [Int64: [Int: CGPoint]] = [:]
         func equal(_ a: CGPoint, _ b: CGPoint) -> Bool { sameCG(a, b, eps: 0.001) }
         func moved(_ i: Int) -> Bool { old.count != after.count || old[i] != after[i] }
         for i in old.indices {
             let j = (i + 1) % old.count
             if !moved(i) && !moved(j) { continue }
+            if normalOnly && after.count == old.count {
+                let edge = CGPoint(x: old[j].x-old[i].x, y: old[j].y-old[i].y)
+                let delta = CGPoint(x: after[i].x-old[i].x, y: after[i].y-old[i].y)
+                if abs(edge.x*delta.y-edge.y*delta.x) <= 1e-6 { continue }
+            }
             var matches = [(Int64, Int, Int)]()
             for (other, p) in outlines where other != id {
                 for k in p.indices {
@@ -307,6 +448,7 @@ extension ItemGeometry {
                     } else if equal(old[i], p[l]) && equal(old[j], p[k]) {
                         matches.append((other, l, k))
                     } else if segOverlap(old[i], old[j], p[k], p[l]) != nil {
+                        partial.insert(other)
                         result.review.insert(other)
                     }
                 }
@@ -314,14 +456,31 @@ extension ItemGeometry {
             if isolated || after.count != old.count || matches.count > 1 {
                 result.review.formUnion(matches.map { $0.0 })
             } else if let (other, x, y) = matches.first {
-                if moved(i) { pending[other, default: [:]][x] = i }
-                if moved(j) { pending[other, default: [:]][y] = j }
+                func link(_ k: Int, _ index: Int) {
+                    guard moved(index) else { return }
+                    var point = after[index]
+                    if normalOnly, let prior = pending[other]?[k] ?? outlines[other]?[k] {
+                        if old[i].x == old[j].x { point.y = prior.y } else { point.x = prior.x }
+                    }
+                    pending[other,default: [:]][k] = point
+                }
+                link(x,i)
+                link(y,j)
             }
         }
         for (other, links) in pending where !result.review.contains(other) {
             guard var points = outlines[other] else { continue }
-            for (k, i) in links { points[k] = after[i] }
+            for (k, point) in links { points[k] = point }
             result.changes[other] = points
+        }
+        if connectSections && !isolated && !dragging && old.count == after.count {
+            for other in partial {
+                guard let outline = outlines[other], let next = sharedSections(old,after,outline) else {
+                    result.valid = false
+                    return result
+                }
+                if outline != next { result.changes[other] = next }
+            }
         }
         if result.changes.count > 2 { result.review.formUnion(result.changes.keys.filter { $0 != id }) }
         if dragging { return result }

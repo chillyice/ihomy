@@ -213,10 +213,11 @@ private fun deskScale(kind: String): Float = when (kind) {
 /** 桌沿上只放能保留触控区域的物件。避开顶部导航、左侧菜单、右下角聊天和播放器。 */
 internal fun deskSeats(
     items: List<DeskObject>, plan: List<DeskSlot>, width: Float, height: Float, navRight: Float, margin: Float,
+    withinMargin: Boolean = false,
 ): List<DeskSeat> {
     if (width - navRight < 320f || height < 220f) return emptyList()
     val result = mutableListOf<DeskSeat>()
-    val peek = (width * .045f).coerceIn(28f, 44f)
+    val peek = if (withinMargin) 0f else (width * .045f).coerceIn(28f, 44f)
     for (item in items) {
         val slot = plan.getOrNull(result.size) ?: break
         val preferred = (height * (381f / 914f)).coerceIn(180f, 480f) * deskScale(item.kind)
@@ -227,12 +228,13 @@ internal fun deskSeats(
         trySide@ for (side in listOf(slot.side, 1 - slot.side)) {
             val left = side == 0
             val gutter = (margin - if (left) navRight else 0f).coerceAtLeast(0f)
-            val room = (gutter + peek).coerceIn(44f, (width - navRight) / 2)
+            if (withinMargin && gutter.roundToInt() < 48) continue
+            val room = (gutter + peek).coerceIn(48f, (width - navRight) / 2)
             val size = minOf(preferred, maxOf(preferred * .7f, (room - 12) / spread)).roundToInt().toFloat()
             val radius = ceil(size / 2 * spread) + 5
             val cropped = room < 2 * radius
             val hitWidth = if (cropped) minOf(room, size) else size
-            if (hitWidth < 44) continue
+            if (hitWidth < 48) continue
             val inset = if (cropped) hitWidth / 2 else radius
             val x = if (left) navRight + inset else width - inset
             for (band in listOf(near, 1 - near, .32f, .68f, .08f, .92f, .5f)) {

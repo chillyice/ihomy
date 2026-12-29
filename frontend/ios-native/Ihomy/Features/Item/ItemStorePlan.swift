@@ -17,6 +17,8 @@ struct ItemPlacement: Identifiable {
     var box: CGRect
     var versions: [Int64: Int64]
     var candidates: [Int64] = []
+    var rotation: Int?
+    var orientation: Int { rotation ?? furniture?.rotation ?? 0 }
 }
 
 struct ItemPlacementSeed {
@@ -44,6 +46,14 @@ struct ItemGeometrySnapshot {
 enum ItemAdjustment {
     case geometry(ItemGeometrySnapshot, ItemGeometrySnapshot)
     case pin(Int64, ItemPoint?, ItemPoint?)
+}
+
+struct ItemWallReview {
+    let source: Int64
+    let original: RoomOutlines
+    let linked: ItemPlanEdit
+    let alone: ItemPlanEdit
+    let detached: Bool
 }
 
 extension ItemStore {
@@ -132,8 +142,9 @@ extension ItemStore {
         } catch { handleItemError(error) }
     }
 
-    private func furnitureFields(_ id: Int64, room: Int64, box: CGRect) -> ItemFields {
-        ItemFields(["id": id, "roomId": room, "x": box.minX, "y": box.minY, "w": box.width, "h": box.height])
+    private func furnitureFields(_ id: Int64, room: Int64, box: CGRect, rotation: Int?) -> ItemFields {
+        ItemFields(["id": id, "roomId": room, "x": box.minX, "y": box.minY, "w": box.width, "h": box.height,
+                    "rotation": rotation ?? 0])
     }
 
     private func snapshot(_ plan: ItemFloorPlanResponse, rooms: Set<Int64>, furniture: Set<Int64>) -> ItemGeometrySnapshot {
@@ -142,7 +153,7 @@ extension ItemStore {
             if let shape = room.geometry { result.rooms.append(ItemFields(["id": room.id, "geometry": shape])) }
         }
         for f in plan.safeFurnitures where furniture.contains(f.id) {
-            if let box = f.box, let room = f.roomId { result.furniture.append(furnitureFields(f.id, room: room, box: box)) }
+            if let box = f.box, let room = f.roomId { result.furniture.append(furnitureFields(f.id, room: room, box: box, rotation: f.rotation)) }
         }
         for item in plan.safeItems where item.furnitureId == nil && item.markSource == "MANUAL" {
             if let room = item.roomId, rooms.contains(room), let x = item.relX, let y = item.relY {
@@ -169,9 +180,23 @@ extension ItemStore {
     }
 
     @discardableResult
-    func adjustRoom(_ id: Int64, shape: [CGPoint], isolated: Bool = false, moving: Bool = false) async -> Bool {
+    func adjustRoom(_ id: Int64, shape: [CGPoint], isolated: Bool = false, moving: Bool = false,
+                    normalOnly: Bool = false) async -> Bool {
         let source = outlines
-        let edit = ItemGeometry.edit(source, id: id, after: shape, isolated: isolated || moving)
+        var edit = ItemGeometry.edit(source, id: id, after: shape, isolated: isolated || moving,normalOnly: normalOnly)
+        let key = viewKey, before = versions
+        var reviewed = false
+        if !moving, !edit.review.isEmpty, source[id]?.count == shape.count {
+            let linked = ItemGeometry.edit(source, id: id, after: shape, normalOnly: normalOnly, connectSections: true)
+            if linked.changes.count > 1 || !linked.valid {
+                let alone = ItemGeometry.edit(source, id: id, after: shape, isolated: true, normalOnly: normalOnly)
+                let junction = ItemWallReview(source: id, original: source, linked: linked, alone: alone, detached: isolated)
+                let decision = await decide("核对相邻房间", "", button: "应用", junction: junction)
+                guard decision != .cancel, key == viewKey, before == versions, floorReady else { return false }
+                reviewed = true
+                edit = decision == .apply ? linked : alone
+            }
+        }
         guard edit.valid, let old = source[id]?.first, let start = shape.first else {
             showToast("轮廓自交、反向或边长过短，请调整后再试", style: .warning); return false
         }
@@ -182,20 +207,25 @@ extension ItemStore {
             change.rooms.append(ItemFields(["id": rid, "geometry": ItemGeometry.encodeCG(points)]))
         }
         var furniture = Set<Int64>()
-        var outside = 0
+        var outside = [ItemFurniture]()
         for f in floorPlan?.safeFurnitures ?? [] {
             guard let rid = f.roomId, let newShape = changed[rid], var rect = f.box else { continue }
             if moving && rid == id {
                 rect = rect.offsetBy(dx: start.x - old.x, dy: start.y - old.y)
-                change.furniture.append(furnitureFields(f.id, room: rid, box: rect))
+                change.furniture.append(furnitureFields(f.id, room: rid, box: rect, rotation: f.rotation))
                 furniture.insert(f.id)
             }
-            if !ItemGeometry.fits(rect, newShape) { outside += 1 }
+            if let previous = f.box, let original = source[rid], ItemGeometry.fits(previous, original),
+                !ItemGeometry.fits(rect, newShape) { outside.append(f) }
         }
         var notes = [String]()
         if !edit.review.isEmpty { notes.append("存在部分共边、分离或多房相接，请核对相邻轮廓。") }
         if !edit.overlaps.isEmpty { notes.append("房间内部将发生重叠。") }
-        if outside > 0 { notes.append("有 \(outside) 件家具需要调整，尺寸保持不变。") }
+        if let first = outside.first {
+            selectedFurnitureId = first.id
+            showToast("请先移动越界家具 · " + outside.prefix(3).map(\.displayName).joined(separator: "、"), style: .warning)
+            return false
+        }
         if !notes.isEmpty {
             let affected = edit.review.union(edit.overlaps).union(changed.keys)
             notes.append(
@@ -204,7 +234,7 @@ extension ItemStore {
         do {
             try await commitGeometry(
                 change, rooms: Set(changed.keys), furniture: furniture,
-                review: notes.isEmpty ? nil : notes.joined(separator: "\n"))
+                review: reviewed || notes.isEmpty ? nil : notes.joined(separator: "\n"), expected: before)
             return true
         } catch { handleItemError(error); return false }
     }
@@ -252,7 +282,7 @@ extension ItemStore {
         placement = ItemPlacement(
             furniture: f, name: seed?.source.name ?? f?.displayName ?? type, type: type,
             room: matching.count == 1 ? matching[0] : 0, box: rect,
-            versions: seed?.source.versions ?? versions, candidates: matching)
+            versions: seed?.source.versions ?? versions, candidates: matching, rotation: seed?.source.orientation)
     }
 
     func editFurnitureOnMap(_ f: ItemFurniture) {
@@ -276,11 +306,11 @@ extension ItemStore {
             showToast("家具需完整放在目标房间内", style: .warning); return false
         }
         do {
-            var fields = ItemFields(["roomId": room.id, "x": rect.minX, "y": rect.minY, "w": rect.width, "h": rect.height])
+            var fields = ItemFields(["roomId": room.id, "x": rect.minX, "y": rect.minY, "w": rect.width, "h": rect.height, "rotation": change.orientation])
             if let f = change.furniture, f.hasGeometry, floorPlan?.safeFurnitures.contains(where: { $0.id == f.id }) == true,
                 room.floorValue == currentFloor
             {
-                let row = furnitureFields(f.id, room: room.id, box: rect)
+                let row = furnitureFields(f.id, room: room.id, box: rect, rotation: change.orientation)
                 try await commitGeometry(
                     ItemGeometrySnapshot(furniture: [row]), rooms: [], furniture: [f.id],
                     review: f.roomId == room.id ? nil : "将\(f.displayName)与柜内物品移至\(room.displayName)",

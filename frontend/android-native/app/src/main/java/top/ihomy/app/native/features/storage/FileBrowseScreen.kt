@@ -15,7 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,14 +46,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -107,6 +105,7 @@ import top.ihomy.app.nativeclient.core.design.WebGlyphIcon
 import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
 import top.ihomy.app.nativeclient.core.net.ApiError
+import top.ihomy.app.nativeclient.features.chat.ChatNavState
 import java.io.File
 import java.net.URLEncoder
 import java.time.Instant
@@ -361,7 +360,11 @@ fun FileBrowseScreen(
 
     val customDevices = remember(devices) { devices.filter { it.id != 0L } }
     val canManage = isOwner && activeDeviceId > 0L
-    val previewWide = isTablet && !selectMode && customDevices.isNotEmpty()
+    val previewWide = browseTab == "device" && isTablet && LocalConfiguration.current.screenWidthDp >= 900 &&
+        !selectMode && customDevices.isNotEmpty()
+    LaunchedEffect(previewWide) {
+        if (browseTab == "device" && !selectMode && previewSrc.isNotEmpty()) previewDialog = !previewWide
+    }
     val pathParts = remember(activePath) {
         val result = mutableListOf<Pair<String, String>>()
         var acc = ""
@@ -606,11 +609,6 @@ fun FileBrowseScreen(
             togglePath(storageEntryPath(activePath, row.name))
             return
         }
-        if (previewWide && !row.isDir && isPreviewable(row.name)) previewDeviceRow(row)
-    }
-
-    fun handleRowDoubleTap(row: StorageBrowseEntry) {
-        if (selectMode) return
         if (row.isDir) {
             navigateToPath(storageEntryPath(activePath, row.name))
         } else if (isPreviewable(row.name)) {
@@ -754,7 +752,7 @@ fun FileBrowseScreen(
             }
         },
     ) {
-        BrowseTabs(selected = browseTab, onSelect = { browseTab = it })
+        BrowseTabs(selected = browseTab, onSelect = { if (it != browseTab) { clearPreview(); browseTab = it } })
 
         if (browseTab == "family") {
             WebToolbar {
@@ -967,7 +965,6 @@ fun FileBrowseScreen(
                                         previewWide = previewWide,
                                         onRetry = { filesReloadKey++ },
                                         onTap = { handleRowTap(it) },
-                                        onDoubleTap = { handleRowDoubleTap(it) },
                                         onLongPress = { handleRowLongPress(it) },
                                         onPreview = { previewDeviceRow(it) },
                                         onShare = { shareDeviceRow(it) },
@@ -1027,7 +1024,6 @@ fun FileBrowseScreen(
                             previewWide = previewWide,
                             onRetry = { filesReloadKey++ },
                             onTap = { handleRowTap(it) },
-                            onDoubleTap = { handleRowDoubleTap(it) },
                             onLongPress = { handleRowLongPress(it) },
                             onPreview = { previewDeviceRow(it) },
                             onShare = { shareDeviceRow(it) },
@@ -1037,6 +1033,9 @@ fun FileBrowseScreen(
                     }
                 }
             }
+        }
+        if (!isTablet && (if (browseTab == "family") familyFiles.isNotEmpty() else files.isNotEmpty())) {
+            Spacer(Modifier.height(ChatNavState.actionInset))
         }
     }
 
@@ -1261,23 +1260,25 @@ private fun FamilyFilesCard(
                         "名称" to 5.0f,
                         "大小" to 1.0f,
                         "上传时间" to 1.42f,
-                        "操作" to 1.42f,
+                        "操作" to 1.0f,
                     )
                 } else {
                     listOf(
-                        "名称" to 1.23f,
+                        "名称" to 3.0f,
                         "操作" to 1.0f,
                     )
                 }
-                val actionWeight = if (isTablet) 1.42f else 1.0f
-                val cellFont = if (isTablet) 14 else 12
+            val actionWeight = 1.0f
+            val cellFont = 14
                 val iconFont = if (isTablet) 16 else 14
                 EpTable(headers = headers, rowCount = files.size) { index ->
                     val row = files[index]
                     Row(
                         modifier = Modifier
                             .weight(headers[0].second)
-                            .padding(end = 6.dp),
+                        .heightIn(min = 48.dp)
+                        .epClickable(enabled = isFamilyPreviewable(row)) { onPreview(row) }
+                        .padding(end = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -1289,7 +1290,7 @@ private fun FamilyFilesCard(
                             text = row.fileName,
                             color = palette.text,
                             fontSize = cellFont.sp,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
                         )
@@ -1314,30 +1315,12 @@ private fun FamilyFilesCard(
                                 .padding(end = 6.dp),
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .weight(actionWeight)
-                            .padding(end = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        if (isFamilyPreviewable(row)) {
-                            FileActionButton(description = "预览", onClick = { onPreview(row) }) {
-                                EpGlyphIcon(EpGlyph.View, palette.text2, size = 15.dp)
-                            }
-                        }
-                        FileActionButton(description = "分享", onClick = { onShare(row) }) {
-                            StorageGlyphIcon(StorageGlyph.Share, palette.text2, size = 15.dp)
-                        }
-                        FileActionButton(description = "下载", onClick = { onDownload(row) }) {
-                            StorageGlyphIcon(StorageGlyph.Download, palette.text2, size = 15.dp)
-                        }
-                        if (canDelete(row)) {
-                            FileActionButton(description = "删除", onClick = { onDelete(row) }) {
-                                EpGlyphIcon(EpGlyph.Delete, palette.text2, size = 15.dp)
-                            }
-                        }
-                    }
+                FileRowMenu(Modifier.weight(actionWeight)) { close ->
+                    if (isFamilyPreviewable(row)) DropdownMenuItem(text = { Text("预览") }, onClick = { close(); onPreview(row) })
+                    DropdownMenuItem(text = { Text("分享") }, onClick = { close(); onShare(row) })
+                    DropdownMenuItem(text = { Text("下载") }, onClick = { close(); onDownload(row) })
+                    if (canDelete(row)) DropdownMenuItem(text = { Text("删除", color = palette.danger) }, onClick = { close(); onDelete(row) })
+                }
                 }
             }
         }
@@ -1361,7 +1344,6 @@ private fun DeviceFilesTableCard(
     previewWide: Boolean,
     onRetry: () -> Unit,
     onTap: (StorageBrowseEntry) -> Unit,
-    onDoubleTap: (StorageBrowseEntry) -> Unit,
     onLongPress: (StorageBrowseEntry) -> Unit,
     onPreview: (StorageBrowseEntry) -> Unit,
     onShare: (StorageBrowseEntry) -> Unit,
@@ -1377,8 +1359,8 @@ private fun DeviceFilesTableCard(
             files.isEmpty() -> EmptyState("暂无数据")
             else -> {
                 val showExtra = isTablet && !previewWide
-                val nameWeight = if (previewWide) 3.0f else if (isTablet) 5.0f else 1.17f
-                val actionWeight = if (isTablet) 1.17f else 1.0f
+            val nameWeight = if (showExtra) 5.0f else 3.0f
+            val actionWeight = 1.0f
                 val headers = buildList {
                     add("名称" to nameWeight)
                     if (showExtra) {
@@ -1387,33 +1369,22 @@ private fun DeviceFilesTableCard(
                     }
                     add("操作" to actionWeight)
                 }
-                val cellFont = if (isTablet) 14 else 12
+            val cellFont = 14
                 val iconFont = if (isTablet) 16 else 14
                 EpTable(headers = headers, rowCount = files.size) { index ->
                     val row = files[index]
                     val path = storageEntryPath(activePath, row.name)
                     val selected = path in selectedPaths
-                    val currentTap by rememberUpdatedState(onTap)
-                    val currentDoubleTap by rememberUpdatedState(onDoubleTap)
-                    val currentLongPress by rememberUpdatedState(onLongPress)
                     Row(
                         modifier = Modifier
                             .weight(nameWeight)
-                            .heightIn(min = 28.dp)
-                            .padding(end = 6.dp)
-                            .pointerInput(row, selectMode, previewWide, canManage) {
-                                detectTapGestures(
-                                    onTap = { _ -> currentTap(row) },
-                                    onDoubleTap = if (selectMode) {
-                                        null
-                                    } else {
-                                        { _ -> currentDoubleTap(row) }
-                                    },
-                                    onLongPress = { _ ->
-                                        if (canManage && !selectMode) currentLongPress(row)
-                                    },
-                                )
-                            },
+                        .heightIn(min = 48.dp)
+                        .padding(end = 6.dp)
+                        .combinedClickable(
+                            onClick = { onTap(row) },
+                            onLongClick = if (canManage && !selectMode) ({ onLongPress(row) }) else null,
+                            onLongClickLabel = "多选",
+                        ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (selectMode) {
@@ -1455,32 +1426,12 @@ private fun DeviceFilesTableCard(
                         )
                     }
                     if (!selectMode) {
-                        Row(
-                            modifier = Modifier
-                                .weight(actionWeight)
-                                .padding(end = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        ) {
-                            if (isPreviewable(row.name)) {
-                                FileActionButton(description = "预览", onClick = { onPreview(row) }) {
-                                    EpGlyphIcon(EpGlyph.View, palette.text2, size = 15.dp)
-                                }
-                            }
-                            if (isLoggedIn && !row.isDir) {
-                                FileActionButton(description = "分享", onClick = { onShare(row) }) {
-                                    StorageGlyphIcon(StorageGlyph.Share, palette.text2, size = 15.dp)
-                                }
-                            }
-                            FileActionButton(description = "下载", onClick = { onDownload(row) }) {
-                                StorageGlyphIcon(StorageGlyph.Download, palette.text2, size = 15.dp)
-                            }
-                            if (canManage) {
-                                FileActionButton(description = "重命名", onClick = { onRename(row) }) {
-                                    EpGlyphIcon(EpGlyph.Edit, palette.text2, size = 15.dp)
-                                }
-                            }
-                        }
+                    FileRowMenu(Modifier.weight(actionWeight)) { close ->
+                        if (isPreviewable(row.name)) DropdownMenuItem(text = { Text("预览") }, onClick = { close(); onPreview(row) })
+                        if (isLoggedIn && !row.isDir) DropdownMenuItem(text = { Text("分享") }, onClick = { close(); onShare(row) })
+                        DropdownMenuItem(text = { Text("下载") }, onClick = { close(); onDownload(row) })
+                        if (canManage) DropdownMenuItem(text = { Text("重命名") }, onClick = { close(); onRename(row) })
+                    }
                     } else {
                         Spacer(Modifier.weight(actionWeight))
                     }
@@ -1514,20 +1465,20 @@ private fun PickBadge(selected: Boolean) {
 }
 
 @Composable
-private fun FileActionButton(
-    description: String,
-    onClick: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(26.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .epClickable(onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        content()
+private fun FileRowMenu(modifier: Modifier, content: @Composable (close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val palette = LocalPalette.current
+    Box(modifier, contentAlignment = Alignment.CenterStart) {
+        Box(
+            modifier = Modifier.size(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .epClickable { open = true }
+                .semantics { contentDescription = "更多操作" },
+            contentAlignment = Alignment.Center,
+        ) { Text("⋯", color = palette.text2, fontSize = 20.sp) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            content { open = false }
+        }
     }
 }
 

@@ -7,12 +7,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,9 +27,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,14 +41,12 @@ import top.ihomy.app.nativeclient.core.design.EpGlyph
 import top.ihomy.app.nativeclient.core.design.EpGlyphIcon
 import top.ihomy.app.nativeclient.core.design.EpScaffold
 import top.ihomy.app.nativeclient.core.design.EpTabletToolbarActions
-import top.ihomy.app.nativeclient.core.design.EpTag
-import top.ihomy.app.nativeclient.core.design.EpTagKind
+import top.ihomy.app.nativeclient.core.design.EpDialog
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.design.SectionLabel
-import top.ihomy.app.nativeclient.core.design.ToolbarLeft
-import top.ihomy.app.nativeclient.core.design.ToolbarRight
-import top.ihomy.app.nativeclient.core.design.WebToolbar
 import top.ihomy.app.nativeclient.core.design.epClickable
+import kotlinx.coroutines.delay
+import java.time.LocalDateTime
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -222,6 +218,9 @@ internal object AlmanacLogic {
         val hours: List<Hour>,
     )
 
+    // 子时跨午夜，23:00 和 00:00 共享同一格。
+    fun hourIndex(hour: Int): Int = ((hour + 1) / 2) % 12
+
     private fun mod(n: Int, base: Int): Int = ((n % base) + base) % base
     private fun pad2(n: Int): String = n.toString().padStart(2, '0')
     private fun ymd(y: Int, m: Int, d: Int): String = "${y.toString().padStart(4, '0')}-${pad2(m)}-${pad2(d)}"
@@ -283,6 +282,11 @@ internal object AlmanacLogic {
     private fun lunarOf(y: Int, m: Int, d: Int): Lunar {
         val baseEpoch = LocalDate.of(1900, 1, 31).toEpochDay()
         var offset = LocalDate.of(y, m, d).toEpochDay() - baseEpoch
+        // 编码表从正月初一开始，支持区间内更早的 30 天属于己亥年腊月。
+        if (offset < 0) {
+            val text = lunarDayText(d)
+            return Lunar(1899, "己亥", 12, d, false, "腊月", text, "腊月$text", "己亥年腊月$text", "猪")
+        }
         var lunarYear = 1900
         while (lunarYear < 2100) {
             val days = yearDays(lunarYear)
@@ -500,28 +504,61 @@ internal object AlmanacLogic {
     }
 }
 
-// ---------- 页面(移植 frontend/src/views/tools/Almanac.vue) ----------
-
-@OptIn(ExperimentalLayoutApi::class)
+// 日历只传日期。独立工具与日历弹窗共用推算、切日、时辰和历法详情。
 @Composable
 fun AlmanacScreen(
     onBack: () -> Unit,
     onOpenWeb: ((String, String) -> Unit)? = null,
 ) {
+    EpScaffold(
+        title = "老黄历",
+        subtitle = "农历 · 宜忌 · 十二时辰",
+        onBack = onBack, onOpenWeb = onOpenWeb, webPath = "/tools/almanac",
+    ) {
+        AlmanacPage(onOpenWeb = onOpenWeb)
+    }
+}
+
+@Composable
+internal fun AlmanacDayDialog(
+    initialDate: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit,
+) {
+    EpDialog(title = "老黄历", width = 780.dp, onDismiss = onDismiss) {
+        AlmanacPage(initialDate = initialDate, onSelect = onSelect)
+    }
+}
+
+@Composable
+private fun AlmanacPage(
+    initialDate: String? = null,
+    onOpenWeb: ((String, String) -> Unit)? = null,
+    onSelect: ((String) -> Unit)? = null,
+) {
     val palette = LocalPalette.current
     val context = LocalContext.current
-    val today = remember { AlmanacLogic.todayDate() }
-    var dateStr by remember { mutableStateOf(today) }
+    var clock by remember { mutableStateOf(LocalDateTime.now()) }
+    val today = clock.toLocalDate().toString()
+    var manualDate by remember(initialDate) { mutableStateOf(initialDate) }
+    val dateStr = manualDate ?: today
     val almanac = remember(dateStr) { AlmanacLogic.buildAlmanac(dateStr) }
+    val current = if (dateStr == today) AlmanacLogic.hourIndex(clock.hour) else null
+    var chosen by remember(dateStr) { mutableStateOf<Int?>(null) }
+    val hour = chosen ?: current ?: 6
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            clock = LocalDateTime.now()
+        }
+    }
 
     fun openPicker() {
         val parts = AlmanacLogic.parseYmd(dateStr) ?: return
         val dialog = DatePickerDialog(
             context,
             { _, year, month, day ->
-                dateStr = AlmanacLogic.clampDate(
-                    "%04d-%02d-%02d".format(year, month + 1, day),
-                )
+                manualDate = LocalDate.of(year, month + 1, day).toString()
             },
             parts.first,
             parts.second - 1,
@@ -536,414 +573,229 @@ fun AlmanacScreen(
         dialog.show()
     }
 
-    EpScaffold(
-        title = "老黄历",
-        subtitle = "农历、干支、宜忌、冲煞与时辰吉凶，离线可查的传统黄历",
-        onBack = onBack,
-        onOpenWeb = onOpenWeb,
-        webPath = "/tools/almanac",
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        WebToolbar {
-            ToolbarLeft {
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, palette.border, RoundedCornerShape(16.dp))
-                        .epClickable {
-                            dateStr = AlmanacLogic.clampDate(AlmanacLogic.shiftDate(dateStr, -1))
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    EpGlyphIcon(EpGlyph.ArrowLeft, palette.text, size = 15.dp)
-                }
-                Row(
-                    modifier = Modifier
-                        .width(150.dp)
-                        .height(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(palette.card)
-                        .border(1.dp, palette.border, RoundedCornerShape(8.dp))
-                        .epClickable { openPicker() }
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(dateStr, color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                    ToolGlyphIcon(ToolGlyph.Calendar, palette.text2, size = 15.dp)
-                }
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, palette.border, RoundedCornerShape(16.dp))
-                        .epClickable {
-                            dateStr = AlmanacLogic.clampDate(AlmanacLogic.shiftDate(dateStr, 1))
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    EpGlyphIcon(EpGlyph.ArrowRight, palette.text, size = 15.dp)
-                }
-                EpButton(
-                    text = "回到今天",
-                    onClick = { dateStr = today },
-                    enabled = dateStr != today,
-                    small = true,
-                )
-            }
-            ToolbarRight {
-                Text("纯本地推算，不联网", color = palette.text2, fontSize = 12.sp)
-                EpTabletToolbarActions(
-                    title = "老黄历",
-                    webPath = "/tools/almanac",
-                    onOpenWeb = onOpenWeb,
-                    onRefresh = null,
-                )
-            }
-        }
-
-        if (almanac == null) {
-            EpCard {
-                Text("日期超出支持范围", color = palette.text3, fontSize = 14.sp)
-            }
-            return@EpScaffold
-        }
-
-        // 顶部主卡
-        EpCard(modifier = Modifier.padding(bottom = 16.dp), padding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(palette.accent.copy(alpha = 0.10f), Color.Transparent),
-                            center = Offset(0f, 0f),
-                            radius = 900f,
-                        ),
-                    )
-                    .padding(horizontal = 22.dp, vertical = 20.dp),
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(
-                                text = "${almanac.year}年${almanac.month}月${almanac.day}日",
-                                color = palette.text,
-                                fontSize = 30.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.5.sp,
-                                lineHeight = 34.sp,
-                            )
-                            Text(
-                                text = AlmanacLogic.weekdayText(almanac.weekday),
-                                color = palette.text2,
-                                fontSize = 13.sp,
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("农历", color = palette.text2, fontSize = 12.sp)
-                            Text(
-                                text = almanac.lunar.fullText,
-                                color = palette.text,
-                                fontSize = 22.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.sp,
-                                lineHeight = 26.sp,
-                            )
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text("生肖", color = palette.text2, fontSize = 13.sp)
-                                Text(almanac.lunar.zodiac, color = palette.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                    }
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (almanac.auspicious) {
-                            EpTag("黄道吉日", kind = EpTagKind.Success)
-                        } else {
-                            EpTag("黑道日", kind = EpTagKind.Danger)
-                        }
-                        if (almanac.term.isNotEmpty()) {
-                            EpTag("节气 · ${almanac.term}", kind = EpTagKind.Warning)
-                        }
-                        almanac.festivals.forEach { festival ->
-                            EpTag("节日 · $festival", kind = EpTagKind.Info)
-                        }
-                        if (almanac.nextTermName.isNotEmpty()) {
-                            Text(
-                                text = "下一节气：${almanac.nextTermName}（${almanac.nextTermDate}）",
-                                color = palette.text2,
-                                fontSize = 12.sp,
-                                modifier = Modifier.align(Alignment.CenterVertically),
-                            )
-                        }
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text("四柱干支", color = palette.text2, fontSize = 12.sp)
-                            Text(
-                                text = almanac.pillarsText,
-                                color = palette.text,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                letterSpacing = 1.sp,
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 宜 / 忌
-        YijiGrid(almanac = almanac)
-
-        // 建除 / 值神 / 冲煞 / 纳音
-        AlmanacTiles(almanac = almanac)
-
-        // 彭祖百忌
-        EpCard(
-            modifier = Modifier.padding(bottom = 20.dp),
-            padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-        ) {
-            Text(
-                text = "彭祖百忌",
-                color = palette.text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.8.sp,
-                modifier = Modifier.padding(bottom = 2.dp),
-            )
-            almanac.pengzu.forEach { line ->
-                Text(
-                    text = line,
-                    color = palette.text,
-                    fontSize = 14.sp,
-                    lineHeight = 24.sp,
-                    letterSpacing = 0.5.sp,
-                )
-            }
-        }
-
-        // 十二时辰吉凶
-        Column(modifier = Modifier.padding(bottom = 16.dp)) {
-            SectionLabel("十二时辰吉凶")
-            AlmanacHours(hours = almanac.hours)
-        }
-
+        AlmanacArrow(-1, dateStr > AlmanacLogic.MIN_DATE) { manualDate = AlmanacLogic.shiftDate(dateStr, -1) }
         Text(
-            text = "农历取自浏览器内置历法，干支与宜忌据传统历法推算，仅供传统文化参考。",
-            color = palette.text3,
-            fontSize = 12.sp,
-            lineHeight = 19.sp,
-            modifier = Modifier.padding(bottom = 4.dp),
+            dateStr, color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f, fill = false).semantics { contentDescription = "选择日期 $dateStr" }
+                .epClickable { openPicker() }.padding(vertical = 12.dp),
+        )
+        AlmanacArrow(1, dateStr < AlmanacLogic.MAX_DATE) { manualDate = AlmanacLogic.shiftDate(dateStr, 1) }
+        EpButton(
+            text = "今天", small = true, enabled = manualDate != null,
+            onClick = { manualDate = null; chosen = null },
+        )
+        if (onSelect == null) {
+            Spacer(Modifier.weight(0.01f))
+            EpTabletToolbarActions(
+                title = "老黄历", webPath = "/tools/almanac?date=$dateStr", onOpenWeb = onOpenWeb, onRefresh = null,
+            )
+        }
+    }
+    if (almanac == null) {
+        Text("日期超出支持范围", color = palette.text2, fontSize = 14.sp)
+        return
+    }
+
+    val hours: @Composable (Modifier) -> Unit = { modifier ->
+        AlmanacHours(almanac, hour, current, modifier) { chosen = if (it == current) null else it }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 700.dp) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                AlmanacSummary(almanac, Modifier.weight(1f))
+                hours(Modifier.weight(1f))
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                AlmanacSummary(almanac, Modifier)
+                hours(Modifier)
+            }
+        }
+    }
+    AlmanacDetails(almanac, almanac.hours[hour])
+    if (onSelect != null) {
+        EpButton(
+            text = "在日历中查看 ${almanac.month} 月 ${almanac.day} 日",
+            kind = EpButtonKind.Primary, modifier = Modifier.fillMaxWidth(),
+            onClick = { onSelect(dateStr) },
+        )
+    }
+    Text(
+        "本地推算 · 宜忌与时辰吉凶仅供民俗参考。", color = palette.text2,
+        fontSize = 12.sp, lineHeight = 19.sp, modifier = Modifier.padding(vertical = 10.dp),
+    )
+}
+
+@Composable
+private fun AlmanacArrow(direction: Int, enabled: Boolean, onClick: () -> Unit) {
+    val palette = LocalPalette.current
+    Box(
+        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp))
+            .semantics { contentDescription = if (direction < 0) "前一天" else "后一天" }
+            .epClickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        EpGlyphIcon(
+            if (direction < 0) EpGlyph.ArrowLeft else EpGlyph.ArrowRight,
+            if (enabled) palette.text else palette.border, size = 16.dp,
         )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun YijiGrid(almanac: AlmanacLogic.Almanac) {
+private fun AlmanacSummary(day: AlmanacLogic.Almanac, modifier: Modifier) {
     val palette = LocalPalette.current
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        val columns = if (maxWidth > 640.dp) 2 else 1
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            val panes = listOf(
-                Triple("宜", almanac.yi, palette.green),
-                Triple("忌", almanac.ji, palette.danger),
+    var expanded by remember(day.date) { mutableStateOf(false) }
+    val more = maxOf(day.yi.size, day.ji.size) > 6
+    EpCard(modifier = modifier, padding = PaddingValues(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Text(
+                day.day.toString().padStart(2, '0'), color = palette.leafInk,
+                fontSize = 48.sp, lineHeight = 54.sp, fontWeight = FontWeight.Bold,
             )
-            panes.chunked(columns).forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "${day.month} 月 · ${AlmanacLogic.weekdayText(day.weekday)} · 属${day.lunar.zodiac}",
+                    color = palette.text2, fontSize = 13.sp,
+                )
+                Text(day.lunar.fullText, color = palette.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        val festivals = (day.festivals + day.term).filter { it.isNotBlank() }.distinct()
+        if (festivals.isNotEmpty()) {
+            Text(festivals.joinToString(" · "), fontSize = 14.sp, color = palette.accent, fontWeight = FontWeight.Medium)
+        }
+        if (day.nextTermName.isNotBlank()) {
+            Text(
+                "下一节气  ${day.nextTermName} · ${day.nextTermDate}", fontSize = 12.sp,
+                color = palette.text2, modifier = Modifier.padding(top = 6.dp),
+            )
+        }
+        Box(Modifier.fillMaxWidth().padding(vertical = 12.dp).height(1.dp).background(palette.border))
+        listOf("宜" to day.yi, "忌" to day.ji).forEach { (label, items) ->
+            val ink = if (label == "宜") palette.leafInk else palette.danger
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    Modifier.size(30.dp).background(ink.copy(alpha = 0.12f), RoundedCornerShape(9.dp)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    rowItems.forEach { (title, items, color) ->
-                        EpCard(
-                            modifier = Modifier.weight(1f),
-                            padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.Top,
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(color),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = title,
-                                        color = Color.White,
-                                        fontSize = 18.sp,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                }
-                                FlowRow(
-                                    modifier = Modifier.weight(1f),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    items.forEach { item ->
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(6.dp))
-                                                .background(palette.bg2)
-                                                .padding(horizontal = 9.dp, vertical = 2.dp),
-                                        ) {
-                                            Text(item, color = palette.text, fontSize = 13.sp, lineHeight = 21.sp)
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    repeat(columns - rowItems.size) {
-                        Spacer(Modifier.weight(1f))
-                    }
+                    Text(label, color = ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
+                Text(
+                    (if (expanded) items else items.take(6)).joinToString("  ") +
+                        if (!expanded && items.size > 6) " …" else "",
+                    color = palette.text, fontSize = 14.sp, lineHeight = 23.sp,
+                    modifier = Modifier.weight(1f).padding(top = 3.dp),
+                )
             }
         }
-    }
-}
-
-private data class AlmanacTileData(val label: String, val value: String, val sub: String = "", val subGood: Boolean = true)
-
-@Composable
-private fun AlmanacTiles(almanac: AlmanacLogic.Almanac) {
-    val palette = LocalPalette.current
-    val tiles = listOf(
-        AlmanacTileData("建除", almanac.jianchu),
-        AlmanacTileData("值神", almanac.dayGod, if (almanac.auspicious) "黄道" else "黑道", almanac.auspicious),
-        AlmanacTileData("冲煞", "冲${almanac.chongZodiac}（${almanac.chongBranch}）", "煞${almanac.sha}"),
-        AlmanacTileData("纳音", almanac.nayin),
-    )
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
-        val columns = if (maxWidth > 900.dp) 4 else 2
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            tiles.chunked(columns).forEach { rowItems ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    rowItems.forEach { tile ->
-                        EpCard(
-                            modifier = Modifier.weight(1f),
-                            padding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                        ) {
-                            Text(tile.label, color = palette.text2, fontSize = 12.sp)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = tile.value,
-                                color = palette.text,
-                                fontSize = 17.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                lineHeight = 24.sp,
-                            )
-                            if (tile.sub.isNotEmpty()) {
-                                Spacer(Modifier.height(4.dp))
-                                val pillColor = if (tile.subGood) palette.green else palette.danger
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(pillColor.copy(alpha = 0.12f))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                                ) {
-                                    Text(tile.sub, color = pillColor, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                }
-                            }
-                        }
-                    }
-                    repeat(columns - rowItems.size) {
-                        Spacer(Modifier.weight(1f))
-                    }
-                }
-            }
-        }
+        if (more) EpButton(
+            text = if (expanded) "收起宜忌" else "展开全部宜忌",
+            kind = EpButtonKind.Text, onClick = { expanded = !expanded },
+        )
+        Text(
+            "冲${day.chongZodiac}（${day.chongBranch}） · 煞${day.sha} · ${day.jianchu}日",
+            fontSize = 13.sp, color = palette.text2,
+        )
     }
 }
 
 @Composable
-private fun AlmanacHours(hours: List<AlmanacLogic.Hour>) {
+private fun AlmanacHours(
+    day: AlmanacLogic.Almanac, selected: Int, current: Int?, modifier: Modifier,
+    onPick: (Int) -> Unit,
+) {
     val palette = LocalPalette.current
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columns = when {
-            maxWidth > 900.dp -> 6
-            maxWidth > 640.dp -> 4
-            else -> 3
-        }
-        val compactHours = maxWidth <= 640.dp
-        val spacing = if (compactHours) 8.dp else 10.dp
-        Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-            hours.chunked(columns).forEach { rowHours ->
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                    rowHours.forEach { hour ->
-                        val accent = if (hour.lucky) palette.green else palette.danger.copy(alpha = 0.65f)
-                        val shape = RoundedCornerShape(if (palette.isWarm) 16.dp else 10.dp)
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(IntrinsicSize.Min)
-                                .clip(shape)
-                                .background(palette.card, shape)
-                                .border(1.dp, palette.border, shape),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .fillMaxHeight()
-                                    .background(accent),
-                            )
+    val highlighted = day.hours[selected]
+    EpCard(modifier = modifier, padding = PaddingValues(14.dp)) {
+        SectionLabel("十二时辰")
+        val prefix = if (selected == current) "当前 · " else ""
+        Text(
+            "$prefix${highlighted.label}  ${highlighted.range}  ·  ${highlighted.ganZhi}  ·  ${highlighted.god}",
+            color = palette.leafInk, fontWeight = FontWeight.Medium, fontSize = 13.sp,
+            modifier = Modifier.padding(vertical = 10.dp),
+        )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val columns = if (maxWidth >= 320.dp) 4 else 3
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                day.hours.chunked(columns).forEachIndexed { row, values ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        values.forEachIndexed { column, hour ->
+                            val index = row * columns + column
+                            val active = index == selected
+                            val shape = RoundedCornerShape(if (palette.isWarm) 12.dp else 9.dp)
+                            val luck = if (hour.lucky) "吉" else "凶"
                             Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(
-                                        horizontal = if (compactHours) 10.dp else 12.dp,
-                                        vertical = if (compactHours) 8.dp else 10.dp,
-                                    ),
+                                Modifier.weight(1f).clip(shape)
+                                    .background(if (active) palette.leafWash else palette.bg2)
+                                    .then(if (active) Modifier.border(1.dp, palette.leaf, shape) else Modifier)
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = "${hour.label} ${hour.range} $luck" +
+                                            (if (index == current) " 当前时辰" else "") + (if (active) " 已选" else "")
+                                    }
+                                    .epClickable { onPick(index) }.padding(vertical = 7.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(hour.label, color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(999.dp))
-                                            .background(accent.copy(alpha = 0.14f))
-                                            .padding(horizontal = 6.dp, vertical = 1.dp),
-                                    ) {
-                                        Text(
-                                            text = if (hour.lucky) "吉" else "凶",
-                                            color = accent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        )
-                                    }
-                                }
-                                Text(hour.ganZhi, color = palette.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.5.sp)
-                                Text(hour.range, color = palette.text2, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                                Text(hour.god, color = palette.text2, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                                Text(
+                                    "${hour.label} · $luck", fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    color = if (hour.lucky) palette.leafInk else palette.text,
+                                )
+                                Text(
+                                    if (current == index) "当前" else hour.range.take(2) + "–" + hour.range.substring(6, 8),
+                                    color = if (current == index) palette.accent else palette.text2, fontSize = 11.sp,
+                                )
                             }
                         }
                     }
-                    repeat(columns - rowHours.size) {
-                        Spacer(Modifier.weight(1f))
-                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AlmanacDetails(day: AlmanacLogic.Almanac, hour: AlmanacLogic.Hour) {
+    val palette = LocalPalette.current
+    var expanded by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 44.dp).epClickable { expanded = !expanded },
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("历法详情", color = palette.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(if (expanded) "收起" else "展开", color = palette.leafInk, fontSize = 13.sp)
+        }
+        if (expanded) {
+            val path = if (day.auspicious) "黄道" else "黑道"
+            listOf(
+                "四柱干支" to "${day.pillarsText} ${hour.ganZhi}时",
+                "值神" to "${day.dayGod} · $path",
+                "纳音" to day.nayin,
+                "彭祖百忌" to day.pengzu.joinToString("，"),
+            ).forEach { (label, value) ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Text(label, color = palette.text2, fontSize = 13.sp, modifier = Modifier.width(72.dp))
+                    Text(value, color = palette.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                }
+            }
+            Text(
+                "年柱以立春为界，生肖按农历年计算。时柱随所选时辰变化。",
+                color = palette.text2, fontSize = 12.sp, lineHeight = 19.sp,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
     }
 }

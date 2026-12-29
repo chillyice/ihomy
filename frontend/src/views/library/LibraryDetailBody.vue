@@ -2,8 +2,9 @@
      一份数据源、一份按钮逻辑,不复制模板。 -->
 <template>
   <div class="detail-panel">
-    <div v-loading="loading" class="detail-body">
-      <div v-if="book" class="book-header">
+    <div class="detail-body">
+      <div v-if="loading" class="detail-loading" role="status">{{ $t('common.loading') }}</div>
+      <div v-else-if="book" class="book-header">
         <div class="cover-wrap">
           <img
             v-if="book.coverUrl && failedCover !== book.coverUrl"
@@ -33,7 +34,7 @@
           <div class="meta-date">{{ formatDate(book.createdAt) }}</div>
         </div>
       </div>
-      <div v-if="!loading && !book" class="detail-empty" role="status">
+      <div v-else class="detail-empty" role="status">
         <p>{{ $t('library.loadFailed') }}</p>
         <el-button size="small" @click="$emit('retry')">{{ $t('common.retry') }}</el-button>
       </div>
@@ -118,6 +119,14 @@ const formatSize = (bytes) => {
 }
 .detail-body {
   min-height: 124px;
+  overflow-wrap: anywhere;
+}
+.detail-loading {
+  display: grid;
+  place-items: center;
+  min-height: inherit;
+  color: var(--color-text-secondary);
+  font-size: 0.875rem;
 }
 .book-header {
   display: flex;
@@ -185,15 +194,10 @@ html.dark .format-tag {
   background: rgba(var(--color-brand-rgb), 0.15);
   color: var(--color-brand);
 }
-.meta-size {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  opacity: 0.6;
-}
+.meta-size,
 .meta-views {
-  font-size: 12px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
-  opacity: 0.6;
 }
 .meta-tags {
   display: flex;
@@ -208,9 +212,8 @@ html.dark .format-tag {
   font-size: 12px;
 }
 .meta-date {
-  font-size: 12px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
-  opacity: 0.7;
 }
 .book-desc {
   margin-top: 12px;
@@ -264,9 +267,8 @@ html.dark .cat-tag {
   color: var(--color-brand);
 }
 .no-cat {
-  font-size: 12px;
+  font-size: 0.8125rem;
   color: var(--color-text-secondary);
-  opacity: 0.5;
 }
 /* 宽屏右栏只有 380px:两组按钮各自换行,不让「在线阅读/下载/编辑/关闭」被挤爆 */
 .detail-footer {
@@ -292,5 +294,11 @@ html.dark .cat-tag {
   height: 28px;
   padding: 0 10px;
   font-size: 12px;
+}
+@media (any-pointer: coarse), (max-width: 768px) {
+  .detail-panel .el-button {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 </style>

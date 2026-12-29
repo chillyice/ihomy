@@ -67,7 +67,49 @@ public final class ThirdPartyHttp {
 
     /** 模型回复和语音转写可能含本人日记或家庭资料。 */
     private static String responseSummary(String service, String body) {
-        return "ai".equals(service) || "baidu-asr".equals(service) ? "(private)" : truncate(body);
+        return "homeassistant".equals(service) || "ai".equals(service) || "baidu-asr".equals(service) ? "(private)" : truncate(body);
+    }
+
+    /** 仅向已配置的 HA 站点握手。令牌在握手完成后的认证帧内发送，不进 URL 或日志。 */
+    public static java.util.concurrent.CompletableFuture<java.net.http.WebSocket> homeAssistantSocket(
+            String baseUrl, java.net.http.WebSocket.Listener listener) {
+        URI endpoint = URI.create(baseUrl + "/api/websocket");
+        if (!Set.of("http", "https").contains(endpoint.getScheme()) || endpoint.getHost() == null
+                || endpoint.getRawUserInfo() != null || endpoint.getQuery() != null || endpoint.getFragment() != null) {
+            throw new IllegalArgumentException("Invalid Home Assistant URL");
+        }
+        URI ws = URI.create("ws" + endpoint.toASCIIString().substring(4));
+        return HTTP_CLIENT.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(6)).buildAsync(ws, listener);
+    }
+
+    /** Unbuffered private AI response. No redirects, no payload logging. */
+    public static void aiStream(String url, Map<String,String> headers, byte[] body, int timeout,
+                                java.util.function.Consumer<HttpURLConnection> opened,
+                                StreamReader reader) throws IOException {
+        var connection = (HttpURLConnection) java.net.URI.create(url).toURL().openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(Math.min(timeout, 10000));
+        connection.setReadTimeout(timeout);
+        connection.setRequestMethod("POST");
+        headers.forEach(connection::setRequestProperty);
+        connection.setRequestProperty("Content-Type", "application/json");
+        connection.setRequestProperty("Accept", "text/event-stream");
+        connection.setDoOutput(true);
+        connection.setFixedLengthStreamingMode(body.length);
+        try {
+            opened.accept(connection);
+            try (var output = connection.getOutputStream()) { output.write(body); }
+            int status = connection.getResponseCode();
+            if (status != 200) throw new IOException("AI HTTP " + status);
+            try (var input = connection.getInputStream()) { reader.read(input); }
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    @FunctionalInterface
+    public interface StreamReader {
+        void read(java.io.InputStream input) throws IOException;
     }
 
     private ThirdPartyHttp() {
@@ -94,6 +136,7 @@ public final class ThirdPartyHttp {
                 URL u = URI.create(url).toURL();
                 HttpURLConnection conn = (HttpURLConnection) u.openConnection();
                 conn.setRequestMethod(method);
+                if ("homeassistant".equals(service)) conn.setInstanceFollowRedirects(false);
                 conn.setConnectTimeout(timeoutMs);
                 conn.setReadTimeout(timeoutMs);
                 if ("ai".equals(service) || "baidu-asr".equals(service)) conn.setInstanceFollowRedirects(false);

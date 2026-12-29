@@ -41,13 +41,13 @@ export function sampleDeskPlan(random = Math.random, minimumCount = 0) {
 }
 
 // 常规内容页按正文边缘分区；自由布局的首页只在两条窄边内找位置，卡片另外参与碰撞。
-export function deskLanes(width, height, navRight, center, maxMargin = 180) {
+export function deskLanes(width, height, navRight, center, maxMargin = 180, withinMargin = false) {
   const middle = (width + navRight) / 2
   const leftEnd = center ? Math.min(width, center.left) : Math.min(middle, navRight + maxMargin)
   const rightStart = center ? Math.max(navRight, center.right) : Math.max(middle, width - maxMargin)
   return [
-    { left: Math.max(0, navRight), right: leftEnd, top: 0, bottom: height },
-    { left: rightStart, right: width, top: 0, bottom: height },
+    { left: Math.max(0, navRight), right: leftEnd, top: 0, bottom: height, withinMargin },
+    { left: rightStart, right: width, top: 0, bottom: height, withinMargin },
   ]
 }
 
@@ -77,7 +77,7 @@ function edgePeek(width) {
 // A new page can cover a seat. Hide it there and keep its coordinates for the return trip.
 export function deskSeatFits(seat, lanes, obstacles, cards) {
   const lane = lanes[seat.edge === 'left' ? 0 : 1]
-  const peek = edgePeek(lanes[1].right)
+  const peek = lane.withinMargin ? 0 : edgePeek(lanes[1].right)
   const radius = turnedRadius(seat.size, seat.angle)
   const box = bounds(seat.x, seat.y, radius)
   if (seat.cropWidth) {
@@ -98,7 +98,7 @@ function* deskSeats(item, slot, lanes, obstacles, cards) {
   const preferred = Math.round(Math.min(480, Math.max(180, height * (381 / 914))) * scale)
   const spread = tiltSpread(slot.angle)
   const maxRadius = turnedRadius(preferred, slot.angle)
-  const peek = edgePeek(width)
+  const peek = lanes[0].withinMargin ? 0 : edgePeek(width)
   const near = 0.14 + slot.u * 0.1
   const bands = [near, 1 - near, 0.32, 0.68, 0.08, 0.92]
   for (const side of [slot.side, 1 - slot.side]) {
@@ -112,6 +112,7 @@ function* deskSeats(item, slot, lanes, obstacles, cards) {
         }
       }
       const room = Math.max(0, Math.floor(gutter)) + peek
+      if (lane.withinMargin && room < 44) continue
       // 窄边仍保留物件的画幅，压缩到首选尺寸的七成后只裁切露出的部分。
       const size = Math.min(preferred, Math.max(Math.round(preferred * 0.7), Math.floor((room - 12) / spread)))
       const radius = turnedRadius(size, slot.angle)

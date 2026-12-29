@@ -1,5 +1,6 @@
 package top.ihomy.app.nativeclient.features.me
 
+import kotlinx.coroutines.flow.collect
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -148,12 +150,17 @@ fun MeScreen(
     val familySubColor = palette.text2
     val activeColor = if (palette.isDark) palette.brand else palette.primary
 
+    val pageScroll = rememberScrollState()
+    val scrollRequests = top.ihomy.app.nativeclient.features.main.LocalRootScrollRequest.current
+    LaunchedEffect(scrollRequests) {
+        scrollRequests.collect { pageScroll.scrollTo(0) }
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
             .paperGround(palette)
             .then(if (device.isPhone) Modifier.statusBarsPadding() else Modifier.webPageInset())
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(pageScroll)
             // Web 的 80px 含浮动底栏。MainShell 已给底栏单独分配 56dp，余白跟内容一起滚动。
             .then(if (device.isPhone) Modifier.padding(start = 12.dp, top = 12.dp, end = 12.dp, bottom = 12.dp) else Modifier),
     ) {
@@ -188,7 +195,7 @@ fun MeScreen(
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = user?.displayName ?: t("登录查看更多", "Sign in to see more"),
+                    text = user?.displayName ?: t("未登录", "Signed out"),
                     color = rowTextColor,
                     fontSize = 18.sp,
                     fontWeight = FontWeight(600),
@@ -210,6 +217,7 @@ fun MeScreen(
                         .clip(RoundedCornerShape(16.dp))
                         .background(palette.brand)
                         .clickable { onOpenWeb("/login", t("登录", "Sign in")) }
+                        .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
                         .padding(horizontal = 14.dp, vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {

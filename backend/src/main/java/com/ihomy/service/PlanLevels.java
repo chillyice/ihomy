@@ -168,6 +168,16 @@ class PlanLevels {
                     ItemMedia.requireUpload(url, old instanceof String s ? s : null, viewer, false);
                 }
                 patch(config, floor, dto.getPatch());
+                if (dto.getPatch().containsKey("scale")) {
+                    var value = ((Map<?, ?>) config.get(key)).get("scale");
+                    double unit = value instanceof Number n ? n.doubleValue() : 100;
+                    for (Room r : layer) {
+                        if (r.getDesign() == null || r.getGeometry() == null ||
+                                RoomDesign.stillFits(json, r.getDesign(), r.getGeometry(), unit)) continue;
+                        rooms.update(null, new LambdaUpdateWrapper<Room>().eq(Room::getId, r.getId())
+                                .set(Room::getDesign, RoomDesign.review(json, r.getDesign())));
+                    }
+                }
             }
             case "ORDER" -> {
                 var wanted = dto.getFloorOrder();
@@ -205,7 +215,7 @@ class PlanLevels {
                         order.addFirst(to);
                     }
                     rooms.update(null, new LambdaUpdateWrapper<Room>().eq(Room::getHouseId, h.getId())
-                            .in(Room::getId, ids).set(Room::getFloor, to));
+                            .in(Room::getId, ids).set(Room::getFloor, to).setIncrBy(Room::getMountVersion, 1));
                     if (move.sourceScale() != move.targetScale()) {
                         move.outlines().forEach((id, shape) -> rooms.update(null, new LambdaUpdateWrapper<Room>()
                                 .eq(Room::getId, id).set(Room::getGeometry, shape)));

@@ -5,7 +5,7 @@ import CoreGraphics
 
 enum ItemDict {
     static let itemTypes = ["KITCHENWARE", "INGREDIENT", "DAILY", "CLOTHES", "TOOL", "OTHER"]
-    static let furnitureTypes = ["衣柜", "床", "冰箱", "书桌", "沙发", "茶几", "柜子", "餐桌", "书架", "其他"]
+    static let furnitureTypes = ["衣柜", "床", "冰箱", "书桌", "沙发", "茶几", "柜子", "餐桌", "书架", "电视柜", "床头柜", "绿植", "单椅", "橱柜", "边柜", "地毯", "椅子", "其他"]
 
     static func itemTypeLabel(_ code: String?) -> String {
         switch code {
@@ -55,6 +55,15 @@ enum ItemDict {
         case "茶几": return CGSize(width: 90, height: 50)
         case "冰箱": return CGSize(width: 70, height: 70)
         case "柜子": return CGSize(width: 80, height: 40)
+        case "电视柜": return CGSize(width: 180, height: 40)
+        case "书架": return CGSize(width: 90, height: 35)
+        case "床头柜": return CGSize(width: 45, height: 42)
+        case "绿植": return CGSize(width: 45, height: 45)
+        case "单椅": return CGSize(width: 80, height: 75)
+        case "橱柜": return CGSize(width: 180, height: 60)
+        case "边柜": return CGSize(width: 120, height: 40)
+        case "地毯": return CGSize(width: 180, height: 240)
+        case "椅子": return CGSize(width: 48, height: 48)
         default: return CGSize(width: 100, height: 100)
         }
     }
@@ -297,6 +306,48 @@ struct ItemRow: Decodable, Identifiable {
 
 // MARK: - 房子 / 房间 / 家具 / 户型图
 
+struct ItemDestinationChoice: Identifiable {
+    let room: Int64?
+    let cabinet: Int64?
+    let title: String
+    var id: String {
+        if let cabinet { return "f\(cabinet)" }
+        if let room { return "r\(room)" }
+        return "none"
+    }
+
+    static func label(home: String?, room: ItemRoom?, cabinet: ItemFurniture?) -> String {
+        if let room {
+            return [home, "\(room.floorValue)F", room.displayName, cabinet?.displayName].compactMap { $0 }.joined(separator: " › ")
+        }
+        if let cabinet { return "家具库 › \(cabinet.displayName)" }
+        return "仅文字位置"
+    }
+
+    static func choices(_ houses: [ItemHouse], _ rooms: [ItemRoom], _ cabinets: [ItemFurniture],
+                        owner: Int64?, family: Int64?) -> [Self] {
+        let homes = Dictionary(houses.map { ($0.id, $0.displayName) }, uniquingKeysWith: { first,_ in first })
+        let spaces = Dictionary(rooms.map { ($0.id, $0) }, uniquingKeysWith: { first,_ in first })
+        func option(_ r: ItemRoom?, _ f: ItemFurniture?) -> Self {
+            let home = r?.houseId.flatMap { homes[$0] }
+            return Self(room: r?.id, cabinet: f?.id, title: label(home: home,room: r,cabinet: f))
+        }
+        var rows: [Self] = []
+        if owner == nil || owner == family { rows.append(option(nil,nil)) }
+        for r in rooms where owner == nil || owner == r.familyId { rows.append(option(r,nil)) }
+        for f in cabinets where owner == nil || owner == f.familyId {
+            let r = f.roomId.flatMap { spaces[$0] }
+            if f.roomId != nil && r == nil { continue }
+            rows.append(option(r,f))
+        }
+        let counts = Dictionary(rows.map { ($0.title, 1) }, uniquingKeysWith: +)
+        return rows.map { row in
+            guard let id = row.cabinet ?? row.room, (counts[row.title] ?? 0) > 1 else { return row }
+            return Self(room: row.room, cabinet: row.cabinet, title: "\(row.title) · #\(id)")
+        }
+    }
+}
+
 struct ItemHouse: Decodable, Identifiable {
     let id: Int64
     let familyId: Int64?
@@ -324,6 +375,7 @@ struct ItemRoom: Decodable, Identifiable {
     let sortOrder: Int?
     var note: String?
     var geometry: String?
+    var design: String?
 
     var displayName: String { name?.isEmpty == false ? name! : "未命名房间" }
     var floorValue: Int { floor ?? 1 }
@@ -339,6 +391,7 @@ struct ItemFurniture: Decodable, Identifiable {
     var y: Double?
     var w: Double?
     var h: Double?
+    var rotation: Int?
     var note: String?
 
     var displayName: String { name?.isEmpty == false ? name! : "未命名家具" }

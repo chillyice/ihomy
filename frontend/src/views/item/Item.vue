@@ -203,6 +203,11 @@ const openHouseShare = (row) => panelRef.value?.openHouseShare(row)
   height: 100vh;
   height: 100dvh;
 }
+@media (min-width: 1200px) {
+  .fp-page:has(> .fp-edit-strip) {
+    container: drafting / inline-size;
+  }
+}
 .fp-guest {
   align-self: center;
   max-width: min(410px, 100%);
@@ -306,7 +311,7 @@ const openHouseShare = (row) => panelRef.value?.openHouseShare(row)
   }
 }
 @media (min-width: 900px) {
-  html.theme-warm :where(.gc-main) .fp-page.fp-search-layout:not(:has(> .write-notice)) {
+  html.theme-warm :where(.gc-main) .fp-page.fp-search-layout:not(:has(> .write-notice, > .fp-topbar)) {
     grid-template-rows: minmax(0, 1fr);
     gap: 0;
   }

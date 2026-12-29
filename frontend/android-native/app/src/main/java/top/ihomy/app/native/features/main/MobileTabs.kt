@@ -62,7 +62,7 @@ const val MOBILE_TABS_LOCAL_KEY = "ihomy:mobile:tabs:v1"
 const val MOBILE_TABS_SERVER_KEY = "mobile.tabs.v1"
 val DEFAULT_MOBILE_TABS = listOf("home", "more", "capture", "album", "me")
 private val legacyTabs = listOf("home", "album", "capture", "plan", "me")
-private val editableSlots = 2..3
+private val editableSlots = 1..3
 private val fixedCodes = DEFAULT_MOBILE_TABS.filterIndexed { index, _ -> index !in editableSlots }
 
 /** 可渲染的底栏入口:shellTab 非空表示三 Tab 外壳页(home/more/me),capture 是动作不是页面 */
@@ -103,7 +103,7 @@ fun normalizeMobileTabs(codes: List<String>?, validCodes: List<String> = DEFAULT
             used.add(DEFAULT_MOBILE_TABS[i])
         }
     }
-    val input = codes.orEmpty().takeUnless { it.take(MOBILE_TAB_COUNT) == legacyTabs }.orEmpty()
+    val input = codes.orEmpty()
     for (i in editableSlots) {
         val code = input.getOrNull(i)
         if (code != null && code in validSet && used.add(code)) out[i] = code
@@ -126,12 +126,13 @@ fun parseMobileTabs(raw: String?): List<String>? {
     if (raw.isNullOrBlank()) return null
     return try {
         val arr = JSONArray(raw)
-        buildList {
-            for (i in 0 until arr.length()) {
+        val slots = buildList {
+            for (i in 0 until minOf(arr.length(), MOBILE_TAB_COUNT)) {
                 val item = arr.opt(i)
-                if (item is String) add(item)
+                add(item as? String ?: "")
             }
         }
+        if (arr.length() == MOBILE_TAB_COUNT && slots == legacyTabs) DEFAULT_MOBILE_TABS else slots
     } catch (_: Exception) {
         null
     }
@@ -139,7 +140,9 @@ fun parseMobileTabs(raw: String?): List<String>? {
 
 fun serializeMobileTabs(codes: List<String>): String {
     val arr = JSONArray()
-    codes.filter { it.isNotEmpty() }.take(MOBILE_TAB_COUNT).forEach { arr.put(it) }
+    val slots = codes.filter { it.isNotEmpty() }.take(MOBILE_TAB_COUNT)
+    slots.forEach { arr.put(it) }
+    if (slots == legacyTabs) arr.put("v2") // 主动选回旧默认顺序
     return arr.toString()
 }
 
@@ -335,7 +338,7 @@ fun MobileTabEditorSheet(
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "选中第 3 或第 4 格，再选择功能。",
+                    text = "第 2–4 格可换",
                     color = palette.text2,
                     fontSize = 12.sp,
                 )
@@ -394,7 +397,7 @@ fun MobileTabEditorSheet(
                 }
                 Spacer(Modifier.height(18.dp))
                 Text(
-                    text = "选择要放到第 ${selected + 1} 格的功能",
+                    text = "第 ${selected + 1} 格",
                     color = palette.text,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,

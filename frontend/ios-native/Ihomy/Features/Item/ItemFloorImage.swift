@@ -26,7 +26,7 @@ struct ItemFloorImage: Identifiable {
         return ItemFloorImage(data: bytes, pages: 0, key: key)
     }
 
-    func render(page: Int, angle: Int, limit: Int) throws -> UIImage {
+    func render(page: Int, angle: Int, limit: Int, crop: CGRect = CGRect(x: 0,y: 0,width: 1,height: 1)) throws -> UIImage {
         let image: UIImage
         if pages > 0 {
             guard let sheet = PDFDocument(data: data)?.page(at: page - 1) else { throw ItemIssue("页码无效") }
@@ -53,13 +53,23 @@ struct ItemFloorImage: Identifiable {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
-        return UIGraphicsImageRenderer(size: box, format: format).image { context in
+        let rotated = UIGraphicsImageRenderer(size: box, format: format).image { context in
             UIColor.white.setFill()
             context.fill(CGRect(origin: .zero, size: box))
             context.cgContext.translateBy(x: box.width / 2, y: box.height / 2)
             context.cgContext.rotate(by: CGFloat(angle) * .pi / 180)
             image.draw(in: CGRect(x: -s.width / 2, y: -s.height / 2, width: s.width, height: s.height))
         }
+        guard crop.width < 1 || crop.height < 1 else { return rotated }
+        guard let raster = rotated.cgImage else { throw ItemIssue("无法裁切底图") }
+        let width = CGFloat(raster.width), height = CGFloat(raster.height)
+        let x = min(width-1,max(0,(crop.minX*width).rounded()))
+        let y = min(height-1,max(0,(crop.minY*height).rounded()))
+        let right = min(width,max(x+1,(crop.maxX*width).rounded()))
+        let bottom = min(height,max(y+1,(crop.maxY*height).rounded()))
+        guard let cut = raster.cropping(to: CGRect(x: x,y: y,width: right-x,height: bottom-y))
+        else { throw ItemIssue("裁切区域无效，请重试") }
+        return UIImage(cgImage: cut)
     }
 }
 
@@ -69,6 +79,7 @@ struct ItemFloorImageReview: View {
     let source: ItemFloorImage
     @State private var page = "1"
     @State private var angle = 0
+    @State private var crop = CGRect(x: 0,y: 0,width: 1,height: 1)
     @State private var preview: UIImage?
     @State private var error = ""
     @State private var busy = false
@@ -80,11 +91,12 @@ struct ItemFloorImageReview: View {
         guard valid, let n = Int(page) else { return }
         busy = true
         let rotation = angle
+        let box = crop
         Task {
             defer { busy = false }
             do {
                 let data = try await Task.detached(priority: .userInitiated) { [source] in
-                    try source.render(page: n, angle: rotation, limit: 3200).pngData()
+                    try source.render(page: n, angle: rotation, limit: 3200, crop: box).pngData()
                 }.value
                 guard let data, store.viewKey == source.key else { throw ItemIssue("请重新选择楼层") }
                 if await store.uploadFloorImage(data: data, filename: "floor-plan.png", mimeType: "image/png") {
@@ -99,7 +111,8 @@ struct ItemFloorImageReview: View {
             Text("\(store.currentHouseLabel) · \(store.currentFloor)F").font(.headline)
             Text("仅替换本层底图。轮廓、标尺与物品位置保持不变。").font(.footnote)
             if let preview {
-                Image(uiImage: preview).resizable().scaledToFit().frame(maxHeight: 230).accessibilityLabel("已选底图预览")
+                ItemPageSelector(image: preview, crop: $crop).frame(height: 224).disabled(busy)
+                Text("拖动四角裁切，框内拖动，双指缩放。").font(.footnote)
             } else if error.isEmpty {
                 ProgressView()
             } else {
@@ -109,8 +122,16 @@ struct ItemFloorImageReview: View {
                 TextField("页码", text: $page).keyboardType(.numberPad).itemInputBox()
                 Text("共 \(source.pages) 页").font(.footnote)
             }
-            Button("顺时针旋转 90°") { angle = (angle + 90) % 360 }.buttonStyle(.bordered)
+            HStack {
+                Button("转 90°") {
+                    crop = CGRect(x: 1-crop.maxY,y: crop.minX,width: crop.height,height: crop.width)
+                    angle = (angle + 90) % 360
+                }
+                Button("缩小选框") { crop = ItemPageSelector.zoom(crop,0.85) }
+                Button("整页") { crop = CGRect(x: 0,y: 0,width: 1,height: 1) }
+            }.buttonStyle(.bordered).disabled(busy)
         }
+        .onChange(of: page) { _,_ in crop = CGRect(x: 0,y: 0,width: 1,height: 1) }
         .task(id: key) {
             error = ""
             preview = nil

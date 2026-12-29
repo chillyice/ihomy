@@ -49,6 +49,7 @@ data class Room(
     val sortOrder: Int? = null,
     val note: String? = null,
     val geometry: String? = null,
+    val design: String? = null,
     val createdBy: Long? = null,
     val createdAt: String? = null,
     val updatedAt: String? = null,
@@ -65,6 +66,7 @@ data class Furniture(
     val y: Double? = null,
     val w: Double? = null,
     val h: Double? = null,
+    val rotation: Int? = null,
     val note: String? = null,
     val createdBy: Long? = null,
     val createdAt: String? = null,
@@ -284,7 +286,7 @@ fun itemTypeLabel(type: String?): String = when (type) {
     else -> "其他"
 }
 
-val FURNITURE_TYPES = listOf("衣柜", "床", "冰箱", "书桌", "沙发", "茶几", "柜子", "餐桌", "书架", "其他")
+val FURNITURE_TYPES = listOf("衣柜", "床", "冰箱", "书桌", "沙发", "茶几", "柜子", "餐桌", "书架", "电视柜", "床头柜", "绿植", "单椅", "橱柜", "边柜", "地毯", "椅子", "其他")
 
 data class FurnPreset(val type: String, val w: Float, val h: Float)
 
@@ -297,6 +299,15 @@ val FURN_PRESETS = listOf(
     FurnPreset("茶几", 90f, 50f),
     FurnPreset("冰箱", 70f, 70f),
     FurnPreset("柜子", 80f, 40f),
+    FurnPreset("电视柜", 180f, 40f),
+    FurnPreset("书架", 90f, 35f),
+    FurnPreset("床头柜", 45f, 42f),
+    FurnPreset("绿植", 45f, 45f),
+    FurnPreset("单椅", 80f, 75f),
+    FurnPreset("橱柜", 180f, 60f),
+    FurnPreset("边柜", 120f, 40f),
+    FurnPreset("地毯", 180f, 240f),
+    FurnPreset("椅子", 48f, 48f),
 )
 
 // ---------- 户型图 floorPlans JSON 辅助 ----------

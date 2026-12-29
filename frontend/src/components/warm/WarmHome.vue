@@ -1403,7 +1403,8 @@ html.theme-warm.dark .gc-home {
 
 .gc-main-head {
   display: flex;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 20px;
@@ -1471,6 +1472,7 @@ html.theme-warm.dark .gc-home {
 }
 .gc-head-btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1926,6 +1928,23 @@ html.theme-warm.dark .gc-home {
 }
 .gc-more:hover {
   color: var(--color-brand);
+}
+.gc-more:focus-visible {
+  outline: 2px solid var(--leaf-ink);
+  outline-offset: 2px;
+}
+@media (any-pointer: coarse) {
+  .gc-head-btns .gc-btn.sm,
+  .gc-more {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .gc-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-block: -12px;
+  }
 }
 
 /* 收支比例条 */

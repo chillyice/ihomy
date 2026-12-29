@@ -178,6 +178,8 @@ internal object ChatNavState {
     var chatPageVisible by mutableStateOf(false)
     var floatPanelOpen by mutableStateOf(false)
     var floatEnabled by mutableStateOf(true)
+    // 供手机滚动列表的末行操作避让浮标，关闭浮标或没有聊天会话时沿用页面原来的留白。
+    val actionInset get() = if (floatEnabled && ChatHostController.current != null) BALL_SIZE.dp else 0.dp
     private var loaded = false
 
     fun loadFloat(context: Context) {

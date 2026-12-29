@@ -26,6 +26,12 @@ final class NativeWindowDesk {
         plan = WindowSlot.sample(minimum: 1)
     }
 
+    func isVisible(in env: AppEnvironment) -> Bool {
+        let path = env.router.desktopPath.last?.mobileWebPath ?? "/home"
+        return state.enabled && !plan.isEmpty && NativeLighting.visible(on: path) &&
+            !path.hasSuffix("/edit") && !path.hasSuffix("/new") && !path.hasPrefix("/vault") && env.hostedPath == nil
+    }
+
     private func allowed(_ path: String, _ env: AppEnvironment) -> Bool {
         let userID = env.session.user?.id
         let child = env.session.user?.role == "CHILD" || WarmFeatureGateVisibility.displayMode(userId: userID) == "child"
@@ -232,16 +238,17 @@ struct NativeWindowDeskOverlay: View {
     @Environment(ChatStore.self) private var chat
     private let desk = NativeWindowDesk.shared
     let maxContentWidth: CGFloat
+    let inset: CGFloat
 
     var body: some View {
         let path = env.router.desktopPath.last?.mobileWebPath ?? "/home"
-        if desk.state.enabled, !desk.plan.isEmpty, NativeLighting.visible(on: path),
-           !path.hasSuffix("/edit"), !path.hasSuffix("/new"), !path.hasPrefix("/vault"), env.hostedPath == nil {
+        if desk.isVisible(in: env) {
             TimelineView(.everyMinute) { context in
                 GeometryReader { geo in
-                    let margin = 20 + max(0, (geo.size.width - maxContentWidth) / 2)
+                    let margin = inset + max(0, (geo.size.width - maxContentWidth) / 2)
                     let objects = desk.items(env, feed: feed, unread: chat.totalUnread, now: context.date)
-                    let seats = WindowSeat.arrange(objects, plan: desk.plan, bounds: geo.size, margin: margin)
+                    let seats = WindowSeat.arrange(objects, plan: desk.plan, bounds: geo.size,
+                                                   margin: margin, withinMargin: !env.router.desktopPath.isEmpty)
                     ForEach(seats) { seat in
                         WindowDeskButton(seat: seat, bounds: geo.size) {
                             desk.open(seat.item, env: env, feed: feed, unread: chat.totalUnread)

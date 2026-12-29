@@ -34,8 +34,6 @@ public class ScheduleRecordService {
     private static final int MAX_CLIENT_KEY_LENGTH = 64;
     /** 服务端防抖窗口:同用户同事件 2 秒内只保留一条(前端还有按钮锁兜底) */
     private static final int DEDUPE_WINDOW_SECONDS = 2;
-    /** 修改时间允许比服务器当前时间超出的钟差容忍 */
-    private static final int FUTURE_TOLERANCE_MINUTES = 2;
     /** 查询/报表区间上限(含首尾) */
     private static final int MAX_RANGE_DAYS = 366;
     /** 未传区间时默认看最近 7 天 */
@@ -46,8 +44,8 @@ public class ScheduleRecordService {
     private final ScheduleRecordMapper recordMapper;
 
     /**
-     * 新增一条记录(当前时间)。
-     * 幂等顺序:clientKey 命中直接返回已有记录 → 同事件 2 秒内已有记录直接返回 → 插入;
+     * 先按 clientKey 幂等，再按事件的发生时间防重。实时记录保留 2 秒防抖，
+     * 补记只匹配同一秒，允许连续补记不同时间。只有真正新增时才能提供撤回操作。
      * 并发同 clientKey 触发唯一键冲突时回查并返回已有记录。
      */
     public Map<String, Object> create(Long userId, Long familyId, ScheduleRecordDTO dto, String clientKey) {
@@ -69,41 +67,53 @@ public class ScheduleRecordService {
         }
         if (key != null) {
             ScheduleRecord existing = recordMapper.findByClientKey(userId, key);
-            if (existing != null) return view(existing);
+            if (existing != null) return createView(existing, false);
         }
         LocalDateTime now = LocalDateTime.now().withNano(0);
-        ScheduleRecord recent = recordMapper.findLatestByItemBetween(
-                userId, itemKey, now.minusSeconds(DEDUPE_WINDOW_SECONDS), now);
-        if (recent != null) return view(recent);
+        boolean backfill = dto.getRecordedAt() != null;
+        LocalDateTime recordedAt = backfill ? validateTime(dto.getRecordedAt(), now) : now;
+        ScheduleRecord recent = recordMapper.findLatestByItemBetween(userId, itemKey,
+                backfill ? recordedAt : now.minusSeconds(DEDUPE_WINDOW_SECONDS), recordedAt);
+        if (recent != null) return createView(recent, false);
 
         ScheduleRecord record = new ScheduleRecord();
         record.setUserId(userId);
         record.setFamilyId(familyId);
         record.setItemKey(itemKey);
         record.setItemName(itemName);
-        record.setRecordedAt(now);
+        record.setRecordedAt(recordedAt);
         record.setClientKey(key);
         record.setCreatedAt(now);
         try {
             recordMapper.insert(record);
         } catch (DuplicateKeyException e) {
             ScheduleRecord existing = key == null ? null : recordMapper.findByClientKey(userId, key);
-            if (existing != null) return view(existing);
+            if (existing != null) return createView(existing, false);
             throw e;
         }
-        return view(record);
+        return createView(record, true);
+    }
+
+    private Map<String, Object> createView(ScheduleRecord record, boolean created) {
+        Map<String, Object> result = view(record);
+        result.put("created", created);
+        return result;
+    }
+
+    private LocalDateTime validateTime(LocalDateTime value, LocalDateTime now) {
+        if (value == null) throw new BizException(ResultCode.BAD_REQUEST, "请选择记录时间");
+        if (value.getYear() < 1000) throw new BizException(ResultCode.BAD_REQUEST, "记录时间超出范围");
+        LocalDateTime at = value.withNano(0);
+        if (at.isAfter(now)) throw new BizException(ResultCode.BAD_REQUEST, "记录时间不能晚于当前时间");
+        return at;
     }
 
     /** 修改记录时间(只改时间;必须属于本人;不能晚于当前时间) */
     public Map<String, Object> updateTime(Long userId, Long id, LocalDateTime recordedAt) {
         if (id == null) throw new BizException(ResultCode.BAD_REQUEST, "缺少记录ID");
-        if (recordedAt == null) throw new BizException(ResultCode.BAD_REQUEST, "请选择记录时间");
-        if (recordedAt.isAfter(LocalDateTime.now().plusMinutes(FUTURE_TOLERANCE_MINUTES))) {
-            throw new BizException(ResultCode.BAD_REQUEST, "记录时间不能晚于当前时间");
-        }
+        LocalDateTime normalized = validateTime(recordedAt, LocalDateTime.now());
         ScheduleRecord record = recordMapper.selectOwned(id, userId);
         if (record == null) throw new BizException(ResultCode.NOT_FOUND);
-        LocalDateTime normalized = recordedAt.withNano(0);
         recordMapper.updateRecordedAt(id, userId, normalized);
         record.setRecordedAt(normalized);
         return view(record);

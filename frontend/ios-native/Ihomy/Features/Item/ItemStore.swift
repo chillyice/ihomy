@@ -112,6 +112,10 @@ final class ItemStore {
     var focusedItemId: Int64?
     var focusToken = 0
     var fitToken = 0
+    var layers: ItemPlanLayers {
+        didSet { layers.save(key: layerKey) }
+    }
+    private let layerKey: String
     var floorImage: UIImage?
     var pendingPresetType: String?
     var pendingLibraryFurnitureId: Int64?
@@ -172,6 +176,10 @@ final class ItemStore {
 
     init(env: AppEnvironment) {
         self.env = env
+        let user = env.session.user
+        let key = "item.layers.\(user?.familyId ?? 0).\(user?.id ?? 0)"
+        layerKey = key
+        layers = ItemPlanLayers.load(key: key)
     }
 
     #if DEBUG && targetEnvironment(simulator)
@@ -180,11 +188,22 @@ final class ItemStore {
         let decoder = JSONDecoder()
         houses = try decoder.decode([ItemHouse].self, from: Data(#"[{"id":1,"name":"测试住宅","planVersion":1}]"#.utf8))
         currentHouseId = 1
-        let plan = #"{"houseId":1,"floor":1,"planVersion":1,"capabilities":["ITEM_REQUEST_V1"],"rooms":[{"id":11,"name":"厨房","houseId":1,"floor":1,"geometry":"[{\"x\":0,\"y\":0},{\"x\":420,\"y\":0},{\"x\":420,\"y\":310},{\"x\":0,\"y\":310}]"}]}"#
+        let scene = ProcessInfo.processInfo.arguments.contains("--sample-item-scene")
+        let contents = scene ? #"""
+            "furnitures":[{"id":8,"name":"测试餐柜","roomId":11,"type":"柜子",
+                           "rotation":90,"x":145,"y":110,"w":120,"h":60}],
+            "items":[{"id":19,"name":"备用钥匙","aliases":"KEY","position":"第二格","roomId":11,
+                      "furnitureId":8,"markSource":"MANUAL","relX":0.22,"relY":0.23}],
+            """# : ""
+        let plan = #"{"houseId":1,"floor":1,"planVersion":1,\#(contents)"capabilities":["ITEM_REQUEST_V1"],"rooms":[{"id":11,"name":"厨房","houseId":1,"floor":1,"geometry":"[{\"x\":0,\"y\":0},{\"x\":420,\"y\":0},{\"x\":420,\"y\":310},{\"x\":0,\"y\":310}]"}]}"#
         floorPlan = try decoder.decode(ItemFloorPlanResponse.self, from: Data(plan.utf8))
         allRooms = floorPlan?.safeRooms ?? []
         let cabinets = #"[{"id":8,"name":"测试餐柜","roomId":11,"type":"柜子"}]"#
-        allFurnitures = try decoder.decode([ItemFurniture].self, from: Data(cabinets.utf8))
+        if scene {
+            allFurnitures = floorPlan?.safeFurnitures ?? []
+        } else {
+            allFurnitures = try decoder.decode([ItemFurniture].self, from: Data(cabinets.utf8))
+        }
         displayedFloor = floorKey
     }
     #endif
@@ -1077,7 +1096,7 @@ final class ItemStore {
             searched = true
             searchBusy = false
             aiSearching = false
-            if !listMode && activate, let first = filteredHits.first(where: { $0.canLocate }) {
+            if !listMode && activate, filteredHits.count == 1, let first = filteredHits.first, first.canLocate {
                 await locateItem(first)
             }
         } catch {

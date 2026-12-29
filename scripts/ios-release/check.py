@@ -79,8 +79,10 @@ def identity(data):
             if not info.get("NFCReaderUsageDescription", "").strip() or ent.get(
                     "com.apple.developer.nfc.readersession.formats") != ["TAG"]:
                 raise ValueError("Check main app NFC reading capability and usage description")
-            if not info.get("NSHealthShareUsageDescription", "").strip() or ent.get("com.apple.developer.healthkit") is not True:
-                raise ValueError("Check main app HealthKit and health read usage description")
+            if (ent.get("com.apple.developer.healthkit") is not True
+                    or not info.get("NSHealthShareUsageDescription", "").strip()
+                    or not info.get("NSHealthUpdateUsageDescription", "").strip()):
+                raise ValueError("Check main app HealthKit and both usage descriptions")
         if suffix:
             section = re.split(r"\n  \w+:", project.split(f"\n  {target}:\n", 1)[1], maxsplit=1)[0]
             if re.search(r"PRODUCT_BUNDLE_IDENTIFIER:\s*(\S+)", section)[1] != data["bundle"] + suffix:

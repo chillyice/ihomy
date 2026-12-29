@@ -1,0 +1,59 @@
+{"plan":{
+  "houseId":37,
+  "houseName":"松风家",
+  "floor":1,
+  "scale":100,
+  "planVersion":4,
+  "capabilities":[
+    "ATOMIC_GEOMETRY",
+    "PLACEMENT",
+    "UNDO_RESHAPE",
+    "ITEM_REQUEST_V1",
+    "FACING",
+    "ROOM_DESIGN",
+    "LEVELS",
+    "LOCATIONS"
+  ],
+  "rooms":[
+    {"id":1,"houseId":37,"familyId":1,"name":"餐厨区","floor":1,"geometry":"[{\"x\":0,\"y\":0},{\"x\":540,\"y\":0},{\"x\":540,\"y\":340},{\"x\":0,\"y\":340}]","design":"{\"height\":2.7,\"floor\":\"tile\",\"openings\":[{\"edge\":0,\"offset\":1.29,\"width\":1.42,\"type\":\"window\",\"sill\":1,\"height\":1.45,\"swing\":1},{\"edge\":3,\"offset\":1.15,\"width\":1.2,\"type\":\"window\",\"sill\":1,\"height\":1.45,\"swing\":1},{\"edge\":2,\"offset\":0.33,\"width\":0.99,\"type\":\"open\",\"sill\":0,\"height\":2.25,\"swing\":1}]}"},
+    {"id":2,"houseId":37,"familyId":1,"name":"主卧","floor":1,"geometry":"[{\"x\":540,\"y\":0},{\"x\":940,\"y\":0},{\"x\":940,\"y\":340},{\"x\":540,\"y\":340}]","design":"{\"height\":2.7,\"floor\":\"wood\",\"openings\":[{\"edge\":0,\"offset\":1.76,\"width\":1.23,\"type\":\"window\",\"sill\":1,\"height\":1.45,\"swing\":1},{\"edge\":3,\"offset\":0.18,\"width\":0.8,\"type\":\"door\",\"sill\":0,\"height\":2.25,\"swing\":1}]}"},
+    {"id":3,"houseId":37,"familyId":1,"name":"客厅","floor":1,"geometry":"[{\"x\":0,\"y\":340},{\"x\":540,\"y\":340},{\"x\":540,\"y\":690},{\"x\":0,\"y\":690}]","design":"{\"height\":2.7,\"floor\":\"wood\",\"openings\":[{\"edge\":3,\"offset\":1.005,\"width\":1.49,\"type\":\"window\",\"sill\":1,\"height\":1.45,\"swing\":1},{\"edge\":2,\"offset\":1.57,\"width\":2.26,\"type\":\"window\",\"sill\":1,\"height\":1.45,\"swing\":1}]}"},
+    {"id":4,"houseId":37,"familyId":1,"name":"书房","floor":1,"geometry":"[{\"x\":540,\"y\":340},{\"x\":940,\"y\":340},{\"x\":940,\"y\":690},{\"x\":540,\"y\":690}]","design":"{\"height\":2.7,\"floor\":\"wood\",\"openings\":[{\"edge\":1,\"offset\":1.43,\"width\":1.16,\"type\":\"window\",\"sill\":1,\"height\":1.45,\"swing\":1},{\"edge\":3,\"offset\":2.49,\"width\":0.8,\"type\":\"door\",\"sill\":0,\"height\":2.25,\"swing\":1}]}"}
+  ],
+  "furnitures":[
+    {"id":1,"name":"橱柜","type":"橱柜","roomId":1,"x":11,"y":6.5,"w":260,"h":61,"rotation":0},
+    {"id":2,"name":"餐桌","type":"餐桌","roomId":1,"x":113,"y":160,"w":176,"h":88,"rotation":0},
+    {"id":3,"name":"边柜","type":"边柜","roomId":1,"x":455.5,"y":36,"w":43,"h":132,"rotation":90},
+    {"id":4,"name":"绿植","type":"绿植","roomId":1,"x":17,"y":267,"w":52,"h":52,"rotation":0},
+    {"id":5,"name":"双人床","type":"双人床","roomId":2,"x":614,"y":8.5,"w":192,"h":215,"rotation":0},
+    {"id":6,"name":"衣柜","type":"衣柜","roomId":2,"x":873,"y":14,"w":60,"h":224,"rotation":90},
+    {"id":7,"name":"床头柜","type":"床头柜","roomId":2,"x":562,"y":21,"w":46,"h":44,"rotation":0},
+    {"id":8,"name":"床头柜","type":"床头柜","roomId":2,"x":813,"y":21,"w":46,"h":44,"rotation":0},
+    {"id":9,"name":"绿植","type":"绿植","roomId":2,"x":863,"y":265,"w":52,"h":52,"rotation":0},
+    {"id":10,"name":"沙发","type":"沙发","roomId":3,"x":83,"y":572.5,"w":260,"h":95,"rotation":0},
+    {"id":11,"name":"茶几","type":"茶几","roomId":3,"x":158,"y":466,"w":110,"h":56,"rotation":0},
+    {"id":12,"name":"电视柜","type":"电视柜","roomId":3,"x":107.5,"y":351.5,"w":215,"h":35,"rotation":0},
+    {"id":13,"name":"单椅","type":"单椅","roomId":3,"x":16,"y":441,"w":82,"h":82,"rotation":0},
+    {"id":14,"name":"绿植","type":"绿植","roomId":3,"x":23,"y":609,"w":52,"h":52,"rotation":0},
+    {"id":15,"name":"边柜","type":"边柜","roomId":3,"x":454.5,"y":533,"w":43,"h":132,"rotation":90},
+    {"id":16,"name":"书桌","type":"书桌","roomId":4,"x":663,"y":350,"w":176,"h":70,"rotation":0},
+    {"id":17,"name":"书柜","type":"书柜","roomId":4,"x":888,"y":390,"w":38,"h":170,"rotation":90},
+    {"id":18,"name":"单椅","type":"单椅","roomId":4,"x":773,"y":585,"w":82,"h":82,"rotation":0},
+    {"id":19,"name":"绿植","type":"绿植","roomId":4,"x":867,"y":617,"w":52,"h":52,"rotation":0},
+    {"id":20,"name":"地毯","type":"地毯","roomId":3,"x":72,"y":456,"w":282,"h":195,"rotation":0}
+  ],
+  "items":[
+    {"id":900,"name":"备用钥匙","position":"靠门一侧 · 上层小盒","furnitureId":15,"relX":0.5,"relY":0.5,"markSource":"MANUAL","locationVersion":2},
+    {"id":901,"name":"相机","position":"书柜 · 第二层","furnitureId":17,"relX":0.5,"relY":0.32,"markSource":"MANUAL","locationVersion":2},
+    {"id":902,"name":"护照","position":"衣柜 · 顶层收纳盒","furnitureId":6,"relX":0.5,"relY":0.18,"markSource":"MANUAL","locationVersion":2},
+    {"id":903,"name":"茶叶","position":"餐厨区边柜 · 左侧","furnitureId":3,"relX":null,"relY":null,"markSource":"NONE","locationVersion":2}
+  ]
+},"devices":[
+  {"id":1,"name":"餐厨区灯","domain":"light","roomId":1,"x":0.4,"y":0.53,"height":2.38,"state":"on","available":true,"controllable":true,"attributes":{"brightness":230},"anchorVersion":2},
+  {"id":2,"name":"主卧灯","domain":"light","roomId":2,"x":0.51,"y":0.29,"height":2.38,"state":"on","available":true,"controllable":true,"attributes":{"brightness":230},"anchorVersion":2},
+  {"id":3,"name":"客厅灯","domain":"light","roomId":3,"x":0.39,"y":0.51,"height":2.38,"state":"on","available":true,"controllable":true,"attributes":{"brightness":230},"anchorVersion":2},
+  {"id":4,"name":"书房灯","domain":"light","roomId":4,"x":0.51,"y":0.14,"height":1.24,"state":"on","available":true,"controllable":true,"attributes":{"brightness":230},"anchorVersion":2},
+  {"id":5,"name":"客厅窗帘","roomId":3,"x":0.05,"y":0.5,"height":2.4,"domain":"cover","state":"open","attributes":{"current_position":79,"supported_features":15},"available":true,"controllable":true,"anchorVersion":1},
+  {"id":6,"name":"电视","roomId":3,"x":0.4,"y":0.09,"height":1.41,"domain":"media_player","state":"playing","attributes":{},"available":true,"controllable":true,"anchorVersion":1},
+  {"id":7,"name":"卧室空调","roomId":2,"x":0.18,"y":0.82,"height":2.45,"domain":"climate","state":"cool","attributes":{"temperature":24,"current_temperature":26,"hvac_modes":["off","cool","heat","dry","fan_only"]},"available":true,"controllable":true,"anchorVersion":1}
+]}
