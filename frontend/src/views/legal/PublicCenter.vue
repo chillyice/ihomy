@@ -37,6 +37,7 @@ load()
         <button type="button" @click="applyLocale(locale === 'en' ? 'zh-CN' : 'en')">{{ locale === 'en' ? '简体中文' : 'English' }}</button>
       </header>
       <nav :aria-label="t('hub')">
+        <router-link :to="{ name: 'Home' }">{{ $t('device.backHome') }}</router-link>
         <router-link v-for="(url, key) in pages" :key="key" :to="url">{{ t(key) }}</router-link>
       </nav>
       <article class="card">

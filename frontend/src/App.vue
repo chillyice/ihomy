@@ -177,7 +177,11 @@ provide('holdPageShell', holdPageShell)
 provide('holdRecipeShell', holdPageShell)
 const appStore = useAppStore()
 const userStore = useUserStore()
-const gate = useAgreement(userStore)
+const gate = useAgreement(userStore, () => {
+  // 签署前的首页请求可能仍在等待 40322。丢弃旧请求，切到自家首页后再由外壳初始化。
+  appStore.reset()
+  if (!isHostedPage) return openCachedHome()
+})
 function declineAgreement() {
   userStore.logout()
   router.replace('/login')

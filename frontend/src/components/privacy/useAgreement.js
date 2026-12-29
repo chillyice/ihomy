@@ -7,11 +7,19 @@ export function validPolicy(policy) {
 }
 
 // No browser flag can approve an account. Discard late responses after logout or a change of identity.
-export function useAgreement(user) {
+export function useAgreement(user, onAccepted) {
   const account = computed(() => (user.isLoggedIn && !user.mustChangePassword ? String(user.userInfo?.id || 'session') : ''))
   const gate = reactive({ locked: false, policy: null, failed: false, saving: false, reload, accept })
   let generation = 0
   let checking = false
+  async function unlock(run) {
+    // 仅在解除当前弹窗时跳转。已签署账号的后台检查保留原页面。
+    if (gate.locked && onAccepted) await onAccepted()
+    if (run === generation) {
+      gate.locked = false
+      gate.policy = null
+    }
+  }
   async function reload() {
     const run = ++generation
     checking = true
@@ -32,7 +40,7 @@ export function useAgreement(user) {
       const result = await storeApi.agreement()
       if (run !== generation) return
       if ((user.userInfo?.id && result.userId !== user.userInfo.id) || !validPolicy(result.policy)) throw new Error('agreement')
-      if (result.accepted === true) gate.locked = false
+      if (result.accepted === true) await unlock(run)
       else {
         gate.policy = result.policy
         gate.locked = true
@@ -49,7 +57,7 @@ export function useAgreement(user) {
     gate.saving = true
     try {
       await storeApi.acceptAgreement(version)
-      if (run === generation) gate.locked = false
+      if (run === generation) await unlock(run)
     } catch {
       // A newer document may have been published while the dialog was open.
       if (run === generation) await reload()

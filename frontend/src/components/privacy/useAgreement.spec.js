@@ -85,3 +85,56 @@ it('coalesces token and profile assignment into one check', async () => {
   expect(storeApi.agreement).toHaveBeenCalledOnce()
   expect(gate.locked).toBe(false)
 })
+
+it('continues only after the current account has confirmed the displayed agreement', async () => {
+  const onAccepted = vi.fn()
+  storeApi.agreement.mockResolvedValue({ userId: 5, accepted: false, policy: policy('current') })
+  const gate = scope.run(() => useAgreement(user, onAccepted))
+  await nextTick()
+  await gate.accept('outdated')
+  storeApi.acceptAgreement.mockRejectedValueOnce(new Error('offline'))
+  await gate.accept('current')
+  expect(onAccepted).not.toHaveBeenCalled()
+  expect(gate.locked).toBe(true)
+  await gate.accept('current')
+  expect(gate.locked).toBe(false)
+  expect(onAccepted).toHaveBeenCalledOnce()
+  storeApi.agreement.mockResolvedValue({ userId: 5, accepted: true, policy: policy('current') })
+  await gate.reload()
+  expect(onAccepted).toHaveBeenCalledOnce()
+})
+
+it('does not redirect a different account when an old confirmation arrives late', async () => {
+  const onAccepted = vi.fn()
+  storeApi.agreement.mockResolvedValueOnce({ userId: 5, accepted: false, policy: policy('current') })
+  const gate = scope.run(() => useAgreement(user, onAccepted))
+  await nextTick()
+  const pending = gate.accept('current')
+  user.isLoggedIn = false
+  user.userInfo.id = 6
+  storeApi.agreement.mockResolvedValueOnce({ userId: 6, accepted: true, policy: policy('current') })
+  user.isLoggedIn = true
+  await pending
+  await nextTick()
+  expect(gate.locked).toBe(false)
+  expect(onAccepted).not.toHaveBeenCalled()
+})
+
+it('waits for navigation before remounting the app when a retry confirms a lost response', async () => {
+  const { promise, resolve } = Promise.withResolvers()
+  const onAccepted = vi.fn(() => promise)
+  storeApi.agreement
+    .mockResolvedValueOnce({ userId: 5, accepted: false, policy: policy('current') })
+    .mockResolvedValueOnce({ userId: 5, accepted: true, policy: policy('current') })
+  storeApi.acceptAgreement.mockRejectedValueOnce(new Error('lost response'))
+  const gate = scope.run(() => useAgreement(user, onAccepted))
+  await nextTick()
+  const pending = gate.accept('current')
+  await nextTick()
+  await nextTick()
+  expect(onAccepted).toHaveBeenCalledOnce()
+  expect(gate.locked).toBe(true)
+  resolve()
+  await pending
+  expect(gate.locked).toBe(false)
+})
