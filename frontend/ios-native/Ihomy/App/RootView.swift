@@ -101,9 +101,7 @@ private struct SplashView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "house.fill")
-                .font(.system(size: 44, weight: .semibold))
-                .foregroundStyle(env.theme.palette.brand)
+            IhomyLogo(size: 56)
             Text("ihomy")
                 .font(.title2.weight(.semibold))
                 .foregroundStyle(env.theme.palette.text)

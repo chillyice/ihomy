@@ -270,9 +270,7 @@ struct WarmDesktopShellView: View {
                     .frame(width: 44, height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             } else {
-                Image(systemName: "house.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(palette.brandText)
+                IhomyLogo(size: 44, cornerRadius: 14)
             }
         }
         .frame(width: 44, height: 44)

@@ -691,33 +691,14 @@ struct AuthWordmark: View {
     let fontSize: CGFloat
 
     var body: some View {
-        let palette = env.theme.palette
         HStack(alignment: .center, spacing: fontSize * 0.3) {
-            AuthAppIcon(size: fontSize * 1.25, palette: palette)
+            IhomyLogo(size: fontSize * 1.25)
             Text("ihomy")
                 .font(.system(size: fontSize, weight: .bold))
                 .foregroundStyle(env.theme.primaryColor)
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("ihomy")
-    }
-}
-
-struct AuthAppIcon: View {
-    let size: CGFloat
-    let palette: ThemePalette
-    var cornerRadius: CGFloat? = nil
-
-    var body: some View {
-        let radius = cornerRadius ?? size * 0.22
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        Image("preview-window-dark")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .clipShape(shape)
-            .accessibilityHidden(true)
     }
 }
 

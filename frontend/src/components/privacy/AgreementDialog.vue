@@ -1,8 +1,11 @@
 <script setup>
 import { onMounted, ref, watch } from 'vue'
+import { appIconImage, useAppIconStore } from '@/stores/appIcon'
 import AgreementText from './AgreementText.vue'
 const props = defineProps({ gate: Object, preview: Object })
 const emit = defineEmits(['close', 'leave'])
+// iOS Store 精简包只包含默认图标，与该渠道的页头保持一致。
+const appIcon = import.meta.env.IHOMY_IOS_STORE ? { image: appIconImage('window-dark') } : useAppIconStore()
 const dialog = ref(null)
 const checked = ref(false)
 watch(
@@ -23,7 +26,7 @@ onMounted(() => dialog.value.showModal())
     >
       <div class="sheet">
         <div class="heading">
-          <img :src="'/app-icons/window-dark/icon-96.png'" alt="ihomy" width="38" height="38" />
+          <img :src="appIcon.image" alt="ihomy" width="38" height="38" />
           <div>
             <h2 id="agreement-title">{{ $t('agreement.title') }}</h2>
             <p v-if="gate?.policy">{{ $t('agreement.intro') }}</p>

@@ -222,7 +222,7 @@ private struct AuthAgreementPreviewSheet: View {
         let buttonShape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                AuthAppIcon(size: 38, palette: palette, cornerRadius: 10)
+                IhomyLogo(size: 38, cornerRadius: 10)
                 Text("隐私协议")
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(palette.text)

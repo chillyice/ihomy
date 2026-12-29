@@ -1236,10 +1236,13 @@ struct WallpaperView: View {
         ZStack {
             Color.black.opacity(0.3).ignoresSafeArea()
             VStack(alignment: .leading, spacing: 12) {
-                Text("ihomy")
-                    .font(.system(size: 22, weight: .semibold))
-                    .kerning(0.9)
-                    .foregroundStyle(pal.text)
+                HStack(spacing: 7) {
+                    IhomyLogo(size: 28)
+                    Text("ihomy")
+                        .font(.system(size: 22, weight: .semibold))
+                        .kerning(0.9)
+                        .foregroundStyle(pal.text)
+                }
                 Text("登录后显示家人照片、纪念日与待办(本页只读)")
                     .font(.system(size: 12.5))
                     .foregroundStyle(pal.textSecondary)

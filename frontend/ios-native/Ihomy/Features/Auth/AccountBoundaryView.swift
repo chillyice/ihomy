@@ -23,7 +23,7 @@ struct AccountBoundaryView: View {
             let frame = RoundedRectangle(cornerRadius: 18, style: .continuous)
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
-                    AuthAppIcon(size: 38, palette: palette, cornerRadius: 10)
+                    IhomyLogo(size: 38, cornerRadius: 10)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("隐私协议")
                             .font(.system(size: 20, weight: .semibold))

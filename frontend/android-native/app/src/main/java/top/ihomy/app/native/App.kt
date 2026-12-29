@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +42,7 @@ import top.ihomy.app.nativeclient.core.PublicShareTarget
 import top.ihomy.app.nativeclient.core.auth.SessionState
 import top.ihomy.app.nativeclient.core.config.AppConfig
 import top.ihomy.app.nativeclient.core.design.IhomyTheme
+import top.ihomy.app.nativeclient.core.design.IhomyWordmark
 import top.ihomy.app.nativeclient.core.design.LocalPalette
 import top.ihomy.app.nativeclient.core.parsePublicShareLink
 import top.ihomy.app.nativeclient.core.theme.ThemePalettes
@@ -247,7 +247,7 @@ private fun SplashScreen() {
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("ihomy", color = palette.primary, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            IhomyWordmark(fontSize = 34)
             Text("家庭内容共享空间", color = palette.text2, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
             CircularProgressIndicator(modifier = Modifier.size(24.dp), color = palette.brand, strokeWidth = 2.dp)

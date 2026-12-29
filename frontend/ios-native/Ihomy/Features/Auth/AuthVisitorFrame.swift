@@ -100,7 +100,7 @@ struct AuthVisitorFrame<Content: View>: View {
                         if let cover = home?.family?.coverImage, !cover.isEmpty {
                             RemoteImage(path: cover, thumbnail: false)
                         } else {
-                            Image(systemName: "house.fill").foregroundStyle(palette.brand)
+                            IhomyLogo(size: 44, cornerRadius: 12)
                         }
                     }
                     .frame(width: 44, height: 44)

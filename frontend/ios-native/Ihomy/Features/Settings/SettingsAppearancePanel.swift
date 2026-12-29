@@ -132,23 +132,22 @@ private struct ThemeSample: View {
     }
 }
 
+private extension IhomyAppIcon {
+    var label: String {
+        switch self {
+        case .windowDark: return "深色窗户"
+        case .windowLight: return "浅色窗户"
+        case .leafDark: return "深色叶片"
+        case .leafLight: return "浅色叶片"
+        }
+    }
+}
+
 private struct SettingsThemeCard: View {
     @Environment(AppEnvironment.self) private var env
-    @State private var appIcon = "window-dark"
+    @AppStorage(IhomyAppIcon.storageKey) private var appIcon: IhomyAppIcon = .windowDark
     @State private var iconError: String?
-    @State private var iconBusyId: String?
-
-    private struct AppIconOption: Identifiable {
-        let id: String
-        let label: String
-    }
-
-    private let iconOptions: [AppIconOption] = [
-        AppIconOption(id: "window-dark", label: "深色窗户"),
-        AppIconOption(id: "window-light", label: "浅色窗户"),
-        AppIconOption(id: "leaf-dark", label: "深色叶片"),
-        AppIconOption(id: "leaf-light", label: "浅色叶片")
-    ]
+    @State private var iconBusyId: IhomyAppIcon?
 
     var body: some View {
         let palette = env.theme.palette
@@ -188,41 +187,41 @@ private struct SettingsThemeCard: View {
 
                 SettingsFormLabel(text: "应用图标")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 72), spacing: 8)], alignment: .leading, spacing: 8) {
-                    ForEach(iconOptions) { option in
+                    ForEach(IhomyAppIcon.allCases, id: \.self) { option in
                         Button {
-                            selectIcon(option.id)
+                            selectIcon(option)
                         } label: {
                             VStack(spacing: 6) {
-                                Image("preview-\(option.id)")
+                                Image(option.imageName)
                                     .resizable()
                                     .scaledToFill()
                                     .frame(width: 44, height: 44)
                                     .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                                     .accessibilityHidden(true)
                                 Text(option.label)
-                                    .font(.system(size: 12, weight: appIcon == option.id ? .semibold : .regular))
-                                    .foregroundStyle(appIcon == option.id ? palette.brand : palette.text)
+                                    .font(.system(size: 12, weight: appIcon == option ? .semibold : .regular))
+                                    .foregroundStyle(appIcon == option ? palette.brand : palette.text)
                                     .lineLimit(1)
                             }
                             .padding(.horizontal, 8)
                             .padding(.vertical, 8)
                             .background(
-                                appIcon == option.id ? palette.brand.opacity(0.08) : Color.clear,
+                                appIcon == option ? palette.brand.opacity(0.08) : Color.clear,
                                 in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                             )
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(appIcon == option.id ? palette.brand : Color.clear, lineWidth: 1)
+                                    .strokeBorder(appIcon == option ? palette.brand : Color.clear, lineWidth: 1)
                             )
                             .opacity(iconBusyId != nil ? 0.55 : 1)
                         }
                         .buttonStyle(.plain)
                         .disabled(iconBusyId != nil || !UIApplication.shared.supportsAlternateIcons)
                         .accessibilityLabel(option.label)
-                        .accessibilityAddTraits(appIcon == option.id ? .isSelected : [])
+                        .accessibilityAddTraits(appIcon == option ? .isSelected : [])
                     }
                 }
-                .onAppear { appIcon = UIApplication.shared.alternateIconName ?? "window-dark" }
+                .onAppear { appIcon = IhomyAppIcon(alternateName: UIApplication.shared.alternateIconName) }
                 if !UIApplication.shared.supportsAlternateIcons {
                     SettingsTipText(text: "此设备或当前版本不支持更换应用图标。")
                 }
@@ -236,17 +235,15 @@ private struct SettingsThemeCard: View {
     }
 
     @MainActor
-    private func selectIcon(_ id: String) {
-        guard UIApplication.shared.supportsAlternateIcons, iconBusyId == nil, id != appIcon,
-              iconOptions.contains(where: { $0.id == id }) else { return }
+    private func selectIcon(_ id: IhomyAppIcon) {
+        guard UIApplication.shared.supportsAlternateIcons, iconBusyId == nil, id != appIcon else { return }
         iconBusyId = id
         iconError = nil
         Task { @MainActor in
             defer { iconBusyId = nil }
             do {
-                try await UIApplication.shared.setAlternateIconName(id == "window-dark" ? nil : id)
-                appIcon = UIApplication.shared.alternateIconName ?? "window-dark"
-                SettingsLocalStore.setString(appIcon, key: "ihomy:app-icon")
+                try await UIApplication.shared.setAlternateIconName(id.alternateName)
+                appIcon = IhomyAppIcon(alternateName: UIApplication.shared.alternateIconName)
             } catch {
                 iconError = "图标切换失败，请重试。"
             }

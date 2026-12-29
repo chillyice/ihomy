@@ -27,7 +27,7 @@ function applyLinks(id) {
   manifest.setAttribute('href', `/app-icons/${id}/manifest.webmanifest`)
 }
 
-export const useAppIconStore = defineStore('appIcon', {
+export const useAppIconStore = /* @__PURE__ */ defineStore('appIcon', {
   state: () => ({ id: storedIcon(), busy: false }),
   getters: {
     image: (state) => appIconImage(state.id),

@@ -257,9 +257,7 @@ struct MobileIslandBrandStrip: View {
         let palette = env.theme.palette
         Button(action: onTap) {
             HStack(spacing: 7) {
-                MobileBrandIcon(palette: palette)
-                    .frame(width: 24, height: 24)
-                    .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                IhomyLogo(size: 24, cornerRadius: 6)
                 Text("ihomy")
                     .font(.system(size: 18, weight: .bold))
                     .tracking(-0.36)
@@ -274,41 +272,6 @@ struct MobileIslandBrandStrip: View {
         .frame(height: MobileChromeMetrics.islandStripHeight)
         .background(palette.background)
         .accessibilityLabel("ihomy · \(MobileLocale.t("回到顶部", "Back to top", locale: locale))")
-    }
-}
-
-private struct MobileBrandIcon: View {
-    let palette: ThemePalette
-
-    private static let iconIds = ["window-dark", "window-light", "leaf-dark", "leaf-light"]
-
-    /// 对齐 Web `useAppIconStore`:本机键 `ihomy:app-icon`,默认 window-dark,资源 `/app-icons/<id>/icon-96.png`。
-    private var iconURL: URL? {
-        let saved = UserDefaults.standard.string(forKey: "ihomy:app-icon") ?? ""
-        let iconId = Self.iconIds.contains(saved) ? saved : "window-dark"
-        return URL(string: "/app-icons/\(iconId)/icon-96.png", relativeTo: AppConfig.serverOrigin)
-    }
-
-    var body: some View {
-        AsyncImage(url: iconURL) { phase in
-            if let image = phase.image {
-                image
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFit()
-            } else {
-                // 加载中/离线时用品牌叶标兜底,仍保持 24×24 / 圆角 6。
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(palette.brand)
-                    Image(systemName: "leaf.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(palette.brandText)
-                }
-            }
-        }
-        .frame(width: 24, height: 24)
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
