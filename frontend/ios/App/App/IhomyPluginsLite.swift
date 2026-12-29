@@ -79,7 +79,7 @@ class IhomyPasswordAutofillPlugin: CAPPlugin, CAPBridgedPlugin, ASAuthorizationC
                                   password as CFString) { error in
             DispatchQueue.main.async {
                 if let error = error {
-                    let message = (error as NSError).localizedDescription
+                    let message = CFErrorCopyDescription(error) as String? ?? "保存密码失败"
                     call.reject(message, "SAVE_FAILED")
                 } else {
                     call.resolve(["saved": true])

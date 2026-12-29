@@ -686,12 +686,13 @@ final class NativeLayoutTests: XCTestCase {
             let oats = KitchenRecipeIngredient(name: "燕麦", quantity: "30", unit: "克")
             let milk = KitchenRecipeIngredient(name: "牛奶", quantity: "200", unit: "毫升")
             let guide = KitchenRecipeFollow(
-                name: "牛奶燕麦粥",
+                recipeId: 1, scope: "layout-\(prefix)", name: "牛奶燕麦粥",
                 steps: [
                     .init(content: "倒入牛奶和燕麦，小火加热，轻轻搅拌。", heat: "LOW", timer_seconds: 90, ingredients: [milk, oats]),
                     .init(content: "关火后盛入碗中。")
                 ],
-                ingredients: [milk, oats], equipment: [.init(name: "奶锅")], start: .init(index: 0)
+                ingredients: [milk, oats], equipment: [.init(name: "奶锅")], start: .init(index: 0),
+                onSave: { _ in }
             )
             try await render(guide, env: env, in: window, to: directory, name: prefix + "-recipe-follow")
         }

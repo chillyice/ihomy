@@ -49,6 +49,7 @@ export function usePlanDevices(props, changed) {
     controller,
     retryTimer,
     rev = 0,
+    reloadedFloor = null,
     stopped = false
   const params = () => ({ houseId: props.plan.houseId, floor: props.plan.floor })
   const context = () => ({ ...params(), expectedPlanVersion: props.plan.planVersion })
@@ -77,9 +78,15 @@ export function usePlanDevices(props, changed) {
     if (response.planVersion != null && !idEqual(response.planVersion, props.plan.planVersion)) {
       reset()
       snapshot.value = { ...missingData(), link: 'changed' }
-      changed()
+      // 父级重读后会传入新的户型对象。持续错版时只自动刷新一次，等待手动重试或快照对齐。
+      const floor = `${props.plan.houseId}:${props.plan.floor}`
+      if (reloadedFloor !== floor) {
+        reloadedFloor = floor
+        changed()
+      }
       return
     }
+    reloadedFloor = null
     const next = { ...missingData(), ...response }
     for (const d of next.devices) {
       const old = before.devices.find((row) => idEqual(row.id, d.id))
