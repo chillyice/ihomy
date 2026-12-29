@@ -22,11 +22,25 @@ final class SessionStoreTests: XCTestCase {
         IhomyPrefs.setWidgetToken(grant, scope: "7:1")
         IhomyPrefs.putCache("book", "summary")
         XCTAssertEqual(IhomyPrefs.cache("book"), "summary")
+        let oldOwner = IhomyPrefs.snapshotScope
+        XCTAssertTrue(IhomyPrefs.matchesSnapshot(oldOwner))
+        IhomyPrefs.setWidgetToken(scopedToken("WIDGET", familyId: 7, lifetime: 9000), scope: "7:1")
+        XCTAssertTrue(IhomyPrefs.matchesSnapshot(oldOwner))
         let session = SessionStore(http: makeStubHTTPClient(), storage: MemorySessionStorage())
         session.clearLocalSession()
         XCTAssertTrue(IhomyPrefs.token.isEmpty)
         IhomyPrefs.setWidgetToken(grant, scope: "7:1")
         XCTAssertTrue(IhomyPrefs.cache("book").isEmpty)
+        XCTAssertFalse(IhomyPrefs.matchesSnapshot(oldOwner))
+        let previous = #"{"_snapshot":"\#(oldOwner)","count":7}"#
+        IhomyPrefs.putCache("book", previous)
+        XCTAssertEqual(IhomyWidgetStore.readBook().count, 0)
+        let current = #"{"_snapshot":"\#(IhomyPrefs.snapshotScope)","count":3}"#
+        IhomyPrefs.putCache("book", current)
+        XCTAssertEqual(IhomyWidgetStore.readBook().count, 3)
+        IhomyPrefs.setWidgetToken(scopedToken("WIDGET", familyId: 2), scope: "2:1")
+        IhomyPrefs.putCache("book", current)
+        XCTAssertEqual(IhomyWidgetStore.readBook().count, 0)
     }
 
     @MainActor
@@ -54,6 +68,39 @@ final class SessionStoreTests: XCTestCase {
         XCTAssertNil(replay)
         XCTAssertEqual(session.familyScopeKey, "2:1")
         XCTAssertEqual(session.accessToken, "current")
+    }
+
+    @MainActor
+    func testLateUnauthorizedCannotSignOutSameAccountAfterRelogin() async throws {
+        let started = expectation(description: "首次登录的请求已发出")
+        let response = DispatchSemaphore(value: 0)
+        StubURLProtocol.handler = { _ in
+            started.fulfill()
+            _ = response.wait(timeout: .now() + 3)
+            return stubJSON(#"{"code":401,"message":"旧登录过期"}"#)
+        }
+        let http = makeStubHTTPClient()
+        let session = SessionStore(http: http, storage: MemorySessionStorage())
+        let value = makeTestToken(expOffset: 7200)
+        let data = Data(#"{"accessToken":"\#(value)","user":{"id":711,"familyId":71}}"#.utf8)
+        let login = try JSONDecoder().decode(TokenResponse.self, from: data)
+        session.applySessionResponse(login)
+        let api = APIClient(http: http, session: session)
+        let request = Task { () async throws -> String in
+            try await api.get("/home/overview")
+        }
+        await fulfillment(of: [started], timeout: 3)
+        session.clearLocalSession()
+        session.applySessionResponse(login) // 数字 ID 和测试凭据均相同，只有会话代次不同。
+        response.signal()
+        do {
+            _ = try await request.value
+            XCTFail("旧请求不应在新登录中重放")
+        } catch is CancellationError {
+            XCTAssertTrue(session.isLoggedIn)
+            XCTAssertEqual(session.familyScopeKey, "71:711")
+            XCTAssertEqual(session.accessToken, value)
+        }
     }
 
     @MainActor

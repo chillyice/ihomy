@@ -5,7 +5,7 @@
 //  分享扩展:微信/相册/Safari/文件管理器 → 分享 → ihomy。
 //  与 Android `ShareInboxPlugin` 落同一种 payload(`share-in/pending.json`):
 //  文字/链接直接透传,文件在扩展里**立即**复制进 App Group(分享方给的临时 URL 在扩展退出后失效),
-//  图片另生成 720px JPEG 缩略图;随后打开主 App 的 `ihomy://share` 深链,由 `/share` 页决定去向。
+//  图片另生成 720px JPEG 缩略图。保存后由用户打开 ihomy，在日常家庭工作区继续导入。
 //
 
 import UIKit
@@ -22,6 +22,10 @@ final class ShareViewController: UIViewController {
     private static let thumbSide = 720
 
     private let statusLabel = UILabel()
+    private lazy var doneButton = UIButton(configuration: .borderedProminent(), primaryAction: UIAction(
+        title: IhomyL10n.t("完成", "Done")) { [weak self] _ in
+            self?.finish(empty: false)
+        })
     private let receivedAt = Int(Date().timeIntervalSince1970 * 1000)
 
     private let lock = NSLock()
@@ -33,35 +37,49 @@ final class ShareViewController: UIViewController {
     private var skippedDocs = 0
     private var fileIndex = 0
 
+    private var started = false
     private var finished = false
+    private var previous: Int?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .clear
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        statusLabel.text = IhomyL10n.t("正在发送到 ihomy…", "Sending to ihomy…")
-        statusLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        view.backgroundColor = .systemBackground
+        statusLabel.text = IhomyL10n.t("正在暂存分享…", "Saving this share…")
+        statusLabel.font = .preferredFont(forTextStyle: .callout)
+        statusLabel.adjustsFontForContentSizeCategory = true
+        statusLabel.numberOfLines = 0
         statusLabel.textColor = .secondaryLabel
         statusLabel.textAlignment = .center
-        view.addSubview(statusLabel)
+        doneButton.isHidden = true
+        let stack = UIStackView(arrangedSubviews: [statusLabel, doneButton])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 18
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
         NSLayoutConstraint.activate([
-            statusLabel.centerXAnchor.constraint(equalTo: view.centerXAnchor),
-            statusLabel.centerYAnchor.constraint(equalTo: view.centerYAnchor),
-            statusLabel.leadingAnchor.constraint(greaterThanOrEqualTo: view.leadingAnchor, constant: 24),
-            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: view.trailingAnchor, constant: -24)
+            stack.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 24),
+            statusLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            doneButton.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
         ])
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        guard !started else { return }
+        started = true
         ingest()
     }
 
     // MARK: - 收内容
 
     private func ingest() {
-        guard capturedScope == IhomyShareStore.scope else {
-            finish(empty: true)
+        // 扩展自己的 Caches 对主应用不可见，无法使用 App Group 时不能报告保存成功。
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: IhomyAppGroup.identifier) != nil,
+              capturedScope == IhomyShareStore.scope else {
+            showResult(saved: false)
             return
         }
         guard let items = extensionContext?.inputItems as? [NSExtensionItem], !items.isEmpty else {
@@ -69,10 +87,38 @@ final class ShareViewController: UIViewController {
             return
         }
 
+        previous = pendingTime()
+        guard let previous else {
+            collect(items)
+            return
+        }
+        guard previous != receivedAt else {
+            showResult(saved: false)
+            return
+        }
+        let prompt = UIAlertController(
+            title: IhomyL10n.t("替换待导入的分享？", "Replace the pending share?"),
+            message: IhomyL10n.t("收件箱只保留一份分享。也可以先打开 ihomy 导入上一份。",
+                                  "The inbox holds one share. You can open ihomy to import the previous one first."),
+            preferredStyle: .alert)
+        prompt.addAction(UIAlertAction(title: IhomyL10n.t("保留上一份", "Keep previous"), style: .cancel) { [weak self] _ in
+            self?.finish(empty: false)
+        })
+        prompt.addAction(UIAlertAction(title: IhomyL10n.t("确认替换", "Replace"), style: .destructive) { [weak self] _ in
+            self?.collect(items)
+        })
+        present(prompt, animated: true)
+    }
 
-        // 先清空上一份收件,再往里复制;清空与写入都在扩展里完成。
-        IhomyShareStore.clear()
+    private func pendingTime() -> Int? {
+        (IhomyShareStore.read()?["receivedAt"] as? NSNumber)?.intValue
+    }
 
+    private func collect(_ items: [NSExtensionItem]) {
+        guard capturedScope == IhomyShareStore.scope, pendingTime() == previous else {
+            showResult(saved: false)
+            return
+        }
         let group = DispatchGroup()
         for item in items {
             if let title = item.attributedTitle?.string, !title.isEmpty {
@@ -102,7 +148,7 @@ final class ShareViewController: UIViewController {
         }
 
         group.notify(queue: .main) { [weak self] in
-            self?.persistAndOpen()
+            self?.persistAndFinish()
         }
     }
 
@@ -263,9 +309,9 @@ final class ShareViewController: UIViewController {
         return "data:image/jpeg;base64," + data.base64EncodedString()
     }
 
-    // MARK: - 落盘并打开主 App
+    // MARK: - 暂存并返回分享来源
 
-    private func persistAndOpen() {
+    private func persistAndFinish() {
         lock.lock()
         let collected = files
         let text = clip(textParts.joined(separator: "\n"))
@@ -292,15 +338,18 @@ final class ShareViewController: UIViewController {
             "skippedImages": images,
             "skippedDocs": docs
         ]
-        let outgoing = payload
-        guard IhomyShareStore.save(outgoing) else {
-            statusLabel.text = IhomyL10n.t("保存分享内容失败", "Failed to save the shared content")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                self?.finish(empty: true)
-            }
+        // 旧批次保持可读，只有新回执原子写入成功后才能清理旧附件。
+        guard capturedScope == IhomyShareStore.scope, pendingTime() == previous,
+              collected.allSatisfy({ file in
+                  guard let path = file["path"] as? String else { return false }
+                  return FileManager.default.fileExists(atPath: path)
+              }), IhomyShareStore.save(payload) else {
+            removeCopies(for: receivedAt)
+            showResult(saved: false)
             return
         }
-        openHostApp()
+        if let previous { removeCopies(for: previous) }
+        showResult(saved: true)
     }
 
     private func clip(_ text: String) -> String {
@@ -309,25 +358,27 @@ final class ShareViewController: UIViewController {
         return String(trimmed.prefix(Self.maxTextChars))
     }
 
-    /// 分享扩展不能直接 `UIApplication.shared.open`;沿响应链找 `openURL:` 是通用做法,
-    /// 找不到时再退 `extensionContext.open`。
-    private func openHostApp() {
-        let target = URL(string: "ihomy://share")!
-        var responder: UIResponder? = self
-        let selector = NSSelectorFromString("openURL:")
-        while let current = responder {
-            if current.responds(to: selector) {
-                current.perform(selector, with: target)
-                finish(empty: false)
-                return
-            }
-            responder = current.next
-        }
-        extensionContext?.open(target) { [weak self] _ in
-            self?.finish(empty: false)
+    private func removeCopies(for stamp: Int) {
+        guard let dir = IhomyShareStore.directory,
+              let urls = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: [.isRegularFileKey]) else { return }
+        for file in urls where file.lastPathComponent.hasPrefix("\(stamp)-") {
+            guard (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            try? FileManager.default.removeItem(at: file)
         }
     }
 
+    private func showResult(saved: Bool) {
+        let title = saved ? IhomyL10n.t("已暂存到分享收件箱", "Saved to the share inbox")
+                          : IhomyL10n.t("未能暂存分享", "Couldn’t save this share")
+        let message = saved
+            ? IhomyL10n.t("请在 1 小时内打开 ihomy，进入日常家庭工作区继续导入。内容还没有上传。",
+                         "Open ihomy in your daily family workspace within an hour to finish importing. Nothing has been uploaded.")
+            : IhomyL10n.t("请打开 ihomy 核对当前账号和家庭，再从原应用重新分享。",
+                         "Check your account and family in ihomy, then share again from the original app.")
+        statusLabel.text = title + "\n" + message
+        doneButton.isHidden = false
+        UIAccessibility.post(notification: .screenChanged, argument: statusLabel)
+    }
 
     private func finish(empty: Bool) {
         guard !finished else { return }

@@ -85,7 +85,7 @@ WORKSPACE_CALLS = [
 
 def workspace_calls(source):
     calls = []
-    for method, argument in re.findall(r"env\.api\.(\w+)\(\s*([^,\n]+)", source):
+    for method, argument in re.findall(r"env\s*\.\s*api\s*\.\s*(\w+)\s*\(\s*([^,\n]*)", source):
         argument = re.sub(r'\\\([\w.]+\)', '{}', argument)
         match = re.fullmatch(r'(base\s*\+\s*)?"([^"]+)"(\s*\+\s*\w+)?\s*\)?\s*\}?\s*', argument)
         if not match:

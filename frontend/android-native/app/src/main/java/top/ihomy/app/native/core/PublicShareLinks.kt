@@ -2,6 +2,7 @@ package top.ihomy.app.nativeclient.core
 
 import java.net.URI
 import java.net.URLDecoder
+import top.ihomy.app.nativeclient.core.config.AppConfig
 
 /**
  * 免登录分享链接:健康报表只读快照 `/health/shared/:token`、公开相册 `/album/shared/:token`。
@@ -29,7 +30,11 @@ fun parsePublicShareLink(raw: String?): PublicShareTarget? {
     if (text.isEmpty()) return null
     val uri = runCatching { URI(text) }.getOrNull() ?: return null
     val scheme = uri.scheme?.lowercase().orEmpty()
-    if (scheme != "http" && scheme != "https" && scheme != "ihomy" && scheme != "ihomy-app") return null
+    when (scheme) {
+        "http", "https" -> if (uri.rawUserInfo != null || !AppConfig.isSiteUrl(text)) return null
+        "ihomy", "ihomy-app" -> Unit
+        else -> return null
+    }
     val host = uri.host?.lowercase().orEmpty()
     val rawPath = uri.path.orEmpty()
     // 自定义 scheme 时 host 可能承载第一段路径(ihomy://health/shared/xxx)

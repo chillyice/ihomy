@@ -5,10 +5,14 @@ import Network
 @MainActor
 enum DailyReadRecovery {
     static func canRetry(_ error: Error) -> Bool {
+        let transient = [408, 502, 503, 504]
+        if let shared = error as? IhomyAPIError {
+            return shared.isHTTP && transient.contains(shared.code)
+        }
         if let api = error as? APIError {
             switch api {
             case .transport: return true
-            case .http(let code, _): return [408, 502, 503, 504].contains(code)
+            case .http(let code, _): return transient.contains(code)
             default: return false
             }
         }

@@ -363,12 +363,16 @@ struct SettingsClientPanel: View {
             IhomyNotify.cancelDailyWeather()
             return
         }
+        let current = weatherCheck()
         Task {
+            guard current() else { return }
             let granted = await env.requestNotificationPermission()
+            guard current() else { return }
             if !granted {
                 env.showMobileToast("系统还没允许 ihomy 发通知，请先在系统设置里打开通知权限", style: .warning)
+                return
             }
-            await scheduleDailyWeatherIfPossible()
+            await scheduleDailyWeatherIfPossible(current: current)
         }
     }
 
@@ -376,20 +380,36 @@ struct SettingsClientPanel: View {
         guard dailyWeather else { return }
         dailyWeatherMinute = minute
         IhomyPrefs.dailyWeatherMinute = minute
-        Task { await scheduleDailyWeatherIfPossible() }
+        let current = weatherCheck()
+        Task { await scheduleDailyWeatherIfPossible(current: current) }
     }
 
-    private func scheduleDailyWeatherIfPossible() async {
-        guard dailyWeather else {
-            IhomyNotify.cancelDailyWeather()
-            return
+    private func weatherCheck() -> @MainActor () -> Bool {
+        let session = env.session
+        let generation = session.sessionGeneration
+        let scope = session.familyScopeKey
+        let minute = IhomyPrefs.dailyWeatherMinute
+        return {
+            !Task.isCancelled && !session.isReview && session.isLoggedIn && session.accountGate.phase == .ready &&
+            session.sessionGeneration == generation && session.familyScopeKey == scope && LocalSchedules.activeScope == scope &&
+            IhomyPrefs.dailyWeatherEnabled && IhomyPrefs.dailyWeatherMinute == minute
         }
-        let token = await env.session.validAccessToken() ?? IhomyPrefs.token
-        guard !token.isEmpty, let snapshot = try? await IhomyWeather.fetch(token: token) else { return }
+    }
+
+    private func weatherToken() async -> String {
+        if let token = await env.session.validAccessToken() { return token }
+        return env.session.familyScopeKey == IhomyPrefs.scope ? IhomyPrefs.token : ""
+    }
+
+    private func scheduleDailyWeatherIfPossible(current: @MainActor () -> Bool) async {
+        guard current() else { return }
+        let token = await weatherToken()
+        guard current(), !token.isEmpty, let snapshot = try? await IhomyWeather.fetch(token: token),
+              current() else { return }
         IhomyNotify.scheduleDailyWeather(
             title: IhomyWeather.title(snapshot),
             body: IhomyWeather.body(snapshot),
-            iconCode: snapshot.iconDay
+            iconCode: snapshot.iconDay, scope: env.session.familyScopeKey
         )
     }
 
@@ -398,28 +418,35 @@ struct SettingsClientPanel: View {
         dailyWeatherBusy = true
         defer { dailyWeatherBusy = false }
 
+        let current = weatherCheck()
+        guard current() else { return }
         let allowed = await IhomyNotify.ensureAuthorization()
+        guard current() else { return }
         if !allowed {
             env.showMobileToast("系统还没允许 ihomy 发通知，请先在系统设置里打开通知权限", style: .warning)
             return
         }
-        let token = await env.session.validAccessToken() ?? IhomyPrefs.token
+        let token = await weatherToken()
+        guard current() else { return }
         guard !token.isEmpty else {
             env.showMobileToast("操作没有成功，请稍后再试", style: .error)
             return
         }
         do {
-            guard let snapshot = try await IhomyWeather.fetch(token: token) else {
+            let snapshot = try await IhomyWeather.fetch(token: token)
+            guard current() else { return }
+            guard let snapshot else {
                 env.showMobileToast("操作没有成功，请稍后再试", style: .error)
                 return
             }
             IhomyNotify.previewWeather(
                 title: IhomyWeather.title(snapshot),
                 body: IhomyWeather.body(snapshot),
-                iconCode: snapshot.iconDay
+                iconCode: snapshot.iconDay, scope: env.session.familyScopeKey
             )
             env.showMobileToast("预览已发出，稍后看通知栏", style: .success)
         } catch {
+            guard current() else { return }
             if (error as NSError).domain == NSURLErrorDomain {
                 env.showMobileToast("当前没有网络，等联网后再试", style: .warning)
             } else {

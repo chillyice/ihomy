@@ -3,6 +3,13 @@ import XCTest
 @testable import Ihomy
 
 final class RouteParityTests: XCTestCase {
+    func testPublicEntryPointsKeepTheirNativeDestinations() {
+        XCTAssertEqual(WebRouteResolver.route(for: "/album"), .album)
+        XCTAssertEqual(WebRouteResolver.route(for: "/chat"), .chat)
+        XCTAssertEqual(WebRouteResolver.route(for: "/kitchen"), .kitchen)
+        XCTAssertEqual(WebRouteResolver.route(for: "/notification"), .notifications)
+    }
+
     func testDownloadsUseCountedRouteAndEncodeFileName() throws {
         for page in ["app", "bit_pouch", "kada"] {
             let file = "发布包 1.0+2&x.apk"

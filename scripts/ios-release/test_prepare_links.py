@@ -45,12 +45,22 @@ class ReleaseInputs(unittest.TestCase):
         data = ET.parse(self.out / "AndroidManifest.xml").findall(".//data")
         self.assertEqual([d.get("{http://schemas.android.com/apk/res/android}path") for d in data], list(PATHS))
 
+    def test_android_direct_intent_readers_check_site(self):
+        src = ROOT / "frontend/android-native/app/src/main/java/top/ihomy/app/native"
+        auth = (src / "features/auth/AuthScreens.kt").read_text(encoding="utf-8")
+        share = (src / "core/PublicShareLinks.kt").read_text(encoding="utf-8")
+        self.assertIn("!AppConfig.isSiteUrl(uri.toString())", auth)
+        self.assertIn("!AppConfig.isSiteUrl(text)", share)
+
     def test_clients_agree(self):
         swift = (IOS / "Ihomy/App/IhomyApp.swift").read_text(encoding="utf-8")
         android = (ROOT / "frontend/android-native/app/src/main/java/top/ihomy/app/native/MainActivity.kt").read_text(encoding="utf-8")
         routes = (ROOT / "frontend/src/router/index.js").read_text(encoding="utf-8")
         entries = ", ".join(json.dumps(p) for p in PATHS)
         self.assertIn("[" + entries + "].contains(url.path)", swift)
+        self.assertIn('url.absoluteString == "https://ihomy.top" + url.path', swift)
+        self.assertIn("!env.session.isReview", swift.split(".onContinueUserActivity(", 1)[1].split("env.handle(", 1)[0])
         self.assertIn("listOf(" + entries + ")", android)
+        self.assertIn('raw == "https://ihomy.top$it"', android)
         for path in PATHS:
             self.assertIn("path: '" + path + "'", routes)

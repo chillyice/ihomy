@@ -1,6 +1,7 @@
 import json
 import runpy
 import unittest
+from unittest.mock import patch
 
 import check
 
@@ -15,6 +16,18 @@ class ReleaseTests(unittest.TestCase):
     def test_inventory(self):
         check.identity(self.data)
         check.inventory(self.groups)
+
+    def test_unlisted_web_initializer_requires_review(self):
+        read = check.read
+
+        def additional_call(path):
+            original = read(path)
+            if path.name == "RouteDestination.swift":
+                return original + '\nWebModuleView.init(path: extraPath, title: title)'
+            return original
+
+        with patch.object(check, "read", additional_call), self.assertRaisesRegex(ValueError, "Web entry points"):
+            check.inventory(self.groups)
 
     def test_missing_route(self):
         self.groups.pop("web")

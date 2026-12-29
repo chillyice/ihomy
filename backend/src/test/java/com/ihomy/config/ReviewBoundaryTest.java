@@ -95,6 +95,11 @@ class ReviewBoundaryTest {
     }
 
     private int request(boolean review, String host, String label, String path, String... cycles) throws Exception {
+        return withOrigins(review, host, label, path, List.of(), cycles);
+    }
+
+    private int withOrigins(boolean review, String host, String label, String path,
+                            List<String> origins, String... cycles) throws Exception {
         var beans = new DefaultListableBeanFactory();
         if (review) beans.registerSingleton("guard", guard);
         var filter = new ReviewBoundary(beans.getBeanProvider(ReviewBoundary.Guard.class));
@@ -102,6 +107,7 @@ class ReviewBoundaryTest {
         request.setServerName(host);
         request.setServletPath(path);
         request.addHeader("Host", host);
+        for (String origin : origins) request.addHeader("Origin", origin);
         for (String cycle : cycles) request.addHeader(ReviewBoundary.CYCLE, cycle);
         if (label != null) request.addHeader(ReviewBoundary.LABEL, label);
         var response = new MockHttpServletResponse();
@@ -110,6 +116,22 @@ class ReviewBoundaryTest {
                 ? "review/" + plan.cycle() : null;
         assertEquals(expected, response.getHeader("X-Ihomy-Workspace"));
         return response.getStatus();
+    }
+
+    @Test void originsStayInTheirWorkspaceEvenOnSocketUpgradeAndFileRequests() throws Exception {
+        String daily = "https://family.example.invalid";
+        String demo = "https://" + plan.host();
+        for (String path : List.of("/ws/chat", "/files/sample.jpg", "/auth/login")) {
+            assertEquals(421, withOrigins(true, plan.host(), "apple-review", path, List.of(daily)));
+            assertEquals(421, withOrigins(false, "family.example.invalid", null, path, List.of(demo)));
+            assertEquals(421, withOrigins(false, "family.example.invalid", null, path,
+                    List.of("https://review-rc1.example.invalid")));
+            assertEquals(421, withOrigins(true, plan.host(), "apple-review", path, List.of(demo, daily)));
+            assertEquals(421, withOrigins(true, plan.host(), "apple-review", path, List.of("null")));
+            assertEquals(204, withOrigins(true, plan.host(), "apple-review", path, List.of(demo)));
+            assertEquals(204, withOrigins(false, "family.example.invalid", null, path, List.of(daily)));
+            assertEquals(204, withOrigins(false, "family.example.invalid", null, path, List.of("capacitor://localhost")));
+        }
     }
 
     @Test void nativeCycleIsCheckedBeforeBusinessHandlers() throws Exception {

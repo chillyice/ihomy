@@ -118,7 +118,7 @@ public class AiController {
     }
 
     @Operation(summary = "AI 图片生成(featureCode 可选,缺省 IMAGE;天气生图传 WEATHER_IMAGE)")
-    @OperationLog(module = "AI", operationType = "CREATE", description = "AI 图片生成")
+    @OperationLog(module = "AI", operationType = "CREATE", description = "AI 图片生成", saveArgs = false)
     @PostMapping("/image")
     public Result<List<Map<String, Object>>> image(@RequestBody AiImageDTO dto,
                                                    @RequestParam(required = false) String featureCode) {

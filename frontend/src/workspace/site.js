@@ -22,7 +22,7 @@ export function canBootDemo({ origin, approved, api, hosted, native, worker }) {
 
 // Only the dedicated origin calls this. Never migrate, clear or inspect family state here.
 export async function proveWorkspace(origin, request, storage, signal) {
-  if (!allowedOrigin(origin)) return false
+  if (signal?.aborted || !allowedOrigin(origin)) return false
   const path = origin + '/api/public/health'
   try {
     const response = await request(path, {
@@ -34,7 +34,7 @@ export async function proveWorkspace(origin, request, storage, signal) {
       referrerPolicy: 'no-referrer',
       signal,
     })
-    if (!response.ok || response.redirected || response.url !== path) return false
+    if (signal?.aborted || !response.ok || response.redirected || response.url !== path) return false
     const cycle = response.headers.get('X-Ihomy-Workspace')
     if (!marker.test(cycle || '')) return false
     const previous = storage.getItem('ihomy.review.cycle')

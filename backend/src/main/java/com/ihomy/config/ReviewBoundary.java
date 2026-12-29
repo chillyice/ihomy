@@ -34,10 +34,26 @@ public class ReviewBoundary extends OncePerRequestFilter {
     static final String CYCLE = "X-Ihomy-Review-Cycle";
     private final ObjectProvider<Guard> guards;
 
+    // Native clients may omit Origin. Browsers must never cross the review boundary,
+    // including WS upgrades and protected files served before MVC handles CORS.
+    private static boolean acceptsOrigin(HttpServletRequest request, Guard guard) {
+        var origins = request.getHeaders("Origin");
+        if (!origins.hasMoreElements()) return true;
+        String origin = origins.nextElement();
+        if (origins.hasMoreElements() || origin.contains(",") || origin.contains(" ")) return false;
+        if (guard != null) return origin.equals("https://" + guard.plan.host());
+        return !origin.matches("(?i)https?://review(?:-[a-z0-9]{1,20})?\\..+");
+    }
+
     @Override protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                                FilterChain chain) throws IOException, ServletException {
         Guard guard = guards.getIfAvailable();
         String label = request.getHeader(LABEL);
+        if (guard != null) response.setHeader("Cache-Control", "private, no-store");
+        if (!acceptsOrigin(request, guard)) {
+            response.setStatus(421);
+            return;
+        }
         if (guard == null) {
             if (request.getHeader(CYCLE) != null || label != null || request.getServerName().toLowerCase(java.util.Locale.ROOT)
                     .matches("review(?:-[a-z0-9]{1,20})?\\..+")) {
@@ -45,7 +61,6 @@ public class ReviewBoundary extends OncePerRequestFilter {
                 return;
             }
         } else {
-            response.setHeader("Cache-Control", "private, no-store");
             if (!Collections.list(request.getHeaders(LABEL)).equals(java.util.List.of("apple-review"))
                     || !Collections.list(request.getHeaders("Host")).equals(java.util.List.of(guard.plan.host()))) {
                 response.setStatus(421);

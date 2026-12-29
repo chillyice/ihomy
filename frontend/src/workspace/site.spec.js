@@ -46,6 +46,17 @@ describe('workspace isolation', () => {
     )
     expect(state.setItem).toHaveBeenCalledWith('ihomy.review.cycle', cycle)
   })
+  it('rejects a cancelled workspace check before dispatch and after a late success', async () => {
+    const controller = new AbortController()
+    const state = storage()
+    const call = vi.fn().mockResolvedValue(ok)
+    const pending = proveWorkspace(origin, call, state, controller.signal)
+    controller.abort()
+    expect(await pending).toBe(false)
+    expect(await proveWorkspace(origin, call, state, controller.signal)).toBe(false)
+    expect(call).toHaveBeenCalledTimes(1)
+    expect(state.setItem).not.toHaveBeenCalled()
+  })
   it('never retries production or rewrites storage when admission fails', async () => {
     for (const response of [
       { ok: false },

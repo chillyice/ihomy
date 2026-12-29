@@ -61,6 +61,41 @@ class ReadinessTests(unittest.TestCase):
         self.assertIn("self.revision == version", source)
         self.assertIn('try await http.get("/schedule/occurrences"', source)
 
+    def test_notification_routing_rechecks_local_ownership(self):
+        router = check.read(APP / "Core/System/NotificationRouter.swift")
+        for callback in ("willPresent notification:", "didReceive response:"):
+            handler = router.split(callback, 1)[1].split("nonisolated func", 1)[0]
+            self.assertIn("Self.acceptsLocal(", handler, callback)
+            self.assertIn("DailyPush.shared.accepts(info)", handler, callback)
+        shared = check.read(APP.parent / "Shared/IhomyShared.swift")
+        notice = shared.split("private static func content(", 1)[1].split("return content", 1)[0]
+        self.assertIn('"scope": scope', notice)
+        push = check.read(APP / "Core/System/DailyPush.swift")
+        off = push.split("private func disable(", 1)[1].split("func detach(", 1)[0]
+        self.assertLess(off.index("revoke(account)"), off.index('lease = identifier("lease." + scope)'))
+
+    def test_background_read_errors_preserve_http_origin(self):
+        shared = check.read(APP.parent / "Shared/IhomyShared.swift")
+        unread = shared.split("static func fetchUnread(", 1)[1].split("static func toggleReminderDone", 1)[0]
+        self.assertEqual(unread.count('IhomyAPI.get("/notification/unread-count"'), 1)
+        http = shared.split("guard (200..<300).contains(http.statusCode) else", 1)[1].split("guard let root", 1)[0]
+        self.assertIn("isHTTP: true", http)
+        recovery = check.read(APP / "Core/System/DailyReadRecovery.swift")
+        self.assertIn("as? IhomyAPIError", recovery)
+        self.assertIn(".isHTTP", recovery)
+
+    def test_share_creation_is_checkpointed_before_the_network_write(self):
+        code = check.read(APP / "Features/ShareInbox/ShareInboxView.swift")
+        save = code.split("private func saveImages()", 1)[1].split("// MARK:", 1)[0]
+        self.assertEqual(save.count('env.api.post("/album",'), 1)
+        self.assertNotIn("DailyReadRecovery", save)
+        self.assertIn("savePhotoBatch(pending)", save)
+        self.assertLess(save.index("savePhotoBatch(pending)"), save.index('env.api.post("/album",'))
+        self.assertIn("!needsAlbumCheck", save)
+        prepare = save.split("try await readShareFile", 1)[1].split("try await env.api.uploadVoid", 1)[0]
+        self.assertIn("sharePhotoIsCurrent", prepare)
+        self.assertIn("generation == env.session.sessionGeneration", prepare)
+
     def test_review_has_no_direct_daily_bridge(self):
         auth = APP / "Features/Auth"
         for path in [auth / "NativeReviewView.swift", auth / "NativeReviewWorkspace.swift", auth / "ReviewChat.swift"]:

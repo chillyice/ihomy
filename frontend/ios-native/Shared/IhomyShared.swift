@@ -141,7 +141,7 @@ struct IhomyTokenScope: Decodable {
 enum IhomyPrefs {
     static let tokenKey = "widget_token"
     static let cachePrefix = "cache_"
-    static let todayInfoKey = "cache_today_info"
+    private static let snapshotKey = "widget_snapshot_scope"
     static let updatedAtPrefix = "updated_at_"
     static let reminderSyncAtKey = "reminder_sync_at"
     static let lastNudgeDateKey = "last_nudge_date"
@@ -164,9 +164,22 @@ enum IhomyPrefs {
 
     static var scope: String { defaults.string(forKey: "widget_scope") ?? "" }
 
+    // 旧版已登录设备可继续读原归属。下次重新绑定后，即使数字 ID 相同也不复用旧时间线。
+    static var snapshotScope: String {
+        guard !token.isEmpty else { return "" }
+        return defaults.string(forKey: snapshotKey) ?? scope
+    }
+
+    static func matchesSnapshot(_ owner: String) -> Bool {
+        !owner.isEmpty && owner == snapshotScope
+    }
+
     static func setWidgetToken(_ value: String, scope: String) {
         guard IhomyTokenScope.matches(value, type: "WIDGET", scope: scope) else { return }
-        if scope != self.scope { clearToken() }
+        if scope != self.scope {
+            clearToken()
+            defaults.set(UUID().uuidString, forKey: snapshotKey)
+        }
         defaults.set(scope, forKey: "widget_scope")
         defaults.set(value, forKey: tokenKey)
     }
@@ -174,8 +187,8 @@ enum IhomyPrefs {
     static func clearToken() {
         defaults.removeObject(forKey: tokenKey)
         defaults.removeObject(forKey: "widget_scope")
-        defaults.removeObject(forKey: todayInfoKey)
-        for id in ["today", "reminder", "countdown", "book"] {
+        defaults.removeObject(forKey: snapshotKey)
+        for id in ["today", "reminder", "countdown", "book", "today_info"] {
             defaults.removeObject(forKey: "owner_" + id)
             defaults.removeObject(forKey: cachePrefix + id)
             defaults.removeObject(forKey: updatedAtPrefix + id)
@@ -203,11 +216,6 @@ enum IhomyPrefs {
 
     static func updatedAt(_ widgetId: String) -> Double {
         defaults.double(forKey: updatedAtPrefix + widgetId)
-    }
-
-    static var todayInfo: String {
-        get { token.isEmpty ? "" : (defaults.string(forKey: todayInfoKey) ?? "") }
-        set { defaults.set(newValue, forKey: todayInfoKey) }
     }
 
     static var reminderSyncAt: Double {
@@ -308,6 +316,7 @@ enum IhomyDate {
 struct IhomyAPIError: LocalizedError {
     let code: Int
     let message: String
+    var isHTTP = false
     var errorDescription: String? { message }
 }
 
@@ -348,7 +357,7 @@ enum IhomyAPI {
             await IhomyWidgetStore.invalidate(token: token)
         }
         guard (200..<300).contains(http.statusCode) else {
-            throw IhomyAPIError(code: http.statusCode, message: "HTTP \(http.statusCode)")
+            throw IhomyAPIError(code: http.statusCode, message: "HTTP \(http.statusCode)", isHTTP: true)
         }
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw IhomyAPIError(code: -1, message: "bad json")
@@ -525,17 +534,16 @@ enum IhomyWidgetStore {
     }
 
     static func fetchUnread(token: String) async throws -> IhomyUnread {
-        var unread = IhomyUnread()
-        if let value = try await IhomyAPI.get("/notification/unread-count", token: token) as? NSNumber {
-            unread.notice = value.intValue
-        } else if let value = try await IhomyAPI.get("/notification/unread-count", token: token) as? Int {
-            unread.notice = value
+        guard let notice = try await IhomyAPI.get("/notification/unread-count", token: token) as? NSNumber else {
+            throw IhomyAPIError(code: -1, message: "invalid notification count")
         }
-        if let data = try await IhomyAPI.get("/chat/unread", token: token) as? [String: Any],
-           let value = data["unread"] as? NSNumber {
-            unread.chat = value.intValue
+        guard !Task.isCancelled, !token.isEmpty, token == IhomyPrefs.token,
+              IhomyPrefs.unreadNotifyEnabled else { throw CancellationError() }
+        guard let data = try await IhomyAPI.get("/chat/unread", token: token) as? [String: Any],
+              let chat = data["unread"] as? NSNumber else {
+            throw IhomyAPIError(code: -1, message: "invalid chat count")
         }
-        return unread
+        return IhomyUnread(notice: notice.intValue, chat: chat.intValue)
     }
 
     static func toggleReminderDone(id: Int, date: String, token: String) async throws {
@@ -548,47 +556,35 @@ enum IhomyWidgetStore {
 
     // MARK: 缓存读写
 
-    static func cache(items: [IhomyOccurrence], for widgetId: String) {
-        let payload: [String: Any] = ["items": items.map { $0.jsonObject }]
+    // App 与扩展可分别刷新，归属与数据一起序列化，避免旧进程把快照交给新登录。
+    private static func writeSnapshot(_ values: [String: Any], for widgetId: String, owner: String) {
+        var payload = values
+        payload["_snapshot"] = owner
         guard let data = try? JSONSerialization.data(withJSONObject: payload),
-              let text = String(data: data, encoding: .utf8) else { return }
+              let text = String(data: data, encoding: .utf8), IhomyPrefs.matchesSnapshot(owner) else { return }
         IhomyPrefs.putCache(widgetId, text)
     }
 
-    static func readCache(_ widgetId: String) -> [IhomyOccurrence] {
+    private static func readSnapshot(_ widgetId: String) -> [String: Any]? {
         guard let text = IhomyPrefs.cache(widgetId).data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: text) as? [String: Any],
-              let items = root["items"] as? [[String: Any]] else {
-            return []
-        }
+              let root = try? JSONSerialization.jsonObject(with: text) as? [String: Any] else { return nil }
+        // 仅尚未重新绑定的老版本缓存允许使用原家庭归属。
+        let owner = root["_snapshot"] as? String ?? IhomyPrefs.scope
+        return IhomyPrefs.matchesSnapshot(owner) ? root : nil
+    }
+
+    static func readCache(_ widgetId: String) -> [IhomyOccurrence] {
+        guard let items = readSnapshot(widgetId)?["items"] as? [[String: Any]] else { return [] }
         return items.compactMap { IhomyOccurrence(json: $0) }
     }
 
-    static func cacheTodayInfo(_ info: IhomyTodayInfo) {
-        guard let data = try? JSONSerialization.data(withJSONObject: info.jsonObject),
-              let text = String(data: data, encoding: .utf8) else { return }
-        IhomyPrefs.todayInfo = text
-    }
-
     static func readTodayInfo() -> IhomyTodayInfo {
-        guard let text = IhomyPrefs.todayInfo.data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: text) as? [String: Any] else {
-            return IhomyTodayInfo()
-        }
+        guard let root = readSnapshot("today_info") else { return IhomyTodayInfo() }
         return IhomyTodayInfo(json: root)
     }
 
-    static func cacheBook(_ summary: IhomyBookSummary) {
-        guard let data = try? JSONSerialization.data(withJSONObject: summary.jsonObject),
-              let text = String(data: data, encoding: .utf8) else { return }
-        IhomyPrefs.putCache("book", text)
-    }
-
     static func readBook() -> IhomyBookSummary {
-        guard let text = IhomyPrefs.cache("book").data(using: .utf8),
-              let root = try? JSONSerialization.jsonObject(with: text) as? [String: Any] else {
-            return IhomyBookSummary()
-        }
+        guard let root = readSnapshot("book") else { return IhomyBookSummary() }
         return IhomyBookSummary(json: root)
     }
 
@@ -602,20 +598,22 @@ enum IhomyWidgetStore {
     /// 网络返回后在主线程复核令牌，防止切家与缓存写入交错。
     @MainActor
     static func syncAll() async {
+        let owner = IhomyPrefs.snapshotScope
         let token = IhomyPrefs.token
-        guard !token.isEmpty else { return }
+        guard !token.isEmpty, IhomyPrefs.matchesSnapshot(owner) else { return }
         if let items = try? await fetchOccurrences(token: token), token == IhomyPrefs.token {
-            cache(items: items, for: "today")
-            cache(items: items, for: "reminder")
-            cache(items: items, for: "countdown")
+            let payload = ["items": items.map { $0.jsonObject }]
+            for id in ["today", "reminder", "countdown"] {
+                writeSnapshot(payload, for: id, owner: owner)
+            }
         }
-        guard token == IhomyPrefs.token else { return }
+        guard token == IhomyPrefs.token, IhomyPrefs.matchesSnapshot(owner) else { return }
         if let info = try? await fetchTodayInfo(token: token), token == IhomyPrefs.token {
-            cacheTodayInfo(info)
+            writeSnapshot(info.jsonObject, for: "today_info", owner: owner)
         }
-        guard token == IhomyPrefs.token else { return }
+        guard token == IhomyPrefs.token, IhomyPrefs.matchesSnapshot(owner) else { return }
         if let book = try? await fetchBookSummary(token: token), token == IhomyPrefs.token {
-            cacheBook(book)
+            writeSnapshot(book.jsonObject, for: "book", owner: owner)
         }
         reloadWidgets()
     }
@@ -852,12 +850,13 @@ enum IhomyNotify {
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
-    private static func content(title: String, body: String, link: String?, iconCode: String = "") -> UNMutableNotificationContent {
+    private static func content(title: String, body: String, link: String?, scope: String = IhomyPrefs.scope,
+                                iconCode: String = "") -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
         if let link {
-            content.userInfo = ["cap_extra": ["link": link]]
+            content.userInfo = ["cap_extra": ["link": link], "scope": scope]
         }
         if !iconCode.isEmpty, let attachment = weatherAttachment(iconCode: iconCode) {
             content.attachments = [attachment]
@@ -921,7 +920,7 @@ enum IhomyNotify {
     }
 
     /// 每日天气用重复日历触发器:即使 App 长期没被系统唤醒,到点也会安静显示一条。
-    static func scheduleDailyWeather(title: String, body: String, iconCode: String) {
+    static func scheduleDailyWeather(title: String, body: String, iconCode: String, scope: String = IhomyPrefs.scope) {
         remove([weatherIdentifier])
         guard IhomyPrefs.dailyWeatherEnabled else { return }
         let minute = IhomyPrefs.dailyWeatherMinute
@@ -929,7 +928,7 @@ enum IhomyNotify {
         components.hour = minute / 60
         components.minute = minute % 60
         let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-        let content = content(title: title, body: body, link: "/weather", iconCode: iconCode)
+        let content = content(title: title, body: body, link: "/weather", scope: scope, iconCode: iconCode)
         content.categoryIdentifier = "IHOMY_WEATHER"
         content.interruptionLevel = .passive
         content.sound = nil
@@ -937,11 +936,11 @@ enum IhomyNotify {
     }
 
     static func cancelDailyWeather() {
-        remove([weatherIdentifier])
+        remove([weatherIdentifier, weatherPrefix + "preview"])
     }
 
-    static func previewWeather(title: String, body: String, iconCode: String) {
-        let content = content(title: title, body: body, link: "/weather", iconCode: iconCode)
+    static func previewWeather(title: String, body: String, iconCode: String, scope: String = IhomyPrefs.scope) {
+        let content = content(title: title, body: body, link: "/weather", scope: scope, iconCode: iconCode)
         content.categoryIdentifier = "IHOMY_WEATHER"
         content.interruptionLevel = .active
         add(UNNotificationRequest(identifier: weatherPrefix + "preview", content: content, trigger: nil))

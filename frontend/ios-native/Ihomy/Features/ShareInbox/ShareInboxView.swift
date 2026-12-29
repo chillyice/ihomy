@@ -41,16 +41,46 @@ private struct ShareInboxPayload: Identifiable {
 }
 
 /// 照片逐张上传的进度检查点(对应 Web `sessionStorage` 的 `ihomy:photo-progress`)。
-private struct SharePhotoBatchRecord: Codable {
+struct SharePhotoBatchRecord: Codable {
     var owner: String
     var receivedAt: Double
-    var albumId: Int64
+    // 创建请求发出到拿到确切 ID 之间保留空值，不保存相册名或照片内容。
+    var albumId: Int64?
     var strip: Bool
     var batch: String
     var done: Int
+
+    var awaitingAlbum: Bool { albumId == nil }
+
+    // 第一张回执丢失后，切换去定位选项也不能为同一目标生成新的防重编号。
+    func batchForAlbum(_ target: Int64) -> String {
+        albumId == nil || albumId == target ? batch : shareBatchId()
+    }
+}
+
+func sharePhotoIsCurrent(_ receivedAt: Double, now: Double = Date().timeIntervalSince1970 * 1000) -> Bool {
+    receivedAt > 0 && receivedAt <= now && now - receivedAt < 3_600_000
+}
+
+/// 提示仅保留批次及会话标识，不在主界面持有分享正文或缩略图。
+struct DailyShareReceipt: Identifiable, Equatable {
+    let id: Double
+    let scope: String
+    let generation: Int
+
+    init?(payload: [String: Any], scope: String, generation: Int,
+          now: Double = Date().timeIntervalSince1970 * 1000) {
+        guard !scope.isEmpty, IhomyShareStore.belongs(payload, to: scope),
+              let stamp = shareDouble(payload["receivedAt"]),
+              sharePhotoIsCurrent(stamp, now: now) else { return nil }
+        self.id = stamp
+        self.scope = scope
+        self.generation = generation
+    }
 }
 
 private enum ShareInboxError: Error {
+    case expired
     case format
     case limit
     case scope
@@ -60,6 +90,8 @@ private enum ShareInboxError: Error {
 
     var message: String {
         switch self {
+        case .expired:
+            return "分享已过期，请重新选择照片。"
         case .format:
             return "去定位支持 48 MB、1600 万像素以内的静态 JPEG、PNG、WebP。请转换或缩小照片后重试。"
         case .limit:
@@ -542,6 +574,8 @@ struct ShareInboxView: View {
         .accessibilityElement(children: .contain)
     }
 
+    private var needsAlbumCheck: Bool { albumId == nil && photoBatch?.awaitingAlbum == true }
+
     private func photoControls(_ images: [ShareInboxFile], wide: Bool, palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             albumMenu(palette)
@@ -562,6 +596,19 @@ struct ShareInboxView: View {
                 .accessibilityLabel("相册列表加载失败，重试")
                 .accessibilityValue(albumLoadError)
             }
+            if needsAlbumCheck && !savingFiles {
+                hint("上次新建相册的结果未确认。请先刷新列表，如已创建，直接选择该相册。", palette: palette)
+                HStack(spacing: 12) {
+                    Button("刷新相册") { Task { await loadAlbums() } }
+                    Button("已核对，继续新建") {
+                        guard let draft = payload, sharePayloadValid(draft), needsAlbumCheck else { return }
+                        clearPhotoBatch(owner: draft.owner, receivedAt: draft.receivedAt)
+                        photoBatch = nil
+                    }
+                }
+                .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
+                .padding(.top, 6)
+            }
             TextField("或新建一个相册", text: newAlbumBinding)
                 .textFieldStyle(.plain)
                 .font(.system(size: 13))
@@ -574,8 +621,8 @@ struct ShareInboxView: View {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(palette.border, lineWidth: 1)
                 )
-                .disabled(savingFiles || albumId != nil)
-                .opacity((savingFiles || albumId != nil) ? 0.6 : 1)
+                .disabled(savingFiles || albumId != nil || needsAlbumCheck)
+                .opacity((savingFiles || albumId != nil || needsAlbumCheck) ? 0.6 : 1)
                 .padding(.top, 10)
             stripToggle(palette)
                 .padding(.top, 10)
@@ -598,7 +645,7 @@ struct ShareInboxView: View {
                     }
                 }
                 .buttonStyle(WarmPrimaryButtonStyle(palette: palette, compact: env.layout.isMobileLayout))
-                .disabled(savingText || savingFiles)
+                .disabled(savingText || savingFiles || needsAlbumCheck)
                 .opacity(savingText ? 0.55 : 1)
                 if savingFiles && attempted && uploaded + 1 < images.count {
                     Button(pauseRequested ? "暂停中…" : "暂停") { pauseRequested = true }
@@ -714,8 +761,8 @@ struct ShareInboxView: View {
     private func saveImages() async {
         guard let draft = payload, !savingFiles, !savingText, !savingAllDocs, savingDocIndex == nil, savingFamilyIndex == nil else { return }
         let images = draft.images
-        guard !images.isEmpty, sharePayloadValid(draft) else { return }
-        guard Date().timeIntervalSince1970 * 1000 - draft.receivedAt < 3_600_000 else {
+        guard !needsAlbumCheck, !images.isEmpty, sharePayloadValid(draft) else { return }
+        guard sharePhotoIsCurrent(draft.receivedAt) else {
             showToast("分享已过期，请重新选择照片。", style: .warning)
             return
         }
@@ -735,8 +782,13 @@ struct ShareInboxView: View {
                     showToast("请选择相册，或填一个新相册名称", style: .warning)
                     return
                 }
+                let pending = SharePhotoBatchRecord(owner: draft.owner, receivedAt: draft.receivedAt,
+                                                    albumId: nil, strip: strip, batch: shareBatchId(), done: 0)
+                photoBatch = pending
+                savePhotoBatch(pending)
                 let created: AlbumEntity = try await env.api.post("/album", body: AlbumRequest(name: name, type: "public"))
                 guard generation == env.session.sessionGeneration, sharePayloadValid(draft) else { return }
+                guard created.id > 0 else { throw ShareInboxError.failed }
                 targetId = created.id
                 albumId = created.id
                 pickedAlbumName = name
@@ -751,7 +803,7 @@ struct ShareInboxView: View {
                     receivedAt: draft.receivedAt,
                     albumId: target,
                     strip: strip,
-                    batch: shareBatchId(),
+                    batch: photoBatch?.batchForAlbum(target) ?? shareBatchId(),
                     done: 0
                 )
                 photoBatch = record
@@ -765,7 +817,7 @@ struct ShareInboxView: View {
             for i in batch.done..<images.count {
                 guard !Task.isCancelled, generation == env.session.sessionGeneration else { throw ShareInboxError.scope }
                 guard sharePayloadValid(draft) else { throw ShareInboxError.scope }
-                guard Date().timeIntervalSince1970 * 1000 - draft.receivedAt < 3_600_000 else { throw ShareInboxError.scope }
+                guard sharePhotoIsCurrent(draft.receivedAt) else { throw ShareInboxError.expired }
                 let original = try await readShareFile(images[i], position: i)
                 var prepared = original
                 if batch.strip {
@@ -773,6 +825,7 @@ struct ShareInboxView: View {
                 }
                 guard sharePayloadValid(draft) else { throw ShareInboxError.scope }
                 guard !Task.isCancelled, generation == env.session.sessionGeneration else { throw ShareInboxError.scope }
+                guard sharePhotoIsCurrent(draft.receivedAt) else { throw ShareInboxError.expired }
                 let uploadFile = MultipartFile(
                     field: "files",
                     filename: prepared.name,
@@ -1114,7 +1167,7 @@ struct ShareInboxView: View {
         newAlbumName = ""
         let batch = loadPhotoBatch(owner: next.owner, receivedAt: next.receivedAt)
         photoBatch = batch
-        attempted = batch != nil
+        attempted = batch?.albumId != nil
         strip = batch?.strip ?? false
         if let batch {
             albumId = batch.albumId
@@ -1380,7 +1433,7 @@ struct ShareInboxView: View {
         let now = Date().timeIntervalSince1970 * 1000
         guard record.owner == owner,
               abs(record.receivedAt - receivedAt) < 1,
-              now - record.receivedAt < 3_600_000 else { return nil }
+              sharePhotoIsCurrent(record.receivedAt, now: now) else { return nil }
         return record
     }
 

@@ -9,6 +9,12 @@
 - 仅启用的日常实例提供 PUT /notification/device。身份与家庭由登录上下文确定。JSON 包含 installation 和 lease（随机 UUID v4）、revision（本机递增正整数）、token（设备标识十六进制）、chat、family、quiet（布尔）。两类均关闭时 token 传空字符串。返回 Result<Boolean>，旧版本请求不能覆盖新订阅。勿记录请求体或 Apple 设备 URL。设备标识加密存入 Redis，前台重新登记续期，七天未续期过期。隐私政策及商店标签须复核设备标识、目的、接收方、存储和删除周期。
 - APNs 仅含通用提示、随机订阅标识和固定模块路径。前台和点击检查当前订阅，冷启动尚未确认时不跳转。退出时立即取消系统注册并尽力解绑，离线、注销竞态或已在途通知无法保证立即消失。iOS 在后台可自行显示通用提示。若要求审核设备零日常横幅，使用从未登录日常账号的专用设备，并验证退出和换号。不要以客户端过滤作为服务端隔离证明。
 
+## Windows 本地乱序演练
+
+在已缓存 `redis:8` 的 Windows Docker Desktop 上，从仓库根执行 `python -B scripts/ios-release/rehearse_push.py`。脚本读取 PushRegistry 中的实际 Lua，使用独立本机容器、禁用网络、仅 Unix 套接字，不拉取镜像、不连接业务 Redis 或 Apple。另跑 `PushRegistryTest` 和 `PushDispatchTest` 核对 Java 键归属、通信偏好及模拟回执。
+
+当新账号的关闭请求先于本次开启请求到达，而设备仍绑定旧账号时，仅保留这次关闭对应的设备、用户、家庭和订阅标识组合摘要及版本，七天过期。不解绑旧账号，不阻止它随后自行解绑。设备端全部关闭后更换订阅标识。真机需验关闭后再开启、旧通知点击、账号切换和未确认订阅四条路径。
+
 ## 待人工批准的发布步骤
 
 1. Apple 主 App ID 核对 Push Notifications 与 Associated Domains，按启用范围重新签发描述文件。确认 App ID Prefix，勿直接假定与 Team ID 相同。APNs 密钥仅挂载到日常后端，外部配置 ihomy.apns 下 team-id、key-id、key-file、storage-salt（独立随机至少 32 字节的 Base64）、enabled。仅在验证完成后开启。确认 HTTP/2 出口和独立 Redis，禁止任何审核实例复用。关闭时先停止分发。

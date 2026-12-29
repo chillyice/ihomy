@@ -26,6 +26,14 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         return pendingLink
     }
 
+    // 新的家庭提醒始终携带归属。保留无家庭内容的本机计时器和旧版通用入口。
+    nonisolated static func acceptsLocal(_ info: [AnyHashable: Any], category: String, activeScope: String) -> Bool {
+        guard let value = info["scope"] else {
+            return !["IHOMY_UNREAD", "IHOMY_STALE", "IHOMY_WEATHER"].contains(category)
+        }
+        return !activeScope.isEmpty && (value as? String) == activeScope
+    }
+
     private func deliver(_ userInfo: [AnyHashable: Any]) {
         let scope = userInfo["scope"] as? String
         guard scope == nil || scope == LocalSchedules.activeScope else { return }
@@ -51,13 +59,16 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        guard notification.request.trigger is UNPushNotificationTrigger else {
-            completionHandler([.banner, .sound, .badge])
-            return
-        }
+        let remote = notification.request.trigger is UNPushNotificationTrigger
         let info = notification.request.content.userInfo
+        let category = notification.request.content.categoryIdentifier
         Task { @MainActor in
-            completionHandler(DailyPush.shared.accepts(info) ? [.banner, .sound] : [])
+            if remote {
+                completionHandler(DailyPush.shared.accepts(info) ? [.banner, .sound] : [])
+            } else {
+                let allowed = Self.acceptsLocal(info, category: category, activeScope: LocalSchedules.activeScope)
+                completionHandler(allowed ? [.banner, .sound, .badge] : [])
+            }
         }
     }
 
@@ -68,9 +79,12 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
     ) {
         let remote = response.notification.request.trigger is UNPushNotificationTrigger
         let info = response.notification.request.content.userInfo
+        let category = response.notification.request.content.categoryIdentifier
         Task { @MainActor in
             if !remote {
-                self.deliver(info)
+                if Self.acceptsLocal(info, category: category, activeScope: LocalSchedules.activeScope) {
+                    self.deliver(info)
+                }
             } else if DailyPush.shared.accepts(info), let link = info["link"] as? String {
                 self.deliver(["link": link, "scope": LocalSchedules.activeScope])
             }

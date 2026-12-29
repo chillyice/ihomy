@@ -40,7 +40,8 @@ private func ihomyDaysLeft(_ item: IhomyOccurrence) -> Int {
 
 struct IhomyTodayEntry: TimelineEntry {
     let date: Date
-    let loggedIn: Bool
+    let scope: String? // 只有系统示例卡片使用 nil。
+    var loggedIn: Bool { scope.map(IhomyPrefs.matchesSnapshot) ?? true }
     let items: [IhomyOccurrence]
     let info: IhomyTodayInfo
     let updatedAt: Double
@@ -65,7 +66,7 @@ struct IhomyTodayProvider: TimelineProvider {
     private func load() -> IhomyTodayEntry {
         IhomyTodayEntry(
             date: Date(),
-            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
+            scope: IhomyPrefs.snapshotScope,
             items: IhomyWidgetStore.readCache("today"),
             info: IhomyWidgetStore.readTodayInfo(),
             updatedAt: IhomyPrefs.updatedAt("today")
@@ -89,7 +90,7 @@ struct IhomyTodayProvider: TimelineProvider {
         info.date = IhomyDate.string(Date())
         info.lunar = IhomyL10n.t("十月廿二", "10-22")
         info.weather = "12° 晴"
-        return IhomyTodayEntry(date: Date(), loggedIn: true, items: [first, second], info: info,
+        return IhomyTodayEntry(date: Date(), scope: nil, items: [first, second], info: info,
                                updatedAt: Date().timeIntervalSince1970 * 1000)
     }
 }
@@ -108,7 +109,7 @@ struct IhomyTodayView: View {
                 .foregroundStyle(IhomyWidgetStyle.primary(scheme))
                 .lineLimit(1)
 
-            let subtitle = ihomyTodaySubtitle(entry.info)
+            let subtitle = entry.loggedIn ? ihomyTodaySubtitle(entry.info) : ""
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
@@ -151,7 +152,7 @@ struct IhomyTodayView: View {
                 .foregroundStyle(IhomyWidgetStyle.primary(scheme))
                 .lineLimit(1)
             }
-            IhomyWidgetFooter(text: ihomyUpdatedText(entry.updatedAt))
+            if entry.loggedIn { IhomyWidgetFooter(text: ihomyUpdatedText(entry.updatedAt)) }
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -195,7 +196,7 @@ struct IhomyToggleReminderIntent: AppIntent {
         // key 形如 REMINDER:123:2026-11-11,与 Android WidgetActionReceiver 同一口径。
         let parts = key.split(separator: ":")
         let token = IhomyPrefs.token
-        if !scope.isEmpty, scope == IhomyPrefs.scope, !token.isEmpty,
+        if !scope.isEmpty, scope == IhomyPrefs.snapshotScope, !token.isEmpty,
            parts.count == 3, ["REMINDER", "TASK"].contains(String(parts[0])),
            String(parts[2]) == IhomyDate.string(Date()), let id = Int(parts[1]),
            IhomyWidgetStore.readCache("reminder").contains(where: { $0.key == key && !$0.done }) {
@@ -204,7 +205,7 @@ struct IhomyToggleReminderIntent: AppIntent {
                 date: String(parts[2]),
                 token: token
             )
-            guard scope == IhomyPrefs.scope else { return .result() }
+            guard scope == IhomyPrefs.snapshotScope else { return .result() }
             await IhomyWidgetStore.syncAll()
         }
         return .result()
@@ -236,9 +237,9 @@ struct IhomyReminderProvider: TimelineProvider {
     }
 
     private func load() -> IhomyReminderEntry {
-        let scope = IhomyPrefs.scope
+        let scope = IhomyPrefs.snapshotScope
         let rows = IhomyWidgetStore.readCache("reminder")
-        let visible = !scope.isEmpty && scope == IhomyPrefs.scope && IhomyWidgetStore.storeSnapshotVisible
+        let visible = !scope.isEmpty && scope == IhomyPrefs.snapshotScope && IhomyWidgetStore.storeSnapshotVisible
         return IhomyReminderEntry(
             scope: scope,
             date: Date(),
@@ -266,7 +267,7 @@ struct IhomyReminderView: View {
 
             Spacer(minLength: 4)
 
-            if !entry.loggedIn || (!entry.scope.isEmpty && entry.scope != IhomyPrefs.scope) {
+            if !entry.loggedIn || (!entry.scope.isEmpty && entry.scope != IhomyPrefs.snapshotScope) {
                 IhomyWidgetEmpty(text: ihomySignInText())
             } else if entry.items.isEmpty {
                 IhomyWidgetEmpty(text: ihomyLoadingText())
@@ -297,7 +298,9 @@ struct IhomyReminderView: View {
 
             Spacer(minLength: 0)
 
-            IhomyWidgetFooter(text: ihomyUpdatedText(entry.updatedAt))
+            if entry.loggedIn && (entry.scope.isEmpty || entry.scope == IhomyPrefs.snapshotScope) {
+                IhomyWidgetFooter(text: ihomyUpdatedText(entry.updatedAt))
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -321,7 +324,8 @@ struct IhomyReminderWidget: Widget {
 
 struct IhomyCountdownEntry: TimelineEntry {
     let date: Date
-    let loggedIn: Bool
+    let scope: String? // 只有系统示例卡片使用 nil。
+    var loggedIn: Bool { scope.map(IhomyPrefs.matchesSnapshot) ?? true }
     let next: IhomyOccurrence?
     let days: Int
     let updatedAt: Double
@@ -335,7 +339,7 @@ struct IhomyCountdownProvider: TimelineProvider {
         item.title = IhomyL10n.t("结婚纪念日", "Anniversary")
         item.date = IhomyDate.string(Calendar.current.date(byAdding: .day, value: 43, to: Date()) ?? Date())
         item.days = 43
-        return IhomyCountdownEntry(date: Date(), loggedIn: true, next: item, days: 43, updatedAt: 0)
+        return IhomyCountdownEntry(date: Date(), scope: nil, next: item, days: 43, updatedAt: 0)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (IhomyCountdownEntry) -> Void) {
@@ -347,6 +351,7 @@ struct IhomyCountdownProvider: TimelineProvider {
     }
 
     private func load() -> IhomyCountdownEntry {
+        let scope = IhomyPrefs.snapshotScope
         let items = IhomyWidgetStore.readCache("countdown").filter { $0.kind == "ANNIVERSARY" }
         let next = items.min { lhs, rhs in
             if lhs.date != rhs.date { return lhs.date < rhs.date }
@@ -354,7 +359,7 @@ struct IhomyCountdownProvider: TimelineProvider {
         }
         return IhomyCountdownEntry(
             date: Date(),
-            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
+            scope: scope,
             next: next,
             days: next.map { ihomyDaysLeft($0) } ?? 0,
             updatedAt: IhomyPrefs.updatedAt("countdown")
@@ -390,9 +395,9 @@ struct IhomyCountdownView: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
-            if let next = entry.next {
+            if entry.loggedIn, let next = entry.next {
                 IhomyWidgetFooter(text: "\(IhomyL10n.monthDay(IhomyDate.date(next.date) ?? entry.date)) · \(ihomyUpdatedText(entry.updatedAt))")
-            } else {
+            } else if entry.loggedIn {
                 IhomyWidgetFooter(text: ihomyUpdatedText(entry.updatedAt))
             }
         }
@@ -418,7 +423,8 @@ struct IhomyCountdownWidget: Widget {
 
 struct IhomyBookEntry: TimelineEntry {
     let date: Date
-    let loggedIn: Bool
+    let scope: String? // 只有系统示例卡片使用 nil。
+    var loggedIn: Bool { scope.map(IhomyPrefs.matchesSnapshot) ?? true }
     let hasCache: Bool
     let summary: IhomyBookSummary
     let updatedAt: Double
@@ -432,7 +438,7 @@ struct IhomyBookProvider: TimelineProvider {
         summary.income = 12000
         summary.balance = 8720
         summary.count = 24
-        return IhomyBookEntry(date: Date(), loggedIn: true, hasCache: true, summary: summary,
+        return IhomyBookEntry(date: Date(), scope: nil, hasCache: true, summary: summary,
                               updatedAt: Date().timeIntervalSince1970 * 1000)
     }
 
@@ -447,7 +453,7 @@ struct IhomyBookProvider: TimelineProvider {
     private func load() -> IhomyBookEntry {
         IhomyBookEntry(
             date: Date(),
-            loggedIn: IhomyWidgetStore.storeSnapshotVisible,
+            scope: IhomyPrefs.snapshotScope,
             hasCache: !IhomyPrefs.cache("book").isEmpty,
             summary: IhomyWidgetStore.readBook(),
             updatedAt: IhomyPrefs.updatedAt("book")
@@ -495,7 +501,7 @@ struct IhomyBookView: View {
 
             Spacer(minLength: 0)
 
-            IhomyWidgetFooter(text: footer)
+            if entry.loggedIn { IhomyWidgetFooter(text: footer) }
         }
         .padding(14)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

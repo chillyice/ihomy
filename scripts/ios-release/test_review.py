@@ -36,6 +36,12 @@ class ReviewTests(unittest.TestCase):
         self.assertNotEqual(calls, review.workspace_calls(source + "\n" + source))
         self.assertEqual(review.workspace_calls("env.api.get(dynamicPath)"), ["get <unresolved>"])
 
+    def test_workspace_multiline_caller_is_not_ignored(self):
+        source = 'try await env.api\n    .get(base + "/threads", query: [])'
+        self.assertEqual(review.workspace_calls(source), ["get /ai/workspace/threads"])
+        self.assertEqual(review.workspace_calls("env\n  .api\n  .upload(dynamic, files: [])"),
+                         ["upload <unresolved>"])
+
     def test_removed_evidence_fails(self):
         with patch.object(review, "EVIDENCE", {"CHAT": [(review.DEST, "missing-anchor")]}):
             with redirect_stdout(io.StringIO()):

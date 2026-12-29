@@ -45,8 +45,13 @@ public class PushRegistry {
     private static final DefaultRedisScript<Long> UPDATE = new DefaultRedisScript<>("""
         local old = redis.call('GET',KEYS[1])
         local rev = tonumber(redis.call('GET',KEYS[2]) or '0')
-        if tonumber(ARGV[1]) <= rev then return 0 end
-        if ARGV[2] == '' and old and string.sub(old,1,#ARGV[3]) ~= ARGV[3] then return 0 end
+        local revoked = tonumber(redis.call('GET',KEYS[6]) or '0')
+        if tonumber(ARGV[1]) <= math.max(rev, revoked) then return 0 end
+        if ARGV[2] == '' and old and string.sub(old,1,#ARGV[3]) ~= ARGV[3] then
+          -- A disable may arrive before its own enable. Fence only that lease, not the current owner.
+          redis.call('SET',KEYS[6],ARGV[1],'EX',ARGV[4])
+          return 0
+        end
         redis.call('SET',KEYS[2],ARGV[1],'EX',ARGV[4])
         if ARGV[2] == '' then redis.call('DEL',KEYS[1]); return 1 end
         redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[4])
@@ -85,10 +90,12 @@ public class PushRegistry {
         String id = digest(device.installation()), fingerprint = digest(device.token());
         String value = enable ? new Binding(user, family, device.lease(), device.chat(), device.family(),
                 device.quiet(), fingerprint, AesUtil.encrypt(device.token(),salt)).encode() : "";
+        String owner = user+":"+family+":"+device.lease()+":";
         long now = System.currentTimeMillis()/1000;
         return Long.valueOf(1).equals(redis.execute(UPDATE,List.of(PREFIX+"device:"+id,PREFIX+"rev:"+id,
-                PREFIX+"token:"+fingerprint,PREFIX+"user:"+user,PREFIX+"family:"+family),
-                Long.toString(device.revision()),value,user+":"+family+":"+device.lease()+":",
+                PREFIX+"token:"+fingerprint,PREFIX+"user:"+user,PREFIX+"family:"+family,
+                PREFIX+"revoked:"+digest(id+":"+owner)),
+                Long.toString(device.revision()),value,owner,
                 Long.toString(TTL),Long.toString(now),Long.toString(now+TTL)));
     }
 

@@ -3,8 +3,20 @@ package top.ihomy.app.nativeclient.core
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import top.ihomy.app.nativeclient.core.config.AppConfig
 
 class PublicShareLinksTest {
+    @Test
+    fun rejectsForeignWebOriginsWhenActivityDataIsUsedDirectly() {
+        for (origin in listOf(
+            "https://review.invalid", "https://ihomy.top.invalid", "https://ihomy.top:9443",
+            "https://other@ihomy.top", "http://ihomy.top",
+        )) {
+            assertNull(origin, parsePublicShareLink("$origin/album/shared/a?p=sk3"))
+            assertNull(origin, parsePublicShareLink("$origin/health/shared/a"))
+        }
+    }
+
     @Test
     fun keepsPhotoSelectionSeparateFromPublicAlbumCredentials() {
         assertEquals(
@@ -13,7 +25,7 @@ class PublicShareLinksTest {
         )
         assertEquals(
             PublicShareTarget.Album("a"),
-            parsePublicShareLink("https://ihomy.top/album/shared/a?p=%2F"),
+            parsePublicShareLink("${AppConfig.webOrigin}/album/shared/a?p=%2F"),
         )
     }
 
@@ -21,7 +33,7 @@ class PublicShareLinksTest {
     fun parsesHealthShareLinksForWebAndCustomSchemes() {
         assertEquals(
             PublicShareTarget.Health("tok_123"),
-            parsePublicShareLink("https://ihomy.top/health/shared/tok_123"),
+            parsePublicShareLink("${AppConfig.webOrigin}/health/shared/tok_123"),
         )
         assertEquals(
             PublicShareTarget.Health("tok_123"),
@@ -37,7 +49,7 @@ class PublicShareLinksTest {
     fun parsesAlbumShareLinksForWebAndCustomSchemes() {
         assertEquals(
             PublicShareTarget.Album("album-token"),
-            parsePublicShareLink("https://ihomy.top/album/shared/album-token"),
+            parsePublicShareLink("${AppConfig.webOrigin}/album/shared/album-token"),
         )
         assertEquals(
             PublicShareTarget.Album("album-token"),
@@ -49,9 +61,9 @@ class PublicShareLinksTest {
     fun rejectsUnrelatedOrMalformedLinks() {
         assertNull(parsePublicShareLink(null))
         assertNull(parsePublicShareLink(""))
-        assertNull(parsePublicShareLink("https://ihomy.top/login"))
-        assertNull(parsePublicShareLink("https://ihomy.top/health/shared/"))
-        assertNull(parsePublicShareLink("https://ihomy.top/health/shared/a/b"))
+        assertNull(parsePublicShareLink("${AppConfig.webOrigin}/login"))
+        assertNull(parsePublicShareLink("${AppConfig.webOrigin}/health/shared/"))
+        assertNull(parsePublicShareLink("${AppConfig.webOrigin}/health/shared/a/b"))
         assertNull(parsePublicShareLink("javascript:alert(1)"))
     }
 }

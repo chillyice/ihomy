@@ -41,8 +41,9 @@ def inventory(groups):
     print("ai-playground:", "native route" if native_ai else "check Web fallback")
     calls = []
     for path in APP.rglob("*.swift"):
-        for arg in re.findall(r'WebModuleView\s*\(\s*path:\s*([^,\n]+)', read(path)):
-            calls.append(f"{path.stem}:{arg.strip()}")
+        # Include explicit initializers. An unfamiliar first argument still requires review.
+        for arg in re.findall(r'WebModuleView\s*(?:\.\s*init\s*)?\(\s*(?:path\s*:\s*([^,\n]+))?', read(path)):
+            calls.append(f"{path.stem}:{arg.strip() or '<unresolved>'}")
     compare(calls, [
         'RouteDestination:"/games"', 'RouteDestination:"/games/homestead"',
         'RouteDestination:path', r'RouteDestination:"/tools/\(id)"',

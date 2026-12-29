@@ -118,7 +118,10 @@ private fun parseAuthLink(uri: Uri?): AuthLink {
         val rawPath = (uri.path ?: "").lowercase().trimEnd('/')
         fun query(name: String): String = uri.getQueryParameter(name).orEmpty()
         val target = when (scheme) {
-            "http", "https" -> rawPath.ifEmpty { "/" }
+            "http", "https" -> {
+                if (uri.userInfo != null || !AppConfig.isSiteUrl(uri.toString())) return@runCatching AuthLink()
+                rawPath.ifEmpty { "/" }
+            }
             "ihomy", "ihomy-app" -> when {
                 host.isNotBlank() -> "/$host" + if (rawPath.isNotBlank()) rawPath else ""
                 else -> rawPath.ifEmpty { "/" }

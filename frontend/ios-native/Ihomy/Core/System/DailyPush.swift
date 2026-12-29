@@ -163,6 +163,9 @@ final class DailyPush {
         preferences.family = false
         defaults.set(try? JSONEncoder().encode(preferences), forKey: prefix + scope)
         revoke(account)
+        // 解绑请求已捕获旧标识。即使随即重新开启，旧通知也不能打开新订阅。
+        defaults.removeObject(forKey: prefix + "lease." + scope)
+        lease = identifier("lease." + scope)
     }
 
     func detach(_ account: SessionStore) {
@@ -179,8 +182,15 @@ final class DailyPush {
     }
 
     func accepts(_ info: [AnyHashable: Any]) -> Bool {
-        guard let account = session, current(account), confirmed,
-              let marker = info["lease"] as? String, marker == lease else { return false }
+        guard let account = session, current(account),
+              [account.accessToken, account.refreshToken].contains(where: {
+                  JWT.payload($0)?.exp != nil && !JWT.isExpired($0)
+              }) else { return false }
+        return Self.accepts(info, lease: lease, confirmed: confirmed, preferences: preferences)
+    }
+
+    static func accepts(_ info: [AnyHashable: Any], lease: String, confirmed: Bool, preferences: Preferences) -> Bool {
+        guard confirmed, !lease.isEmpty, let marker = info["lease"] as? String, marker == lease else { return false }
         switch info["link"] as? String {
         case "/chat": return preferences.chat
         case "/notification": return preferences.family
