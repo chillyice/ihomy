@@ -102,23 +102,26 @@ struct MobileShellView: View {
                 }
             }
 
-            NavigationStack(path: $router.mobilePath) {
-                rootWithBrand(palette: palette)
-                    .ihomyRouteDestinations()
-                    .toolbar(.hidden, for: .navigationBar)
-            }
-            .environment(scrollCoordinator)
-            .environment(\.mobileChatRouteLocked, isChatRoute)
-            .background {
-                MobileRootSwipeView(
-                    isEnabled: canSwipeRootTabs,
-                    activeRoot: activeRoot,
-                    tabOrder: swipeTabOrder,
-                    tabBarVisible: showTabBar && env.router.mobilePath.isEmpty,
-                    onSwitch: { code in switchRoot(code) }
-                )
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
+            // 底栏单独占一行，让导航栈和子页的滚动区域都止于底栏上沿。
+            VStack(spacing: 0) {
+                NavigationStack(path: $router.mobilePath) {
+                    rootWithBrand(palette: palette)
+                        .ihomyRouteDestinations()
+                        .toolbar(.hidden, for: .navigationBar)
+                }
+                .environment(scrollCoordinator)
+                .environment(\.mobileChatRouteLocked, isChatRoute)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    MobileRootSwipeView(
+                        isEnabled: canSwipeRootTabs,
+                        activeRoot: activeRoot,
+                        tabOrder: swipeTabOrder,
+                        tabBarVisible: showTabBar && env.router.mobilePath.isEmpty,
+                        onSwitch: { code in switchRoot(code) }
+                    )
+                }
+
                 if showTabBar {
                     MobileTabBarView(
                         items: tabs,

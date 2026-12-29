@@ -706,6 +706,30 @@ final class NativeLayoutTests: XCTestCase {
     }
 
     @MainActor
+    private func checkHealthReportEnd(in window: UIWindow) async throws {
+        // 从屏幕中央向上找，避开导航栈中的旧页面和页内横向标签。
+        let center = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+        var view = window.hitTest(center, with: nil)
+        while let current = view {
+            if let scroll = current as? UIScrollView, scroll.contentSize.height > scroll.bounds.height {
+                let barTop = window.safeAreaLayoutGuide.layoutFrame.maxY - MobileChromeMetrics.tabBarHeight
+                let bottom = scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height
+                scroll.setContentOffset(CGPoint(x: scroll.contentOffset.x, y: bottom), animated: false)
+                try await Task.sleep(for: .milliseconds(150))
+                window.layoutIfNeeded()
+
+                let viewport = scroll.convert(scroll.bounds, to: window)
+                let end = scroll.convert(CGPoint(x: 0, y: scroll.contentSize.height), to: window)
+                XCTAssertEqual(viewport.maxY, barTop, accuracy: 1, "健康页滚动区域应止于底栏上沿")
+                XCTAssertLessThanOrEqual(end.y, barTop + 1, "滚到底后异常提醒卡和页尾应完整可见")
+                return
+            }
+            view = current.superview
+        }
+        XCTFail("未找到可滚动的健康报表")
+    }
+
+    @MainActor
     private func render<Content: View>(_ content: Content, env: AppEnvironment, in window: UIWindow,
                                        to folder: URL, name: String, hosted: HostedLayoutPage? = nil) async throws {
         // 仅记录固定的页面代号，便于区分进程中断与页面本身的失败。
@@ -799,6 +823,10 @@ final class NativeLayoutTests: XCTestCase {
         try autoreleasepool {
             let bytes = try XCTUnwrap(image.pngData())
             try bytes.write(to: folder.appendingPathComponent(name + ".png"), options: .atomic)
+        }
+        if name == "phone-\(env.theme.mode.rawValue)-health" {
+            try await checkHealthReportEnd(in: window)
+            add(XCTAttachment(image: snapshot()))
         }
         if let hosted, hosted.name == "tools-light-lab" {
             let mobile = env.layout.isMobileLayout

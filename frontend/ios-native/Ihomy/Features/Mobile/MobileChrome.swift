@@ -10,7 +10,7 @@ enum MobileChromeMetrics {
     static let islandMinTopInset: CGFloat = 54
     static let headerHeight: CGFloat = 44
     static let tabBarHeight: CGFloat = 52
-    // MobileShellView.safeAreaInset 已占用底栏和系统安全区。
+    // 手机壳已在底栏上方分配内容区，页面只需留出自身边距。
     static let pageBottomInset: CGFloat = 12
     static let coverCornerRadius: CGFloat = 14
     static let backToTopThreshold: CGFloat = 400
