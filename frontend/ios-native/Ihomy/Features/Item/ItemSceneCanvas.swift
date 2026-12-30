@@ -1,6 +1,22 @@
 import SwiftUI
 import WebKit
 
+enum ItemSceneEvent: Equatable {
+    case ready, fault
+    case pick(String, Int64)
+
+    init?(_ value: String) {
+        let parts = value.split(separator: "/", omittingEmptySubsequences: false)
+        guard parts.count == 2, let id = Int64(parts[1]), String(id) == parts[1] else { return nil }
+        switch (parts[0], id) {
+        case ("ready", 0): self = .ready
+        case ("fault", 0): self = .fault
+        case ("room", 1...), ("device", 1...): self = .pick(String(parts[0]), id)
+        default: return nil
+        }
+    }
+}
+
 /// 仅加载应用内渲染资源。页面无法访问账号、网络、文件系统或原生消息桥。
 struct ItemSceneCanvas: UIViewRepresentable {
     let model: String
@@ -19,6 +35,7 @@ struct ItemSceneCanvas: UIViewRepresentable {
         private var lastData = ""
         private var lastAction: Int
         private var active = true
+        private weak var canvas: WKWebView?
         private var titleObserver: NSKeyValueObservation?
 
         init(_ value: ItemSceneCanvas) {
@@ -63,16 +80,23 @@ struct ItemSceneCanvas: UIViewRepresentable {
             }
         }
         func observe(_ view: WKWebView) {
-            titleObserver = view.observe(\.title, options: [.new]) { [weak self] _, change in
-                guard let maybe = change.newValue, let title = maybe else { return }
-                let fields = title.split(separator: "/")
-                guard fields.count == 4, fields[0] == "plan", let id = Int64(fields[2]), Int64(fields[3]) != nil else { return }
-                let kind = String(fields[1])
-                DispatchQueue.main.async { [weak self] in
-                    guard let self, self.active else { return }
-                    if kind == "fault" { self.fail() }
-                    else if kind == "ready" && id == 0 { self.input.firstFrame() }
-                    else if id > 0 && (kind == "device" || kind == "room") { self.input.pick(kind, id) }
+            canvas = view
+            titleObserver = view.observe(\.title, options: [.new]) { [weak self] _, _ in
+                DispatchQueue.main.async { [weak self] in self?.takeEvents() }
+            }
+        }
+
+        // 页面标题须可朗读，事件只由本地页面交给原生端，网页不能调用原生方法。
+        private func takeEvents() {
+            guard active else { return }
+            canvas?.evaluateJavaScript("window.takePlanEvents?.() || []") { [weak self] result, _ in
+                guard let self, self.active, let values = result as? [String] else { return }
+                for event in values.compactMap(ItemSceneEvent.init) {
+                    switch event {
+                    case .fault: self.fail(); return
+                    case .ready: self.input.firstFrame()
+                    case let .pick(kind, id): self.input.pick(kind, id)
+                    }
                 }
             }
         }
@@ -81,6 +105,7 @@ struct ItemSceneCanvas: UIViewRepresentable {
             active = false
             titleObserver?.invalidate()
             titleObserver = nil
+            canvas = nil
         }
 
         private func send(_ method: String, _ value: String, _ view: WKWebView) {

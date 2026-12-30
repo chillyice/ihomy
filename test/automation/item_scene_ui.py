@@ -1044,6 +1044,13 @@ def native_canvas(browser, folder):
         payload = base64.b64encode(json.dumps(data, ensure_ascii=False).encode()).decode("ascii")
         assert page.evaluate("([key,value])=>planFrame(key,value)", [action, payload]), action
 
+    def receive(label, expected):
+        # Android 和 iOS 均由可读标题唤醒，再一次读取本批事件。标题和焦点不能泄漏内部协议。
+        expect(page).to_have_title(re.compile(r"^(户型图 · )?" + label + "$"), timeout=30000)
+        assert page.evaluate("window.takePlanEvents()") == expected
+        assert page.evaluate("window.takePlanEvents()") == []
+        assert not re.search(r"plan/|[0-9]{6,}", page.title())
+
     def project(row, keys):
         # ID values travel as strings in both native apps, including values beyond Number.MAX_SAFE_INTEGER.
         return {key: str(2**53 + row[key]) if key in ("id", "roomId") else row[key]
@@ -1061,30 +1068,43 @@ def native_canvas(browser, folder):
                    for row in data["devices"]]
         send("load", **layout)
         page.locator("#ready").wait_for(state="hidden")
-        expect(page).to_have_title(re.compile(r"^plan/ready/0/[0-9]+$"))
+        receive("立体户型图已就绪", ["ready/0"])
         assert page.locator("canvas").bounding_box()["height"] == 520
+        canvas = page.locator("canvas")
+        expect(canvas).to_have_accessible_name("立体户型图，单指旋转，双指缩放")
+        canvas.focus()
+        expect(canvas).to_be_focused()
         send("state", devices=devices, pins=True)
         markers = page.locator(".marker:visible")
         expect(markers).to_have_count(7, timeout=30000)
         first = devices[0]
         point = markers.first.bounding_box()
         markers.first.tap()
-        expect(page).to_have_title(re.compile(f"plan/device/{first['id']}/[0-9]+"))
+        device_event = f"device/{first['id']}"
+        receive("已选择设备", [device_event])
+        # 快速连点时浏览器可合并标题通知。整批读取应保序，同一标记再点也能唤醒。
+        previous = page.title()
+        markers.first.evaluate("(node) => { node.click(); node.click() }")
+        receive("已选择设备", [device_event, device_event])
+        assert previous != page.title()
         send("state", devices=devices, focus=first["id"], room=first["roomId"])
         expect(markers).to_have_text(["1"])
         send("state", devices=devices)
         x, y = (point["x"] + point["width"]/2, point["y"] + point["height"]/2)
         page.touchscreen.tap(x, y)
-        expect(page).to_have_title(re.compile(f"plan/room/{first['roomId']}/[0-9]+"))
+        receive("已选择房间", [f"room/{first['roomId']}"])
         chosen = page.title()
         send("state", devices=devices, locked=True)
         page.touchscreen.tap(x, y)
         assert page.title() == chosen
+        assert page.evaluate("window.takePlanEvents()") == []
+        expect(canvas).to_have_accessible_name("立体户型图，视角已锁定")
         send("load", **layout)
         page.locator("#ready").wait_for(state="hidden")
-        expect(page).to_have_title(re.compile(r"^plan/ready/0/[0-9]+$"))
+        receive("立体户型图已就绪", ["ready/0"])
         send("state", devices=devices, pins=True, night=True)
         expect(markers).to_have_count(7, timeout=30000)
+        expect(canvas).to_have_accessible_name("立体户型图，单指旋转，双指缩放")
         capture(page, folder, "native-device")
         desk = next(v for v in layout["furnitures"] if v["type"] == "书桌")
         send("state", devices=devices, pins=True, night=True,
@@ -1113,13 +1133,13 @@ def native_canvas(browser, folder):
         }""")
         payload = base64.b64encode(json.dumps(layout, ensure_ascii=False).encode()).decode("ascii")
         assert not page.evaluate("raw => planFrame('load', raw)", payload)
-        expect(page).to_have_title(re.compile(r"^plan/fault/0/[0-9]+$"))
+        receive("正在切换简化实景", ["fault/0"])
         assert page.evaluate("window.sceneFailed")
         expect(page.locator("#pin")).to_be_hidden()
         expect(page.locator(".marker")).to_have_count(0)
         page.evaluate("() => restoreGraphics()")
         send("load", **layout)
-        expect(page).to_have_title(re.compile(r"^plan/ready/0/[0-9]+$"), timeout=30000)
+        receive("立体户型图已就绪", ["ready/0"])
         assert not page.evaluate("window.sceneFailed")
         # 用两行尖锐图案模拟局部边缘，其余采样保持真实。切换日夜后再注入整幅杂点。
         page.evaluate("""() => {
@@ -1142,7 +1162,7 @@ def native_canvas(browser, folder):
         page.evaluate("() => { probe.broken = true }")
         send("state", devices=[], night=True, spot=dict(level="point", x=desk["x"]+12, y=desk["y"]+18,
                                                       roomId=desk["roomId"], furnitureId=desk["id"]))
-        expect(page).to_have_title(re.compile(r"^plan/fault/0/[0-9]+$"), timeout=30000)
+        receive("正在切换简化实景", ["fault/0"])
         assert page.evaluate("window.sceneFailed")
         expect(page.locator("#pin")).to_be_hidden()
         expect(page.locator(".marker")).to_have_count(0)

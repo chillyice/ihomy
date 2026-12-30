@@ -5,6 +5,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ItemPlanContractTest {
+    @Test fun sceneEventsKeepOrderingAndExactIdsOutsideOfSpokenTitles() {
+        val batch = """["ready/0","device/9007199254740993","room/5","device/9007199254740993","fault/0"]"""
+        assertEquals(
+            listOf("ready" to 0L,"device" to 9007199254740993L,"room" to 5L,"device" to 9007199254740993L,"fault" to 0L),
+            planSceneEvents(batch),
+        )
+        val invalid = """["control/4","room/0","ready/1","device/-1","room/001","device/9223372036854775808","fault/+0","room/2/3"]"""
+        assertTrue(planSceneEvents(invalid).isEmpty())
+        assertTrue(planSceneEvents("null").isEmpty())
+        assertTrue(planSceneEvents("已选择设备").isEmpty())
+    }
+
     @Test fun sketchUsesReversedDragAndStopsAtCameraLimits() {
         val camera = PlanSceneOrbit().drag(88f,-32f)
         assertEquals(-38.72f,camera.spin,.001f)

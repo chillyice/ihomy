@@ -1,7 +1,8 @@
 <!doctype html>
-<html>
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
+    <title>立体户型图</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
@@ -94,7 +95,7 @@
     </style>
   </head>
   <body>
-    <canvas tabindex="0" aria-label="3D"></canvas>
+    <canvas role="img" tabindex="0" aria-label="立体户型图，单指旋转，双指缩放"></canvas>
     <div id="markers"></div>
     <div id="ready"></div>
     <div id="pin" hidden></div>
@@ -116,11 +117,22 @@
       fitViewport()
       window.addEventListener('resize', fitViewport)
       window.visualViewport?.addEventListener('resize', fitViewport)
-      let sequence = 0
       let frameDeadline
-      // 只向外层报告选择和故障，页面没有执行设备控制的入口。
+      // WebView 会把页面标题读给用户。标题只提示状态，事件由原生端一次取走。
+      const statusText = {
+        ready: '立体户型图已就绪',
+        fault: '正在切换简化实景',
+        room: '已选择房间',
+        device: '已选择设备',
+      }
+      const pendingEvents = []
+      window.takePlanEvents = () => pendingEvents.splice(0)
       function notify(kind, id = 0) {
-        document.title = ['plan', kind, id, ++sequence].join('/')
+        pendingEvents.push(kind + '/' + id)
+        // 读完一批前无需再次唤醒。连续同类点选时，标题也要发生变化。
+        if (pendingEvents.length !== 1) return
+        const title = statusText[kind]
+        document.title = document.title === title ? '户型图 · ' + title : title
       }
       function updateMarkers(devices, pins, focus, room) {
         layer.replaceChildren()
@@ -263,6 +275,11 @@
             renderer?.dispose()
             renderer = null
           } else if (['reset', 'left', 'right', 'in', 'out', 'flat', 'lock'].includes(method)) renderer?.action(method)
+          if (method === 'state' || method === 'lock') {
+            document
+              .querySelector('canvas')
+              .setAttribute('aria-label', renderer?.view().locked ? '立体户型图，视角已锁定' : '立体户型图，单指旋转，双指缩放')
+          }
           return !!renderer && !window.sceneFailed
         } catch {
           fault()

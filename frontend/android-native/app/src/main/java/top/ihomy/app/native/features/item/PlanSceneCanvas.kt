@@ -12,6 +12,27 @@ import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+
+// 只解析首帧、渲染失败及选区。编号保留十进制文本直至转换为 Long。
+internal fun planSceneEvents(raw: String): List<Pair<String, Long>> {
+    val events = try {
+        Json.decodeFromString<List<String>>(raw)
+    } catch (_: IllegalArgumentException) {
+        return emptyList()
+    }
+    return events.mapNotNull { event ->
+        val kind = event.substringBefore('/')
+        val number = event.substringAfter('/', "")
+        val id = number.toLongOrNull() ?: return@mapNotNull null
+        if (number != id.toString()) return@mapNotNull null
+        when (kind) {
+            "ready", "fault" -> if (id == 0L) kind to id else null
+            "room", "device" -> if (id > 0) kind to id else null
+            else -> null
+        }
+    }
+}
 
 private fun scenePage(context: Context): String {
     fun source(asset: String) = context.assets.open("itemPlan/$asset").bufferedReader().use { it.readText() }
@@ -71,13 +92,20 @@ internal fun PlanSceneCanvas(
                     // 只接受本地页面的选区编号，所有权限、选区和确认仍由原生界面处理。
                     webChromeClient = object : WebChromeClient() {
                         override fun onReceivedTitle(view: WebView, title: String?) {
-                            if (view !== web) return
-                            val fields = title?.split('/') ?: return
-                            if (fields.size != 4 || fields[0] != "plan" || fields[3].toLongOrNull() == null) return
-                            val id = fields[2].toLongOrNull() ?: return
-                            if (fields[1] == "fault") currentFault()
-                            else if (fields[1] == "ready" && id == 0L) painted = true
-                            else if (id > 0 && fields[1] in setOf("room","device")) currentPick(fields[1], id)
+                            if (view !== web || title.isNullOrBlank()) return
+                            view.evaluateJavascript("window.takePlanEvents?.() || []") { raw ->
+                                if (view !== web || raw == null) return@evaluateJavascript
+                                for ((kind, id) in planSceneEvents(raw)) {
+                                    when (kind) {
+                                        "fault" -> {
+                                            currentFault()
+                                            return@evaluateJavascript
+                                        }
+                                        "ready" -> painted = true
+                                        else -> currentPick(kind, id)
+                                    }
+                                }
+                            }
                         }
                     }
                     web = this

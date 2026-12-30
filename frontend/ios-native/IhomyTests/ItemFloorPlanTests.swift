@@ -3,6 +3,17 @@ import XCTest
 @testable import Ihomy
 
 final class ItemFloorPlanTests: XCTestCase {
+    func testSceneEventsOnlyAcceptExpectedSelectionsAndExactIDs() {
+        let batch = ["ready/0", "device/9007199254740993", "room/5", "device/9007199254740993", "fault/0"]
+        XCTAssertEqual(batch.compactMap(ItemSceneEvent.init), [
+            .ready, .pick("device", 9007199254740993), .pick("room", 5), .pick("device", 9007199254740993), .fault
+        ])
+        for text in ["control/4", "room/0", "ready/1", "device/-1", "room/001", "device/9223372036854775808",
+                     "fault/+0", "room/2/3", "已选择设备"] {
+            XCTAssertNil(ItemSceneEvent(text))
+        }
+    }
+
     @MainActor
     private func makeStore() throws -> ItemStore {
         let suite = "ihomy.item.test.\(UUID().uuidString)"
