@@ -243,7 +243,7 @@ private struct ItemPageBody: View {
         !store.listMode && !resultsDismissed && (store.searchBusy || store.searched || store.searchError || store.aiSearching)
     }
 
-    var body: some View {
+    private var pageContent: some View {
         VStack(spacing: 0) {
             topBar
             if store.editMode && !store.listMode {
@@ -311,6 +311,10 @@ private struct ItemPageBody: View {
                 }
             }
         }
+    }
+
+    private var planDialogs: some View {
+        AnyView(pageContent)
         .sheet(item: $reading) { row in
             ItemReadRecord(store: store, row: row)
         }
@@ -336,6 +340,10 @@ private struct ItemPageBody: View {
                 else { store.showToast("请输入整数楼层号",style: .warning) }
             }
         }
+    }
+
+    private var recordDialogs: some View {
+        AnyView(planDialogs)
         .sheet(item: $houseTarget) { t in
             ItemHouseSheet(store: store, existing: t.existing).itemFeedback(store)
         }
@@ -371,6 +379,10 @@ private struct ItemPageBody: View {
                 store.selectedRows = [:]
             }
         }
+    }
+
+    private var toolDialogs: some View {
+        AnyView(recordDialogs)
         .sheet(isPresented: $showSavedRulers) {
             ItemSavedRulersSheet(store: store).itemFeedback(store)
         }
@@ -406,6 +418,10 @@ private struct ItemPageBody: View {
         } message: {
             Text("输入新的楼层号（整数，可为负数，如 -1 表示地下层）")
         }
+    }
+
+    var body: some View {
+        AnyView(toolDialogs)
         .onChange(of: store.keyword) { _, _ in resultsDismissed = false }
         .onChange(of: store.tool) { _,_ in if mobile { showMobileTools = false } }
         .onChange(of: store.pendingPresetType) { _,v in if v != nil { showMobileTools = false } }

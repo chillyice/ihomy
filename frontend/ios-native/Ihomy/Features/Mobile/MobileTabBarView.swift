@@ -145,10 +145,6 @@ private struct MobileTabSlotView: View {
     var body: some View {
         if item.capture {
             captureSlot
-        } else if item.code == "home" {
-            HomePullTarget(pull: pull, pick: onPick, edit: onEdit) { regularLabel }
-                .accessibilityLabel(label)
-                .accessibilityAddTraits(isActive ? .isSelected : [])
         } else {
             regularSlot
         }
@@ -169,18 +165,15 @@ private struct MobileTabSlotView: View {
     }
 
     private var regularSlot: some View {
-        Button(action: onPick) {
+        TabPressTarget(allowsPull: item.code == "home", pull: pull, pick: onPick, edit: onEdit) {
             regularLabel
         }
-        .buttonStyle(ExclusivePressButtonStyle(
-            duration: 0.55, holdLabel: Text(MobileLocale.t("编辑底栏", "Edit tabs", locale: locale)), hold: onEdit
-        ))
         .accessibilityLabel(label)
         .accessibilityAddTraits(isActive ? .isSelected : [])
     }
 
     private var captureSlot: some View {
-        Button(action: onPick) {
+        TabPressTarget(allowsPull: false, pull: pull, pick: onPick, edit: onEdit) {
             if palette.isLiquid {
                 Group {
                     if capturing {
@@ -204,9 +197,6 @@ private struct MobileTabSlotView: View {
                 .contentShape(Rectangle())
             }
         }
-        .buttonStyle(ExclusivePressButtonStyle(
-            duration: 0.55, holdLabel: Text(MobileLocale.t("编辑底栏", "Edit tabs", locale: locale)), hold: onEdit
-        ))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityLabel(label)
     }

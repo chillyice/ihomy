@@ -62,17 +62,6 @@ struct MobileHomeFeedView: View {
                         .frame(height: 0)
                         .id(MobileScrollCoordinator.anchor("home"))
 
-                    // Web `LastDoingCard v-if="showRecent && displayedTab === 'home'" variant="mobile"`:
-                    // 只在首页显示最近 1 条;本机缓存 `ihomy:last-doing:v1` 24 小时内有效。
-                    if let doing = doingEntries.first {
-                        MobileLastDoingCard(entry: doing, now: doingNow) {
-                            goDoing(doing)
-                        }
-                        .padding(.top, 10)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 2)
-                    }
-
                     if showDoorSign, let family {
                         MobileFamilyCoverBanner(
                             name: family.name ?? "",
@@ -100,6 +89,32 @@ struct MobileHomeFeedView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
+
+                    if let doing = doingEntries.first {
+                        ScrollView(.horizontal) {
+                            HStack(spacing: 8) {
+                                MobileLastDoingCard(entry: doing, now: doingNow) {
+                                    goDoing(doing)
+                                }
+                                .containerRelativeFrame(.horizontal)
+                                Button(role: .destructive) {
+                                    guard let uid = env.session.user?.id else { return }
+                                    MobileLastDoingStore.dismiss(doing, uid: uid)
+                                    readDoing()
+                                } label: {
+                                    Label(MobileLocale.t("清理", "Clear", locale: .current), systemImage: "trash")
+                                        .frame(minWidth: 64, minHeight: 44)
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                            .scrollTargetLayout()
+                        }
+                        .scrollIndicators(.hidden)
+                        .scrollTargetBehavior(.viewAligned)
+                        .id(doing.at)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 2)
+                    }
 
                     Section {
                         feedBody(palette)

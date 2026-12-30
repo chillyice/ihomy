@@ -268,9 +268,20 @@ enum MobileLastDoingStore {
     }
 
     @MainActor
+    // 仅清理本机首页。时间戳随账号记录一起比较，重新打开内容后仍可继续。
+    static func dismiss(_ entry: MobileDoingEntry, uid: Int64, defaults: UserDefaults = .standard) {
+        let key = "ihomy:last-doing:dismissed:\(uid)"
+        var hidden = defaults.dictionary(forKey: key) as? [String: Double] ?? [:]
+        let current = Set(load(uid: uid, defaults: defaults).map(\.identity))
+        hidden = hidden.filter { current.contains($0.key) }
+        hidden[entry.identity] = entry.at
+        defaults.set(hidden, forKey: key)
+    }
+
     static func visibleForHome(env: AppEnvironment, now: Date = Date()) -> [MobileDoingEntry] {
         guard shouldShow(env: env), let uid = env.session.user?.id else { return [] }
-        let entries = visible(load(uid: uid), now: now)
+        let hidden = UserDefaults.standard.dictionary(forKey: "ihomy:last-doing:dismissed:\(uid)") as? [String: Double] ?? [:]
+        let entries = visible(load(uid: uid), now: now).filter { $0.at > (hidden[$0.identity] ?? 0) }
         let modules = env.mobileTabs.modules
         let isChild = WarmFeatureGateVisibility.displayMode(userId: uid) == "child"
         return entries.filter { entry in

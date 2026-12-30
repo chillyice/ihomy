@@ -93,132 +93,13 @@ struct GameRoomSummary: Identifiable, Decodable {
 
 struct GamesHomeView: View {
     @Environment(AppEnvironment.self) private var env
-    @Environment(\.chatDockInset) private var chatDockInset
-    @State private var imported: [GameDirectoryEntry] = []
-    @State private var rooms: [GameRoomSummary] = []
-    @State private var failed = false
-    @State private var fetching = false
-    @State private var reload = 0
-
-    private var palette: ThemePalette { env.theme.palette }
-
     var body: some View {
         let userId = env.session.user?.id
         if env.session.isLoggedIn && WarmFeatureGateVisibility.isVisible(featureId: "games", userId: userId) {
-            let entries = GameDirectoryEntry.builtins {
-                WarmFeatureGateVisibility.isVisible(featureId: $0, userId: userId)
-            } + imported
-            let groups = Dictionary(grouping: entries, by: \.category)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 14) {
-                    HStack {
-                        if fetching { ProgressView().tint(palette.brand) }
-                        if failed {
-                            Button("重新加载", systemImage: "arrow.clockwise") { reload += 1 }
-                                .disabled(fetching)
-                        }
-                        Spacer()
-                        NavigationLink(value: NativeRoute.web(path: "/games?manage=1", title: "游戏管理")) {
-                            Label("一起玩和游戏管理", systemImage: "slider.horizontal.3")
-                        }
-                        .buttonStyle(WarmGhostButtonStyle(palette: palette, compact: true))
-                    }
-                    if failed {
-                        Text("部分家庭游戏或房间未能加载")
-                            .font(.subheadline)
-                            .foregroundStyle(palette.textSecondary)
-                    }
-                    ForEach(rooms) { room in
-                        NavigationLink(value: NativeRoute.web(path: "/games/room/\(room.id)", title: room.gameName)) {
-                            HStack {
-                                Label(room.gameName, systemImage: "person.2")
-                                Spacer()
-                                Text(room.status == "PLAYING" ? "进行中" : "等待加入")
-                                Image(systemName: "chevron.right")
-                            }
-                            .frame(minHeight: 44)
-                        }
-                    }
-                    ForEach(GameCategory.allCases, id: \.self) { category in
-                        if let games = groups[category] {
-                            Text(category.title)
-                                .font(.headline)
-                                .foregroundStyle(palette.text)
-                                .accessibilityAddTraits(.isHeader)
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 12)], spacing: 12) {
-                                ForEach(games) { game in
-                                    gameLink(game)
-                                }
-                            }
-                        }
-                    }
-                    if entries.isEmpty && !fetching && !failed {
-                        ContentUnavailableView("暂无游戏", systemImage: "gamecontroller")
-                    }
-                }
-                .padding(.horizontal, env.layout.isMobileLayout ? 14 : 22)
-                .padding(.vertical, 12)
-                .padding(.bottom, chatDockInset)
-            }
-            .background {
-                if palette.isWarm {
-                    WarmStudioPaperBackground(palette: palette).ignoresSafeArea()
-                } else {
-                    palette.background.ignoresSafeArea()
-                }
-            }
-            .tint(palette.brand)
-            .navigationTitle("小游戏")
-            .task(id: reload) { await load() }
-            .refreshable { await load() }
+            // 与浏览器共用图标、分类和房间导航，保留原生会话与返回栈。
+            WebModuleView(path: "/games", title: "小游戏")
         } else {
             ContentUnavailableView("小游戏暂不可用", systemImage: "gamecontroller")
         }
-    }
-
-    private func gameLink(_ game: GameDirectoryEntry) -> some View {
-        NavigationLink(value: MobileNavigation.route(forPath: game.path)) {
-            HStack(spacing: 10) {
-                Image(systemName: game.icon)
-                    .font(.title3)
-                    .foregroundStyle(palette.isWarm ? palette.accent : palette.brand)
-                    .frame(width: 38, height: 38)
-                    .background(palette.brand.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                Text(game.title)
-                    .foregroundStyle(palette.text)
-                    .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.leading)
-            }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 70, alignment: .leading)
-            .background {
-                if palette.isWarm {
-                    WarmPaintedCardBackground(palette: palette, surface: .normal)
-                } else {
-                    RoundedRectangle(cornerRadius: 16).fill(palette.card)
-                }
-            }
-            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(palette.border))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("games-open-\(game.path)")
-    }
-
-    @MainActor
-    private func load() async {
-        guard !fetching, env.session.isLoggedIn else { return }
-        let generation = env.session.sessionGeneration
-        let scope = env.session.familyScopeKey
-        fetching = true
-        defer { fetching = false }
-        async let library: [ImportedGame]? = try? env.api.get("/game")
-        async let active: [GameRoomSummary]? = try? env.api.get("/game/room")
-        let (games, matches) = await (library, active)
-        guard !Task.isCancelled, generation == env.session.sessionGeneration,
-              scope == env.session.familyScopeKey, env.session.isLoggedIn else { return }
-        failed = games == nil || matches == nil
-        imported = games?.compactMap(\.entry) ?? []
-        rooms = Array((matches ?? []).filter(\.active).prefix(4))
     }
 }

@@ -90,7 +90,8 @@ struct MobileMorePanel: View {
 }
 
 /// 统一处理首页的点击、长按、上拉，避免手指抬起再触发一次点击。
-struct HomePullTarget<Label: View>: View {
+struct TabPressTarget<Label: View>: View {
+    let allowsPull: Bool
     let pull: MobileMorePull
     let pick: () -> Void
     let edit: () -> Void
@@ -122,7 +123,7 @@ struct HomePullTarget<Label: View>: View {
                     if pull.phase != .tracking {
                         guard hypot(delta.width, delta.height) >= 9 else { return }
                         hold?.cancel()
-                        guard -delta.height > abs(delta.width) * 1.25 else {
+                        guard allowsPull, -delta.height > abs(delta.width) * 1.25 else {
                             ignored = true
                             return
                         }
@@ -133,7 +134,7 @@ struct HomePullTarget<Label: View>: View {
                 .onEnded { value in
                     defer { reset() }
                     guard !ignored, let start else { return }
-                    if pull.phase == .tracking {
+                    if allowsPull && pull.phase == .tracking {
                         pull.finish(MobileMorePull.opens(value.translation, elapsed: value.time.timeIntervalSince(start)))
                     } else if hypot(value.translation.width, value.translation.height) < 9 {
                         pick()
@@ -144,13 +145,17 @@ struct HomePullTarget<Label: View>: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { pick() }
-            .accessibilityAction(named: Text(MobileLocale.t("更多", "More", locale: locale))) { pull.finish(true) }
+            .accessibilityActions {
+                if allowsPull {
+                    Button(MobileLocale.t("更多", "More", locale: locale)) { pull.finish(true) }
+                }
+            }
             .accessibilityAction(named: Text(MobileLocale.t("编辑底栏", "Edit tabs", locale: locale))) { edit() }
     }
 
     private func reset() {
         hold?.cancel()
         start = nil
-        if pull.phase == .tracking { pull.close() }
+        if allowsPull && pull.phase == .tracking { pull.close() }
     }
 }
