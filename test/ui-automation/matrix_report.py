@@ -36,7 +36,7 @@ TITLES = {
     "blog": "博客", "blog-view": "博客详情", "blog-new": "写博客", "blog-edit": "编辑博客",
     "diary": "日记", "diary-book": "日记本", "diary-new": "写日记", "diary-edit": "编辑日记",
     "library": "图书", "library-new": "添加图书", "library-edit": "编辑图书", "music": "背景音乐",
-    "cinema": "放映厅", "tools": "工具箱", "tools-mindmap": "脑图", "tools-ai-playground": "AI 测试台",
+    "cinema": "放映厅", "tools": "工具箱", "tools-mindmap": "脑图", "tools-ai-playground": "AI 聊天",
     "tools-pdf": "PDF 转换", "tools-image": "图片工具", "tools-file": "文件工具", "tools-color": "颜色工具",
     "tools-unit": "单位换算", "tools-world-time": "世界时间", "tools-almanac": "黄历",
     "tools-markdown": "Markdown", "settings": "设置", "help": "帮助", "ops": "运维管理",

@@ -10,7 +10,13 @@ final class ChoicePanelTests: XCTestCase {
 
         @MainActor func tap(_ name: String) {
             let button = app.buttons[name].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 10), name)
+            // 冷启动和上一个面板退场时，底层按钮可能已出现在辅助功能树里但还不可点。
+            XCTAssertTrue(button.waitForExistence(timeout: 30), name)
+            if #available(iOS 18.0, *) {
+                XCTAssertTrue(button.wait(for: \.isHittable, toEqual: true, timeout: 15), name)
+            } else {
+                XCTAssertTrue(button.isHittable, name)
+            }
             button.tap()
         }
         @MainActor func expect(_ id: String, _ label: String) {

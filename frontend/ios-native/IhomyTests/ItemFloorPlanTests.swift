@@ -10,6 +10,7 @@ final class ItemFloorPlanTests: XCTestCase {
         let env = AppEnvironment(http: makeStubHTTPClient(), storage: MemorySessionStorage(), theme: ThemeStore(defaults: defaults))
         defaults.removePersistentDomain(forName: suite)
         env.session.accessToken = makeTestToken(expOffset: 7200)
+        env.session.state = .authenticated
         let store = ItemStore(env: env)
         let decoder = JSONDecoder()
         store.houses = try decoder.decode([ItemHouse].self, from: Data(#"[{"id":1},{"id":2}]"#.utf8))
@@ -93,6 +94,19 @@ final class ItemFloorPlanTests: XCTestCase {
         XCTAssertTrue(failed.loaded)
         XCTAssertNotNil(failed.errorText)
         XCTAssertTrue(failed.candidates.isEmpty)
+    }
+
+    @MainActor
+    func testInventoryDoesNotGrantWriteAccessToABootingSessionWithAToken() throws {
+        let store = try makeStore()
+        let row = #"{"id":11,"can_edit":1,"check_mark":true}"#
+        store.items = [try JSONDecoder().decode(ItemRow.self, from: Data(row.utf8))]
+        store.env.session.state = .booting
+        store.selectMode = true
+        store.togglePick(11)
+        store.tidyFilter = .mark
+        XCTAssertTrue(store.selectedIds.isEmpty)
+        XCTAssertTrue(store.itemDirectory.rows.isEmpty)
     }
 
     @MainActor

@@ -134,6 +134,15 @@ extension ItemFloorPlanResponse {
 }
 
 struct ItemSceneProjection {
+    // 两种渲染路径都使用平面图解析出的同一标点，避免用名称或四舍五入的坐标二次查找。
+    struct Target {
+        let point: CGPoint
+        let level: String
+        let room: Int64?
+        let cabinet: Int64?
+    }
+
+    let target: Target?
     let model: String
     let spot: ItemFields?
     let description: String?
@@ -169,11 +178,14 @@ struct ItemSceneProjection {
               let anchor = ItemGeometry.anchor(item, rooms: outlines, furniture: plan.safeFurnitures, boxes: boxes)
         else {
             spot = nil
+            self.target = nil
             description = focus == nil ? nil : "暂无可用位置"
             return
         }
         let cabinet = plan.safeFurnitures.first { $0.id == item.furnitureId }
         let room = plan.safeRooms.first { $0.id == (cabinet?.roomId ?? item.roomId) }
+        self.target = Target(point: anchor.point, level: anchor.level, room: room?.id,
+                             cabinet: anchor.level == "room" ? nil : cabinet?.id)
         var target = ItemFields(["level": anchor.level, "x": anchor.point.x, "y": anchor.point.y])
         target["roomId"] = room.map { String($0.id) }
         if anchor.level != "room" { target["furnitureId"] = cabinet.map { String($0.id) } }

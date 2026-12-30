@@ -116,8 +116,16 @@ struct ItemSceneCanvas: UIViewRepresentable {
         let view = WKWebView(frame: .zero, configuration: config)
         view.scrollView.isScrollEnabled = false
         view.scrollView.bounces = false
+        view.scrollView.contentInsetAdjustmentBehavior = .never
         view.navigationDelegate = context.coordinator
         context.coordinator.observe(view)
+        #if DEBUG && targetEnvironment(simulator)
+        let flags = ProcessInfo.processInfo.arguments
+        if flags.contains("--test-item-map"), flags.contains("--sample-item-scene"), flags.contains("--test-scene-fault") {
+            context.coordinator.fail()
+            return view
+        }
+        #endif
         view.accessibilityLabel = "立体户型图，单指旋转，双指缩放"
         do { view.loadHTMLString(try context.coordinator.page(), baseURL: nil) }
         catch { context.coordinator.fail() }

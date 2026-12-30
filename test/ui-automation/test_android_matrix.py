@@ -115,6 +115,18 @@ class MatrixTests(unittest.TestCase):
                 _, flags = matrix.inspect_tree(tree, label, self.pkg)
                 self.assertEqual("unexpected-page" in flags, text == wrong)
 
+    def test_tool_pages_require_view_specific_content_on_phone_and_tablet(self):
+        for label, good, wrong in (
+            ("tools-ai-playground", "AI 聊天 今天想聊点什么？ 选择图片提问 语音输入", "AI 聊天 语音输入"),
+            ("tools-ai-playground", "今天想聊点什么？ 分析文件与查看成果 语音输入", "AI 测试台 系统提示词"),
+            ("tools-almanac", "下一节气 十二时辰 历法详情", "公历 农历 老黄历"),
+            ("tools-almanac", "老黄历 农历 · 宜忌 · 十二时辰", "日历 农历 下一节气"),
+        ):
+            for text in (good, wrong):
+                tree = ET.fromstring(f'<hierarchy><node package="{self.pkg}" text="{text}" /></hierarchy>')
+                _, flags = matrix.inspect_tree(tree, label, self.pkg)
+                self.assertEqual("unexpected-page" in flags, text == wrong)
+
     def test_editor_clicks_never_tap_save_or_clear_the_original_category(self):
         def tree(values):
             parts = [f'<node package="{self.pkg}" text="{name}" bounds="[{i*10},40][{i*10+8},60]" />'
@@ -189,6 +201,24 @@ class MatrixTests(unittest.TestCase):
         self.assertFalse(matrix.runway_painted(frame(center + list(range(116, 124)))))
         self.assertFalse(matrix.runway_painted(frame(center, buttons=())))
         self.assertTrue(matrix.runway_painted(frame(center, buttons=range(63, 73))))
+
+    def test_runway_distinguishes_two_legend_glyphs_from_the_dice_button(self):
+        # 160 × 160 手机缩图中第 112 行恰好有 4 + 3 个图例像素。
+        def phone(button):
+            for y in range(160):
+                row = [(23, 37, 34)] * 160
+                row[10:150] = [(240, 237, 218)] * 140
+                if 72 <= y <= 79:
+                    row[74:86] = [(35, 60, 50)] * 12
+                if 112 <= y <= 115:
+                    row[11:15] = [(223, 239, 134)] * 4
+                    row[90:93] = [(223, 239, 134)] * 3
+                if button and 143 <= y <= 149:
+                    row[120:148] = [(223, 239, 134)] * 28
+                yield row
+
+        self.assertTrue(matrix.runway_painted(phone(True)))
+        self.assertFalse(matrix.runway_painted(phone(False)))
 
     def test_runway_rejects_repeated_tablet_sidebar_even_with_one_center(self):
         def tablet():

@@ -66,20 +66,18 @@ struct ItemSceneView: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 10) {
-                Button("返回平面", action: done).frame(minHeight: 44)
+                control("返回平面", action: done)
                 Spacer()
                 Text("\(store.currentFloor)F · 实景").font(.headline)
                 Spacer()
-                if !fault {
-                    Button(night ? "日景" : "夜景") { night.toggle() }.frame(minHeight: 44)
-                    if allow { Button(expanded ? "设备" : "全景") { expanded.toggle() }.frame(minHeight: 44) }
-                }
+                control(night ? "日景" : "夜景") { night.toggle() }
+                if allow { control(expanded ? "设备" : "全景") { expanded.toggle() } }
             }
             GeometryReader { geo in
-                let split = allow && (!expanded || fault)
+                let split = allow && !expanded
                 let wide = geo.size.width > 680 || geo.size.width > geo.size.height * 1.5
                 let panelWidth = split && wide ? min(350, geo.size.width * 0.45) : 0
-                let height = split && !wide ? geo.size.height * (fault ? 0.4 : 0.57) : geo.size.height
+                let height = split && !wide ? geo.size.height * 0.57 : geo.size.height
                 ZStack(alignment: .topLeading) {
                     stage.frame(width: geo.size.width - panelWidth, height: height)
                     if split {
@@ -116,29 +114,63 @@ struct ItemSceneView: View {
         .onDisappear { session.clear() }
     }
 
+    private func control(_ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(label).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.accentColor)
+        .accessibilityLabel(Text(label))
+    }
+
+    @ViewBuilder private var scene: some View {
+        let devices = allow ? session.snapshot?.devices ?? [] : []
+        if fault {
+            ItemSceneSketch(plan: plan, outlines: store.outlines, target: projection.target,
+                            devices: devices, night: night, locked: locked, pins: pins,
+                            selected: selected, roomId: roomId, action: action, sequence: sequence, pick: pick)
+                .overlay(alignment: .topTrailing) {
+                    Button { fault = false } label: {
+                        Label("简化实景 · 重试", systemImage: "arrow.clockwise")
+                            .font(.footnote.weight(.semibold))
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(.regularMaterial, in: Capsule())
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("item.scene.retry")
+                    .accessibilityHint("重试加载精细实景")
+                    .padding(6)
+                }
+        } else {
+            ItemSceneCanvas(
+                model: projection.model,
+                frameData: projection.frameData(devices, night: night,
+                                                pins: pins, focus: selected, room: roomId, locked: locked),
+                sequence: sequence, action: action, pick: pick, failure: { fault = true }
+            )
+        }
+    }
+
     private var stage: some View {
         VStack(spacing: 6) {
-            if fault {
-                ItemShapePreview(paths: Array(store.outlines.values))
-                Text("设备暂不支持立体显示，请返回平面继续定位。").font(.footnote)
-            } else if phase == .active {
-                ItemSceneCanvas(
-                    model: projection.model,
-                    frameData: projection.frameData(allow ? session.snapshot?.devices ?? [] : [], night: night,
-                                                    pins: pins, focus: selected, room: roomId, locked: locked),
-                    sequence: sequence, action: action, pick: pick, failure: { fault = true }
-                )
-                .clipShape(RoundedRectangle(cornerRadius: 16))
+            if phase == .active {
+                // 首帧、降级和重试只换画布，操作区不跟随 WebKit 的内容尺寸移动。
+                GeometryReader { geo in
+                    scene.frame(width: geo.size.width, height: geo.size.height)
+                        .clipShape(RoundedRectangle(cornerRadius: 16))
+                        .contentShape(Rectangle())
+                }
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         if !searching && store.focusedItemId == nil {
-                            Button("本层寻物") { finding = true }.frame(minHeight: 44)
-                            if localFocus != nil { Button("清除定位") { locate(nil) }.frame(minHeight: 44) }
+                            control("本层寻物") { finding = true }
+                            if localFocus != nil { control("清除定位") { locate(nil) } }
                         }
+                        control(locked ? "解锁视角" : "锁定视角") { locked.toggle() }
                         if allow && session.snapshot?.devices.isEmpty == false {
-                            Button(pins ? "收起标记" : "设备标记") { pins.toggle() }.frame(minHeight: 44)
+                            control(pins ? "收起标记" : "设备标记") { pins.toggle() }
                         }
-                        Button(locked ? "解锁视角" : "锁定视角") { locked.toggle() }.frame(minHeight: 44)
                         if !locked {
                             camera("俯视／斜视","flat")
                             camera("复位","reset")

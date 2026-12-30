@@ -77,9 +77,10 @@ final class EditorTests: XCTestCase {
         XCTAssertTrue(field.isHittable)
         XCTAssertEqual(field.value as? String, "#4f8cff")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.94, dy: 0.5)).tap()
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8))
+        // 使用一次真实键入替换默认值，避免在输入为空、预览重排时重新查找键盘焦点。
         let input = "hsl(120 100% 50% / 0.5)"
-        field.typeText(input)
+        let erase = String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8)
+        field.typeText(erase + input)
         // 先核对输入，再检查重新生成的转换行。真机和繁忙的模拟器都可能延迟刷新辅助功能树。
         let typed = NSPredicate(format: "identifier == %@ AND value == %@", "color.input", input)
         XCTAssertTrue(app.textFields.matching(typed).firstMatch.waitForExistence(timeout: 20),

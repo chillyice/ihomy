@@ -36,6 +36,51 @@ final class ItemPlanContractTests: XCTestCase {
         XCTAssertFalse(data.contains("灯名"))
     }
 
+    func testSketchUsesTheSameReversedDragAndCameraLimits() {
+        var camera = ItemSceneOrbit().moved(CGSize(width: 88, height: -32))
+        XCTAssertEqual(camera.spin, -38.72, accuracy: 1e-6)
+        XCTAssertEqual(camera.elevation, 59.22, accuracy: 1e-6)
+        XCTAssertEqual(camera.moved(CGSize(width: 0, height: -500)).elevation, 24)
+        XCTAssertEqual(camera.moved(CGSize(width: 0, height: 500)).elevation, 90)
+        XCTAssertEqual(camera.moved(magnification: 0.1).zoom, 0.48)
+        XCTAssertEqual(camera.moved(magnification: 9).zoom, 5)
+        camera.apply("flat")
+        XCTAssertEqual(camera.elevation, 90)
+        XCTAssertEqual(camera.spin, 0)
+        camera.apply("flat")
+        XCTAssertEqual(camera.elevation, 48)
+        camera.locate(CGPoint(x: 144, y: 120))
+        XCTAssertEqual(camera.zoom, 1.46)
+        XCTAssertEqual(camera.elevation, 58)
+        camera.apply("reset")
+        XCTAssertEqual(camera, ItemSceneOrbit())
+    }
+
+    func testSketchProjectsValidDevicePointsInsideTheSameRoomOnly() throws {
+        let bounds = CGRect(x: 80, y: 32, width: 400, height: 300)
+        let rooms: RoomOutlines = [42: ItemGeometry.corners(bounds)]
+        let camera = ItemSceneOrbit().moved(CGSize(width: 88, height: -32))
+        let frame = ItemSceneFrame(camera, size: CGSize(width: 320, height: 580),
+                                   bounds: bounds, scale: 100)
+        let input = #"{"id":2,"anchorVersion":1,"name":"台灯","domain":"light","roomId":42,"x":0.5,"y":0.5,"height":0.32}"#
+        func device(_ input: String) throws -> ItemPlanDevice {
+            try JSONDecoder().decode(ItemPlanDevice.self, from: Data(input.utf8))
+        }
+        let lamp = try device(input)
+        let point = try XCTUnwrap(frame.device(lamp, in: rooms))
+        XCTAssertEqual(point.x, 160, accuracy: 1e-6)
+        XCTAssertEqual(point.y, 290, accuracy: 1e-6)
+        XCTAssertNil(frame.device(lamp, in: [:]))
+        XCTAssertNil(frame.device(try device(input.replacingOccurrences(of: "0.5", with: "1.1")), in: rooms))
+        let concave = [CGPoint(x: 80,y: 32), CGPoint(x: 480,y: 32), CGPoint(x: 480,y: 82),
+                       CGPoint(x: 120,y: 82), CGPoint(x: 120,y: 332), CGPoint(x: 80,y: 332)]
+        XCTAssertNil(frame.device(lamp, in: [42: concave]))
+        for vertex in ItemGeometry.corners(bounds) {
+            let at = frame.screen(vertex)
+            XCTAssertTrue(CGRect(x: 0, y: 0, width: 320, height: 580).contains(at))
+        }
+    }
+
     func testSceneConfirmationUsesCurrentPermissionsAndVersions() throws {
         let wire = """
         {"link":"live","stamp":"abcd","planVersion":3,"control":true,"manage":false,
@@ -116,6 +161,11 @@ final class ItemPlanContractTests: XCTestCase {
         let plan = try decoder.decode(ItemFloorPlanResponse.self, from: Data(input.utf8))
         let rooms: RoomOutlines = [id: ItemGeometry.template(400,300)]
         let result = ItemSceneProjection(plan, focus: 42, outlines: rooms)
+        XCTAssertEqual(result.target?.point, CGPoint(x: 10, y: 160))
+        XCTAssertEqual(result.target?.room, id)
+        XCTAssertEqual(result.target?.cabinet, 3)
+        XCTAssertEqual(result.target?.level, "point")
+        XCTAssertNil(ItemSceneProjection(plan, focus: 43, outlines: rooms).target)
         XCTAssertTrue(result.model.contains("\"9007199254740993\""))
         XCTAssertTrue(result.model.contains("\"rotation\":90"))
         XCTAssertFalse(result.model.contains("名"))

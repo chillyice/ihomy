@@ -86,14 +86,14 @@ TARGET = {
     # Android 的脑图是 Compose 列表与原生 Canvas，iOS 和 Web 另验 DOM 和 SVG。
     "tools-mindmap": r"(?=.*早餐脑图)(?=.*新建脑图)(?=.*回收站)",
     "mindmap-edit": r"(?=.*早餐脑图)(?=.*思维导图，根节点 早餐，节点 (?:[2-9]|[1-9]\d+)，全部节点可见)(?=.*导入)(?=.*导出)(?=.*保存)",
-    "tools-ai-playground": "AI 测试台|系统提示词",
+    "tools-ai-playground": r"(?=.*今天想聊点什么)(?=.*(?:分析文件与查看成果|选择图片提问))(?=.*语音输入)",
     "tools-pdf": "PDF 转换|选择 PDF|PDF 文件",
     "tools-image": "选择图片|压缩|最大宽度",
     "tools-file": "文件工具|ZIP|类型识别",
     "tools-color": "格式转换|配色方案|对比度",
     "tools-unit": "换算对照|换算只在|单位换算",
     "tools-world-time": "世界时间|本地时间",
-    "tools-almanac": "黄历|公历|农历",
+    "tools-almanac": r"(?=.*十二时辰)(?=.*(?:下一节气|历法详情|宜忌))",
     "tools-markdown": "打开文件|Markdown|打开文档",
     "settings": "个人资料|账号与家庭安全|外观与设备",
     "help": "帮助|ihomy 是什么|怎么开始",
@@ -287,12 +287,16 @@ def runway_painted(points):
     """核对设备截图缩略图中的墨绿底、米白棋盘、唯一圆心与掷骰按钮。"""
     ink, paper, centers, buttons = 0, 0, [], []
     for y, row in enumerate(points):
-        center = button = 0
+        center = button = run = 0
         for r, g, b in row:
             if abs(r - 35) <= 3 and abs(g - 60) <= 3 and abs(b - 50) <= 3:
                 center += 1
+            # 图例的星号和圆圈与按钮同色。同一行中分散的像素不构成一个按钮。
             if abs(r - 223) <= 3 and abs(g - 239) <= 3 and abs(b - 134) <= 3:
-                button += 1
+                run += 1
+                button = max(button, run)
+            else:
+                run = 0
             if 18 <= y < 134:
                 if abs(r - 23) <= 3 and abs(g - 37) <= 3 and abs(b - 34) <= 3:
                     ink += 1
