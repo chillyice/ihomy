@@ -23,10 +23,20 @@ const complete = (result) => {
 const active = (row) =>
   row?.attributes?.processingState === "VALID" &&
   row.attributes.expired === false;
-const permissible = (group) =>
+const manualInternal = (group) =>
   group?.attributes?.isInternalGroup === true &&
-  group.attributes.hasAccessToAllBuilds === false &&
-  group.attributes.publicLinkEnabled === false;
+  group.attributes.hasAccessToAllBuilds === false;
+const permissible = (group) => {
+  if (!manualInternal(group)) return false;
+  // ASC may leave the public-link fields empty for an internal group.
+  // Never rely on a falsy flag alone or log a URL, a group ID or a tester.
+  const { publicLinkEnabled, publicLink, publicLinkId } = group.attributes;
+  return (
+    (publicLinkEnabled === false || publicLinkEnabled == null) &&
+    publicLink == null &&
+    publicLinkId == null
+  );
+};
 const ready = (phase) =>
   ["READY_FOR_BETA_TESTING", "IN_BETA_TESTING"].includes(phase);
 
@@ -160,10 +170,10 @@ export async function inspect({
     complete(
       await request("apps/" + appId + "/betaGroups", {
         "fields[betaGroups]":
-          "isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled",
+          "isInternalGroup,hasAccessToAllBuilds,publicLinkEnabled,publicLink,publicLinkId",
         limit: 200,
       }),
-    ).filter(permissible);
+    );
   const association = (gid) =>
     "betaGroups/" + identifier(gid) + "/relationships/builds";
   const linked = async (gid) =>
@@ -171,9 +181,22 @@ export async function inspect({
       identifier(r.id),
     );
   const candidates = [];
-  for (const group of await groups()) {
+  const manual = (await groups()).filter(manualInternal);
+  const eligible = manual.filter(permissible);
+  for (const group of eligible) {
     if ((await linked(group.id)).includes(previous)) candidates.push(group);
   }
+  record(
+    "GROUP_CHECK",
+    "MANUAL_INTERNAL",
+    manual.length,
+    "NO_PUBLIC_LINK",
+    eligible.length,
+    "UNSET_LINK_FLAG",
+    eligible.filter((g) => g.attributes.publicLinkEnabled == null).length,
+    "REFERENCE_MATCHES",
+    candidates.length,
+  );
   const group = identifier(
     unique(candidates, "Original group missing or ambiguous").id,
   );
@@ -201,7 +224,7 @@ export async function inspect({
     return email;
   };
   const verify = async () => {
-    if (!(await groups()).some((row) => row.id === group))
+    if (!(await groups()).some((row) => row.id === group && permissible(row)))
       throw Error("Group scope changed");
     const refs = await linked(group);
     if (!refs.includes(previous)) throw Error("Baseline changed");

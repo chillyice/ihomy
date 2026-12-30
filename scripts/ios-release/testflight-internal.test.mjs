@@ -64,6 +64,9 @@ function fixture(options = {}) {
       ]);
     if (path === "apps/42/betaGroups") {
       groups++;
+      const fields = params["fields[betaGroups]"].split(",");
+      for (const key of ["publicLinkEnabled", "publicLink", "publicLinkId"])
+        assert.ok(fields.includes(key));
       const group = {
         id: "manual",
         attributes: {
@@ -73,6 +76,11 @@ function fixture(options = {}) {
           hasAccessToAllBuilds: !!options.automatic,
         },
       };
+      if (options.noFlag) delete group.attributes.publicLinkEnabled;
+      if (options.attributes)
+        Object.assign(group.attributes, options.attributes);
+      if (options.newLink && groups > 2)
+        group.attributes.publicLink = "https://example.invalid/blocked";
       return listing(options.multiple ? [group, group] : [group]);
     }
     if (path === "betaGroups/manual/relationships/builds")
@@ -134,6 +142,46 @@ test("overlapping assignment is accepted only when confirmed by Apple", async ()
   assert.equal(missing.calls.length, 1);
 });
 for (const options of [
+  {
+    attributes: {
+      publicLinkEnabled: null,
+      publicLink: null,
+      publicLinkId: null,
+    },
+  },
+  { noFlag: true },
+]) {
+  test(
+    "accepts empty link fields only on the verified original group " +
+      JSON.stringify(options),
+    async () => {
+      const { run, calls, lines } = fixture(options);
+      assert.equal(await run(), false);
+      assert.deepEqual(calls, []);
+      assert.equal(await run({ assign: true }), true);
+      assert.deepEqual(calls, [
+        { path: "betaGroups/manual/relationships/builds", write: preview },
+      ]);
+      assert.ok(
+        lines.some((line) => line[0] === "GROUP_CHECK" && line[6] === 1),
+      );
+      assert.equal(JSON.stringify(lines).includes(address), false);
+    },
+  );
+}
+for (const options of [
+  { noFlag: true, external: true },
+  { noFlag: true, automatic: true },
+  { noFlag: true, other: true },
+  { noFlag: true, multiple: true },
+  { noFlag: true, renamed: true },
+  { noFlag: true, newLink: true },
+  { attributes: { publicLinkEnabled: null, publicLinkId: "unexpected" } },
+  { attributes: { publicLink: "https://example.invalid/blocked" } },
+  { attributes: { publicLinkEnabled: 0 } },
+  { attributes: { publicLinkEnabled: "false" } },
+  { attributes: { hasAccessToAllBuilds: null } },
+  { attributes: { isInternalGroup: null } },
   { public: true },
   { external: true },
   { latePublic: true },
