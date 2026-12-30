@@ -1061,6 +1061,7 @@ def native_canvas(browser, folder):
                    for row in data["devices"]]
         send("load", **layout)
         page.locator("#ready").wait_for(state="hidden")
+        expect(page).to_have_title(re.compile(r"^plan/ready/0/[0-9]+$"))
         assert page.locator("canvas").bounding_box()["height"] == 520
         send("state", devices=devices, pins=True)
         markers = page.locator(".marker:visible")
@@ -1081,6 +1082,7 @@ def native_canvas(browser, folder):
         assert page.title() == chosen
         send("load", **layout)
         page.locator("#ready").wait_for(state="hidden")
+        expect(page).to_have_title(re.compile(r"^plan/ready/0/[0-9]+$"))
         send("state", devices=devices, pins=True, night=True)
         expect(markers).to_have_count(7, timeout=30000)
         capture(page, folder, "native-device")
@@ -1098,6 +1100,53 @@ def native_canvas(browser, folder):
         page.locator("#pin").wait_for(state="hidden")
         assert not page.evaluate("planFrame('dispose')")
         assert not page.evaluate("window.sceneFailed")
+        # 单独拒绝 WebGL2。失效画布不能再报告首帧，恢复环境后新模型应正常就绪。
+        page.goto("about:blank")
+        page.set_content(template.replace("// IHOMY_MODULES", "\n".join(modules)))
+        page.wait_for_function("() => !!window.planFrame")
+        page.evaluate("""() => {
+            const original = HTMLCanvasElement.prototype.getContext
+            window.restoreGraphics = () => { HTMLCanvasElement.prototype.getContext = original }
+            HTMLCanvasElement.prototype.getContext = function(kind, ...args) {
+                return kind === 'webgl2' ? null : original.call(this, kind, ...args)
+            }
+        }""")
+        payload = base64.b64encode(json.dumps(layout, ensure_ascii=False).encode()).decode("ascii")
+        assert not page.evaluate("raw => planFrame('load', raw)", payload)
+        expect(page).to_have_title(re.compile(r"^plan/fault/0/[0-9]+$"))
+        assert page.evaluate("window.sceneFailed")
+        expect(page.locator("#pin")).to_be_hidden()
+        expect(page.locator(".marker")).to_have_count(0)
+        page.evaluate("() => restoreGraphics()")
+        send("load", **layout)
+        expect(page).to_have_title(re.compile(r"^plan/ready/0/[0-9]+$"), timeout=30000)
+        assert not page.evaluate("window.sceneFailed")
+        # 用两行尖锐图案模拟局部边缘，其余采样保持真实。切换日夜后再注入整幅杂点。
+        page.evaluate("""() => {
+            const real = WebGL2RenderingContext.prototype.readPixels
+            window.probe = { lines: 0, broken: false }
+            WebGL2RenderingContext.prototype.readPixels = function(...args) {
+                if (args[2] <= 1 || args[3] !== 1) return real.apply(this, args)
+                window.probe.lines++
+                if (!window.probe.broken && window.probe.lines > 2) return real.apply(this, args)
+                const output = args[6]
+                for (let i=0; i<output.length; i+=4) output.fill((i/4) % 2 ? 48 : 214, i, i+4)
+            }
+        }""")
+        send("state", devices=devices, night=True)
+        page.wait_for_function("() => probe.lines === 5")
+        assert not page.evaluate("window.sceneFailed")
+        send("left")
+        page.wait_for_timeout(400)
+        assert page.evaluate("probe.lines") == 5
+        page.evaluate("() => { probe.broken = true }")
+        send("state", devices=[], night=True, spot=dict(level="point", x=desk["x"]+12, y=desk["y"]+18,
+                                                      roomId=desk["roomId"], furnitureId=desk["id"]))
+        expect(page).to_have_title(re.compile(r"^plan/fault/0/[0-9]+$"), timeout=30000)
+        assert page.evaluate("window.sceneFailed")
+        expect(page.locator("#pin")).to_be_hidden()
+        expect(page.locator(".marker")).to_have_count(0)
+        assert not page.evaluate("planFrame('dispose')")
         assert not traffic and not errors, (traffic, errors)
         print("R04 · H01 · H04 · native canvas, exact IDs, room and device picks, resize, isolated pin, no network",
               flush=True)

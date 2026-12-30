@@ -222,8 +222,45 @@ jobs:
           if [[ "$DEVICE" == tablet ]]; then id="$PAD_ID"; fi
           cd frontend/ios-native
           bash ci-simulator-tests.sh hosted "$id"
+      - name: Exercise interactive flows on a fresh simulator
+        if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
+        working-directory: frontend/ios-native
+        run: |
+          set -euo pipefail
+          id="$PHONE_ID"
+          if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
+          # Start accessibility checks before the 210-image layout sweep creates graphics pressure.
+          xcrun simctl shutdown "$id" || true
+          xcrun simctl bootstatus "$id" -b
+          bash ci-simulator-tests.sh settings "$id"
+      - name: Collect only synthetic floor plan finder images
+        if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          id="$PHONE_ID"
+          if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
+          target="$RUNNER_TEMP/ihomy-finder"
+          mkdir -p "$target"
+          # A finished XCTest suite can leave its destination powered off.
+          if ! xcrun simctl get_app_container "$id" top.ihomy.app.directorytests.xctrunner data >/dev/null 2>&1; then
+            xcrun simctl bootstatus "$id" -b
+          fi
+          if runner="$(xcrun simctl get_app_container "$id" top.ihomy.app.directorytests.xctrunner data 2>/dev/null)"; then
+            for name in item-scene-automatic.png item-scene-fallback.png; do
+              file="$runner/Library/Caches/$name"
+              if [[ -s "$file" && ! -L "$file" ]]; then cp "$file" "$target/$name"; fi
+            done
+          fi
+      - name: Upload synthetic floor plan finder comparisons
+        if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: ihomy-finder-${{ matrix.device }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/ihomy-finder/*.png
+          retention-days: 7
+          if-no-files-found: warn
       - name: Run simulator unit tests
-        if: matrix.device == 'phone' && !inputs.hosted
+        if: ${{ !cancelled() && !inputs.hosted && matrix.device == 'phone' && steps.sim.outcome == 'success' }}
         working-directory: frontend/ios-native
         run: |
           bash ci-simulator-tests.sh phone "$PHONE_ID"
@@ -262,49 +299,17 @@ jobs:
           compression-level: 0
           retention-days: 7
           if-no-files-found: error
-      - name: Tap all settings entries and return
-        if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
-        working-directory: frontend/ios-native
-        run: |
-          set -euo pipefail
-          id="$PHONE_ID"
-          if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
-          # Start the accessibility session on a fresh boot after the full layout suite.
-          xcrun simctl shutdown "$id" || true
-          xcrun simctl bootstatus "$id" -b
-          bash ci-simulator-tests.sh settings "$id"
-      - name: Collect only synthetic floor plan finder images
-        if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
-        run: |
-          set -euo pipefail
-          id="$PHONE_ID"
-          if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
-          target="$RUNNER_TEMP/ihomy-finder"
-          mkdir -p "$target"
-          if runner="$(xcrun simctl get_app_container "$id" top.ihomy.app.directorytests.xctrunner data 2>/dev/null)"; then
-            for name in item-scene-automatic.png item-scene-fallback.png; do
-              file="$runner/Library/Caches/$name"
-              if [[ -s "$file" && ! -L "$file" ]]; then cp "$file" "$target/$name"; fi
-            done
-          fi
-      - name: Upload synthetic floor plan finder comparisons
-        if: ${{ !cancelled() && !inputs.hosted && steps.sim.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ihomy-finder-${{ matrix.device }}-${{ github.run_number }}
-          path: ${{ runner.temp }}/ihomy-finder/*.png
-          retention-days: 7
-          if-no-files-found: warn
       - name: Show failing page and assertion
         if: ${{ failure() && !cancelled() }}
         run: |
-          result="$RUNNER_TEMP/layout-test.xcresult"
-          if [[ -d "$result" ]]; then
-            xcrun xcresulttool get test-results summary --path "$result" | python3 -c '
+          for result in "$RUNNER_TEMP/layout-test.xcresult" "$RUNNER_TEMP/settings.xcresult"; do
+            if [[ -d "$result" ]]; then
+              xcrun xcresulttool get test-results summary --path "$result" | python3 -c '
           import json, sys
           for issue in json.load(sys.stdin).get("testFailures", []):
               print(issue.get("testIdentifierString", ""), issue.get("failureText", ""))'
-          fi
+            fi
+          done
       - name: Build unsigned Release for device
         if: matrix.device == 'phone' && !inputs.hosted
         working-directory: frontend/ios-native

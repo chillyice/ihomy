@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 private fun scenePage(context: Context): String {
@@ -36,12 +37,14 @@ private class PlanWebClient(val loaded: () -> Unit, val failed: () -> Unit) : We
 internal fun PlanSceneCanvas(
     model: String, data: String, action: Pair<Int, String>,
     onPick: (String, Long) -> Unit, onFault: () -> Unit,
+    loading: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
     val currentFault by rememberUpdatedState(onFault)
     val currentPick by rememberUpdatedState(onPick)
     var page by remember { mutableStateOf<String?>(null) }
     var ready by remember { mutableStateOf(false) }
+    var painted by remember(model) { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
     var lastModel by remember { mutableStateOf<String?>(null) }
     var lastState by remember { mutableStateOf<String?>(null) }
@@ -73,6 +76,7 @@ internal fun PlanSceneCanvas(
                             if (fields.size != 4 || fields[0] != "plan" || fields[3].toLongOrNull() == null) return
                             val id = fields[2].toLongOrNull() ?: return
                             if (fields[1] == "fault") currentFault()
+                            else if (fields[1] == "ready" && id == 0L) painted = true
                             else if (id > 0 && fields[1] in setOf("room","device")) currentPick(fields[1], id)
                         }
                     }
@@ -90,6 +94,15 @@ internal fun PlanSceneCanvas(
                 view.destroy()
             },
         )
+    }
+
+    if (!painted) {
+        loading()
+        // 这一段覆盖 WebView 或本地脚本还没有就绪的阶段，首帧呈现或离开页面时取消。
+        LaunchedEffect(model) {
+            delay(22_000L)
+            if (!painted) currentFault()
+        }
     }
 
     LaunchedEffect(ready, model, data, action) {

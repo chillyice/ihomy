@@ -5,6 +5,42 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ItemPlanContractTest {
+    @Test fun sketchUsesReversedDragAndStopsAtCameraLimits() {
+        val camera = PlanSceneOrbit().drag(88f,-32f)
+        assertEquals(-38.72f,camera.spin,.001f)
+        assertEquals(59.22f,camera.elevation,.001f)
+        assertEquals(24f,camera.drag(0f,-500f).elevation,0f)
+        assertEquals(90f,camera.drag(0f,500f).elevation,0f)
+        assertEquals(.48f,camera.drag(0f,0f,.1f).zoom,0f)
+        assertEquals(5f,camera.drag(0f,0f,8f).zoom,0f)
+        val top = camera.applyAction("flat")
+        assertEquals(90f,top.elevation,0f)
+        assertEquals(0f,top.spin,0f)
+        val aimed = top.applyAction("flat").locate(Pt(144f,120f))
+        assertEquals(1.46f,aimed.zoom,0f)
+        assertEquals(58f,aimed.elevation,0f)
+        assertEquals(PlanSceneOrbit(),aimed.applyAction("reset"))
+        assertEquals(camera.spin,camera.applyAction("left").applyAction("right").spin,.001f)
+    }
+
+    @Test fun sketchRejectsUnboundOutsideAndOffscreenDeviceMarkers() {
+        val box = BBox(80f,32f,480f,332f)
+        val rooms = mapOf(42L to listOf(Pt(80f,32f),Pt(480f,32f),Pt(480f,332f),Pt(80f,332f)))
+        val camera = PlanSceneOrbit().drag(88f,-32f)
+        val frame = PlanSceneFrame(camera,320f,580f,box,100.0,1f)
+        val lamp = PlanDevice(2,1,"台灯","light",roomId=42L,x=.5,y=.5,height=.32)
+        val point = requireNotNull(frame.marker(lamp,rooms))
+        assertEquals(160f,point.x,.001f)
+        assertEquals(290f,point.y,.001f)
+        assertNull(frame.marker(lamp,emptyMap()))
+        assertNull(frame.marker(lamp.copy(x=1.1),rooms))
+        assertNull(frame.marker(lamp.copy(roomId=null),rooms))
+        val notch = listOf(Pt(80f,32f),Pt(480f,32f),Pt(480f,82f),Pt(120f,82f),Pt(120f,332f),Pt(80f,332f))
+        assertNull(frame.marker(lamp,mapOf(42L to notch)))
+        val close = PlanSceneFrame(camera.copy(zoom=5f),320f,580f,box,100.0,1f)
+        assertNull(close.marker(lamp.copy(x=1.0,y=1.0),rooms))
+    }
+
     @Test fun roomMovementMeasuresSharedNormalAndReleasesAStickySnap() {
         val a = roomTemplate(400f,300f)
         val b = roomTemplate(310f,120f).map { Pt(it.x+400,it.y) }.reversed()

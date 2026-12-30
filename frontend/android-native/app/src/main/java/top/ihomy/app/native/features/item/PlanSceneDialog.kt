@@ -4,6 +4,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -71,7 +72,7 @@ internal fun PlanSceneDialog(
     val spot = item?.let { itemAnchor(it, plan.furnitures, plan.rooms) }
     val model = remember(plan) { plan.sceneGeometry() }
     var night by remember { mutableStateOf(false) }
-    var broken by remember { mutableStateOf(false) }
+    var broken by remember(plan) { mutableStateOf(false) }
     var large by remember { mutableStateOf(false) }
     var action by remember { mutableStateOf(0 to "") }
     val data = remember(session.snapshot.devices, allow, spot, night, pins, selected, room, locked) {
@@ -98,31 +99,47 @@ internal fun PlanSceneDialog(
                 EpButton("返回平面", returnToMap, modifier = Modifier.heightIn(min = 48.dp))
                 Text("${plan.floor}F · 实景", color = p.text, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).padding(horizontal = 3.dp),maxLines = 1)
-                if (!broken) EpButton(if (night) "日景" else "夜景", { night = !night }, modifier = Modifier.heightIn(min = 48.dp))
-                if (!broken && allow) EpButton(if (large) "设备" else "全景", { large = !large }, modifier = Modifier.heightIn(min = 48.dp))
+                EpButton(if (night) "日景" else "夜景", { night = !night }, modifier = Modifier.heightIn(min = 48.dp))
+                if (allow) EpButton(if (large) "设备" else "全景", { large = !large }, modifier = Modifier.heightIn(min = 48.dp))
             }
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val wide = maxWidth > 680.dp || maxWidth > maxHeight * 1.5f
                 // 寻物复用控制台的位置，避免首帧期间再弹一个窗口，导致 WebView 失焦并重排。
-                val split = finding || (allow && (!large || broken))
+                val split = finding || (allow && !large)
                 val sceneFraction = when {
                     finding && maxHeight < 500.dp -> .32f
-                    broken -> .46f
                     else -> .57f
                 }
                 val panelWidth = minOf(350.dp, maxWidth * .46f)
                 val sceneSize = if (!split) Modifier.fillMaxSize()
                     else if (wide) Modifier.fillMaxHeight().width(maxWidth - panelWidth)
                     else Modifier.fillMaxWidth().fillMaxHeight(sceneFraction)
+                val previewHeight = if (wide) maxHeight else maxHeight * sceneFraction
                 Column(sceneSize) {
                     Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-                        if (!broken && foreground) PlanSceneCanvas(model, data, action, ::pick) { broken = true }
-                        else if (broken) Column {
-                            PlanSketch(plan.rooms.map { parsePoly(it.geometry) }.filter { it.size >= 3 })
-                            PlanNote("设备暂不支持立体显示，可返回平面继续定位。")
+                        if (foreground && !broken) {
+                            PlanSceneCanvas(model, data, action, ::pick, onFault = { broken = true }) {
+                                // WebView 第一帧前先展示本层轮廓，不让初始白屏遮住寻物反馈。
+                                Column(Modifier.fillMaxSize().background(p.card).padding(10.dp),
+                                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                                    if (previewHeight >= 224.dp) {
+                                        PlanSketch(remember(plan) { plan.rooms.map { parsePoly(it.geometry) }.filter { it.size >= 3 } })
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        Text("正在生成实景…", color = p.text,
+                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                                    }
+                                }
+                            }
+                        } else if (foreground) {
+                            PlanSceneSketch(plan, spot, if (allow) session.snapshot.devices else emptyList(),
+                                night, locked, pins, room, selected, action, ::pick)
+                            EpButton("简化实景 · 重试", { broken = false },
+                                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).heightIn(min = 48.dp))
                         }
                     }
-                    if (!broken) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (focusId == null && !searching) {
                             EpButton(if (finding) "关闭寻物" else "本层寻物", { finding = !finding },

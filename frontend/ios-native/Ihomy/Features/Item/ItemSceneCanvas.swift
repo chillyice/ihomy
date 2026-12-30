@@ -8,6 +8,7 @@ struct ItemSceneCanvas: UIViewRepresentable {
     let sequence: Int
     let action: String
     let pick: (String, Int64) -> Void
+    let firstFrame: () -> Void
     let failure: () -> Void
 
     @MainActor
@@ -70,6 +71,7 @@ struct ItemSceneCanvas: UIViewRepresentable {
                 DispatchQueue.main.async { [weak self] in
                     guard let self, self.active else { return }
                     if kind == "fault" { self.fail() }
+                    else if kind == "ready" && id == 0 { self.input.firstFrame() }
                     else if id > 0 && (kind == "device" || kind == "room") { self.input.pick(kind, id) }
                 }
             }

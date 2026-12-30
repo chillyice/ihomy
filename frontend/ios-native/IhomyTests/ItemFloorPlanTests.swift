@@ -96,6 +96,27 @@ final class ItemFloorPlanTests: XCTestCase {
         XCTAssertTrue(failed.candidates.isEmpty)
     }
 
+    #if DEBUG && targetEnvironment(simulator)
+    @MainActor
+    func testSceneFixtureProjectsSameManualPointBeforeAndAfterReturningFromMap() throws {
+        let store = try makeStore()
+        try store.loadMapFixture(scene: true)
+        let plan = try XCTUnwrap(store.floorPlan)
+        let result = try XCTUnwrap(plan.sceneItems("KEY").first)
+        XCTAssertEqual(result.id, 19)
+        XCTAssertEqual(result.path, "1F › 厨房 › 测试餐柜 › 第二格")
+        let scene = ItemSceneProjection(plan, focus: result.id, outlines: store.outlines)
+        XCTAssertEqual(scene.description, "备用钥匙 › 厨房 › 测试餐柜 › 第二格 › 手动标点")
+        let point = try XCTUnwrap(scene.target?.point)
+        XCTAssertEqual(point.x, 171.4, accuracy: 0.001)
+        XCTAssertEqual(point.y, 123.8, accuracy: 0.001)
+        store.focusedItemId = result.id
+        let reopened = ItemSceneProjection(plan, focus: store.focusedItemId, outlines: store.outlines)
+        XCTAssertEqual(reopened.description, scene.description)
+        XCTAssertEqual(reopened.target?.point, point)
+    }
+    #endif
+
     @MainActor
     func testInventoryDoesNotGrantWriteAccessToABootingSessionWithAToken() throws {
         let store = try makeStore()

@@ -17,6 +17,7 @@ struct ItemSceneView: View {
     @State private var night = false
     @State private var expanded = false
     @State private var fault = false
+    @State private var waitingForFrame = true
     @State private var action = ""
     @State private var sequence = 0
 
@@ -89,7 +90,12 @@ struct ItemSceneView: View {
                 }
             }
             if let detail = projection.description {
-                Text(detail).font(.subheadline.weight(.semibold)).padding(.vertical, 8)
+                Text(detail)
+                    .font(.subheadline.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.vertical, 8)
+                    .accessibilityLabel(Text(detail))
+                    .accessibilityIdentifier("item.scene.location")
             } else if searching {
                 Text("请在平面图选择一件物品，寻物期间已收起设备。").font(.footnote)
             } else if store.currentHouse?.isShared == true {
@@ -99,6 +105,10 @@ struct ItemSceneView: View {
         .padding(.horizontal, 12)
         .sheet(isPresented: $finding) {
             ItemSceneFinder(plan: plan) { locate($0) }
+        }
+        .onChange(of: phase) { _, state in
+            // 只有离开前台才重建画布。普通寻物弹层退场时不会再发一次首帧事件。
+            if state != .active { waitingForFrame = true }
         }
         .onChange(of: allow) { _, flag in
             if !flag { pins = false; roomId = nil; selected = nil }
@@ -130,7 +140,7 @@ struct ItemSceneView: View {
                             devices: devices, night: night, locked: locked, pins: pins,
                             selected: selected, roomId: roomId, action: action, sequence: sequence, pick: pick)
                 .overlay(alignment: .topTrailing) {
-                    Button { fault = false } label: {
+                    Button { waitingForFrame = true; fault = false } label: {
                         Label("简化实景 · 重试", systemImage: "arrow.clockwise")
                             .font(.footnote.weight(.semibold))
                             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -147,8 +157,23 @@ struct ItemSceneView: View {
                 model: projection.model,
                 frameData: projection.frameData(devices, night: night,
                                                 pins: pins, focus: selected, room: roomId, locked: locked),
-                sequence: sequence, action: action, pick: pick, failure: { fault = true }
+                sequence: sequence, action: action, pick: pick,
+                firstFrame: { waitingForFrame = false }, failure: { fault = true }
             )
+            .overlay {
+                if waitingForFrame {
+                    ZStack {
+                        Color(uiColor: .secondarySystemBackground)
+                        ProgressView("正在生成实景…")
+                            .accessibilityIdentifier("item.scene.loading")
+                    }
+                    .task {
+                        // 补上文档尚未执行、脚本内超时尚未生效的启动阶段。
+                        do { try await Task.sleep(for: .seconds(22)) } catch { return }
+                        if !Task.isCancelled && waitingForFrame { fault = true }
+                    }
+                }
+            }
         }
     }
 
@@ -212,8 +237,11 @@ private struct ItemSceneFinder: View {
                         Text(row.item.displayName).font(.headline)
                         Text(row.path).font(.subheadline).foregroundStyle(.secondary)
                     }
-                    .frame(minHeight: 44, alignment: .leading)
-                }.buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("item.scene.result.\(row.id)")
             }
             .overlay {
                 if rows.isEmpty {

@@ -189,13 +189,20 @@ final class ItemMapTests: XCTestCase {
         }
         print("ItemScene fallback requested=\(forceFallback) shown=\(retry.exists)")
         find.tap()
-        let key = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "备用钥匙")).firstMatch
-        XCTAssertTrue(key.waitForExistence(timeout: 8))
-        key.tap()
+        let key = app.buttons["item.scene.result.19"].firstMatch
+        XCTAssertTrue(key.waitForExistence(timeout: 15))
+        XCTAssertTrue(key.label.contains("备用钥匙"))
+        XCTAssertTrue(key.label.contains("测试餐柜"))
+        XCTAssertTrue(key.isHittable)
+        // 点击两行文案右侧的留白，整行均应选中，并实际关闭寻物面板。
+        key.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        let closed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: key)
+        XCTAssertEqual(XCTWaiter.wait(for: [closed], timeout: 15), .completed, "选择物品后应回到实景")
 
         let path = "备用钥匙 › 厨房 › 测试餐柜 › 第二格 › 手动标点"
-        let detail = app.staticTexts[path].firstMatch
+        let detail = app.staticTexts["item.scene.location"].firstMatch
         XCTAssertTrue(detail.waitForExistence(timeout: 15))
+        XCTAssertEqual(detail.label, path)
         XCTAssertTrue(app.buttons["清除定位"].firstMatch.exists)
         XCTAssertFalse(app.buttons["设备标记"].firstMatch.exists)
         XCTAssertFalse(app.buttons["关联设备"].firstMatch.exists)
@@ -220,7 +227,8 @@ final class ItemMapTests: XCTestCase {
 
         // 重建实景从平面选区读入标点，不复用上一个弹层的局部状态。
         scene.tap()
-        XCTAssertTrue(detail.waitForExistence(timeout: 10))
+        XCTAssertTrue(detail.waitForExistence(timeout: 15))
+        XCTAssertEqual(detail.label, path)
         XCTAssertFalse(find.exists)
         XCTAssertTrue(app.buttons["夜景"].firstMatch.exists)
         back.tap()

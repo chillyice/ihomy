@@ -157,6 +157,48 @@
         renderer?.dispose()
         renderer = null
       }
+      // 部分移动图形驱动有首帧回调，但大面积像素实际是明暗交错的杂点。
+      // 每次装载只在首次日景、夜景和定位切换后抽样。拖动、设备同步不回读画布。
+      const verifiedFrames = new Set()
+      function damagedFrame(canvas) {
+        const gl = canvas.getContext('webgl2')
+        if (!gl || gl.isContextLost()) return true
+        const w = gl.drawingBufferWidth
+        const h = gl.drawingBufferHeight
+        if (w < 96 || h < 96) return false
+        const size = Math.min(240, w)
+        const pixels = new Uint8Array(size * 4)
+        let rough = 0
+        for (const fraction of [0.18, 0.34, 0.5, 0.66, 0.82]) {
+          gl.readPixels(Math.floor((w - size) / 2), Math.floor(h * fraction), size, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+          let jumps = 0
+          let previous = 0
+          for (let i = 0; i < pixels.length; i += 4) {
+            const luminance = pixels[i] * 3 + pixels[i + 1] * 6 + pixels[i + 2]
+            if (i && Math.abs(previous - luminance) >= 430) jumps++
+            previous = luminance
+          }
+          if (jumps > size * 0.08) rough++
+        }
+        // 柜门缝、窗格和植物等局部高对比边缘不应触发整幅降级。
+        return rough >= 4
+      }
+      function settled({ night }) {
+        if (!renderer) return
+        const key = Number(night) * 2 + Number(!!lastSpot)
+        if (!verifiedFrames.has(key)) {
+          verifiedFrames.add(key)
+          if (damagedFrame(document.querySelector('canvas'))) {
+            fault()
+            return
+          }
+        }
+        if (!busy.hidden) {
+          clearTimeout(frameDeadline)
+          busy.hidden = true
+          notify('ready')
+        }
+      }
       window.planFrame = (method, encoded) => {
         try {
           if (method === 'load') {
@@ -171,6 +213,7 @@
             }
             updateMarkers([])
             fitViewport()
+            verifiedFrames.clear()
             busy.hidden = false
             clearTimeout(frameDeadline)
             frameDeadline = setTimeout(() => {
@@ -179,6 +222,7 @@
             renderer = createScene(document.querySelector('canvas'), {
               lite,
               onError: fault,
+              onSettle: settled,
               onPick: (id) => notify('room', id),
               onFrame: ({ point, markers, w, h }) => {
                 for (const { id, point: position } of markers) {
@@ -187,10 +231,6 @@
                   const [x, y] = position
                   node.hidden = x < 0 || y < 0 || x > w || y > h
                   node.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'
-                }
-                if (!busy.hidden) {
-                  clearTimeout(frameDeadline)
-                  busy.hidden = true
                 }
                 pin.hidden = !point
                 if (point) pin.style.transform = 'translate3d(' + point[0] + 'px,' + point[1] + 'px,0)'

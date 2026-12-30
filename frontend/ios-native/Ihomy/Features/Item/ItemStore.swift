@@ -184,11 +184,10 @@ final class ItemStore {
 
     #if DEBUG && targetEnvironment(simulator)
     // 仅供 XCUITest 的内存户型，不登录、不调用房屋接口。
-    func loadMapFixture() throws {
+    func loadMapFixture(scene: Bool = ProcessInfo.processInfo.arguments.contains("--sample-item-scene")) throws {
         let decoder = JSONDecoder()
         houses = try decoder.decode([ItemHouse].self, from: Data(#"[{"id":1,"name":"测试住宅","planVersion":1}]"#.utf8))
         currentHouseId = 1
-        let scene = ProcessInfo.processInfo.arguments.contains("--sample-item-scene")
         let contents = scene ? #"""
             "furnitures":[{"id":8,"name":"测试餐柜","roomId":11,"type":"柜子",
                            "rotation":90,"x":145,"y":110,"w":120,"h":60}],
