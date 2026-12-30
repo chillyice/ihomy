@@ -227,6 +227,10 @@ final class NativeLayoutTests: XCTestCase {
         let fixtures = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(input.utf8)) as? [String: Any])
         // 在主线程预先生成不可变的响应，URLProtocol 可以在不同线程处理并发请求。
         var samples = fixtures
+        // 未配置模型的测试家庭。会话列表接口返回 Inbox，默认的空数组不能用于这里。
+        samples["/ai/workspace/threads"] = [
+            "threads": [], "remaining": 0, "provider": "", "imageRemaining": 0, "imageProvider": ""
+        ] as [String: Any]
         // 固定测试家庭的午后场景。时间锚定本次运行，避免日期变化后整张日表过期。
         let clock = Date().timeIntervalSince1970 * 1000
         let peak: [String: Any] = ["time": "12:00", "epochMillis": clock - 8_400_000,
@@ -495,7 +499,9 @@ final class NativeLayoutTests: XCTestCase {
             ("library", "/library"),
             ("music", "/music"),
             ("cinema", "/cinema"),
+            ("games", "/games"),
             ("tools", "/tools"),
+            ("tools-ai-playground", "/tools/ai-playground"),
             ("tools-unit", "/tools/unit"),
             ("tools-world-time", "/tools/world-time"),
             ("tools-almanac", "/tools/almanac"),
@@ -596,9 +602,19 @@ final class NativeLayoutTests: XCTestCase {
                 XCTAssertEqual(env.session.accountGate.phase, .ready)
                 XCTAssertFalse(env.api.usesSiteOrigin)
                 for page in hosted {
-                    let route = try XCTUnwrap(WebRouteResolver.route(for: page.path), page.name)
+                    let resolved = try XCTUnwrap(WebRouteResolver.route(for: page.path), page.name)
+                    // 两个正式入口走下方原生回归。此处另验对应网页，以独立文件名保留两套画面。
+                    let route: NativeRoute
+                    let name: String
+                    if page.path == "/games" || page.path == "/tools/ai-playground" {
+                        XCTAssertEqual(resolved, page.path == "/games" ? .games : .tool("ai-playground"))
+                        route = .web(path: page.path, title: resolved.title)
+                        name = prefix + "-" + page.name + "-web-preview"
+                    } else {
+                        route = resolved
+                        name = prefix + "-" + page.name
+                    }
                     if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
-                    let name = prefix + "-" + page.name
                     try await render(NativeMemberShell(), env: env, in: window, to: directory,
                                      name: name, hosted: page)
                     let expected: [NativeRoute] = page.name == "tools-light-lab" ? [] : [route]
@@ -657,6 +673,8 @@ final class NativeLayoutTests: XCTestCase {
                 }
                 let route = try XCTUnwrap(WebRouteResolver.route(for: path), path)
                 if case .web = route { XCTFail("原生入口退回网页 " + path); continue }
+                if path == "/games" { XCTAssertEqual(route, .games) }
+                if path == "/tools/ai-playground" { XCTAssertEqual(route, .tool("ai-playground")) }
                 env.router.pendingBaiduCallbackURL = route == .baiduCallback ? URL(string: "https://stub.invalid" + path) : nil
                 if tablet { env.router.desktopPath = [route] } else { env.router.mobilePath = [route] }
                 let sunBefore = consent.sunReads

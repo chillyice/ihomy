@@ -88,6 +88,10 @@ def build_server(target, *, mac_desktop=False):
                           ensure_ascii=False, separators=(",", ":")).encode()
 
     replies = {path: encode(data) for path, data in samples.items()}
+    # 使用与原生布局测试一致的空会话。不会读取对话或连接模型。
+    replies["/ai/workspace/threads"] = encode({
+        "threads": [], "remaining": 0, "provider": "", "imageRemaining": 0, "imageProvider": "",
+    })
     # 独立的 Mac 桌面回放只使用本地虚构身份。保留真实浏览器路由、协议检查和 iframe 恢复。
     if mac_desktop:
         agreement = {"version": "layout", "edition": "test", "sections": {"zh-CN": ["测试"], "en": ["Test"]}}

@@ -229,7 +229,7 @@ jobs:
           set -euo pipefail
           id="$PHONE_ID"
           if [[ "${{ matrix.device }}" == tablet ]]; then id="$PAD_ID"; fi
-          # Start accessibility checks before the 210-image layout sweep creates graphics pressure.
+          # Start accessibility checks before the full layout sweep creates graphics pressure.
           xcrun simctl shutdown "$id" || true
           xcrun simctl bootstatus "$id" -b
           bash ci-simulator-tests.sh settings "$id"

@@ -84,11 +84,22 @@ class ReplayTests(unittest.TestCase):
             data = response.read()
             self.assertEqual(gzip.decompress(data) if encoding else data, original)
 
+    def test_workspace_replay_has_a_typed_empty_inbox_without_real_conversations(self):
+        self.assertNotIn("/ai/workspace/threads", replay.API)
+        status, body = self.request("GET", "/api/ai/workspace/threads")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body)["data"], {
+            "threads": [], "remaining": 0, "provider": "", "imageRemaining": 0, "imageProvider": "",
+        })
+
     def test_scope_and_redirect_targets(self):
         self.assertEqual(self.request("GET", "/", host="test.invalid")[0], 403)
         self.assertEqual(self.request("GET", "/%2e%2e/responses.json")[0], 403)
         routes = json.loads(self.request("GET", "/_layout/pages")[1])
         self.assertEqual(len(routes), 61)
+        origins = {page["name"]: page["path"] for page in routes}
+        self.assertEqual(origins["games"], "/games")
+        self.assertEqual(origins["tools-ai-playground"], "/tools/ai-playground")
         self.assertEqual(next(r["finalPath"] for r in routes if r["name"] == "tools-json"), "/bit-pouch/tools/format")
 
 
