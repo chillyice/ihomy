@@ -278,6 +278,7 @@ enum MobileLastDoingStore {
         defaults.set(hidden, forKey: key)
     }
 
+    @MainActor
     static func visibleForHome(env: AppEnvironment, now: Date = Date()) -> [MobileDoingEntry] {
         guard shouldShow(env: env), let uid = env.session.user?.id else { return [] }
         let hidden = UserDefaults.standard.dictionary(forKey: "ihomy:last-doing:dismissed:\(uid)") as? [String: Double] ?? [:]
