@@ -20,3 +20,22 @@ export function pickMorningBackdrop(condition, night) {
   lastByScene.set(options[0], next)
   return next
 }
+
+const vistas = import.meta.glob('../../assets/morning/vistas/*.webp', { eager: true, import: 'default', query: '?url' })
+const lastVista = new Map()
+
+// 同一光照下只轮换天气相容的取景。当前实例的云、降水和光线仍独立变化。
+export function pickVista(condition, night, hour) {
+  let choices
+  if (condition === 'snow') choices = [night ? 'city' : 'alpine']
+  else if (condition === 'rain' || condition === 'thunder') choices = night ? ['canal'] : ['canal', 'tea']
+  else if (condition === 'fog' || condition === 'overcast') choices = [night ? 'canal' : 'tea']
+  else if (night) choices = ['beacon']
+  else if (hour < 8 || hour >= 17) choices = ['coast']
+  else choices = ['lake', 'rail']
+  const previous = lastVista.get(condition)
+  const candidates = choices.length > 1 ? choices.filter((name) => name !== previous) : choices
+  const name = candidates[Math.floor(Math.random() * candidates.length)]
+  lastVista.set(condition, name)
+  return vistas['../../assets/morning/vistas/' + name + '.webp']
+}

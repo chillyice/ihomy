@@ -51,6 +51,9 @@ targets:
         buildPhase: resources
       - path: ../src/views/item/roomDesign.js
         buildPhase: resources
+      - path: ../src/assets/morning/vistas
+        type: folder
+        buildPhase: resources
       - path: ../src/assets/windowdesk
         type: folder
         buildPhase: resources

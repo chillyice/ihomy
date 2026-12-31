@@ -1085,7 +1085,8 @@ private struct SettingsMorningPreviewView: View {
                         .background(palette.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
                 }
-                .foregroundStyle(night ? Color.white : Color(hex: 0x102C43))
+                .foregroundStyle(Color.white)
+                .shadow(color: .black.opacity(0.24), radius: 3, y: 1)
                 .padding(20)
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)

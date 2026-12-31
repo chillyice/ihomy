@@ -9,11 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,54 +43,41 @@ internal fun sceneAsset(scene: String, night: Boolean, alternate: Boolean = fals
     return "file:///android_asset/$scene-$period$variant.webp"
 }
 
+internal fun morningVista(scene: String, night: Boolean, hour: Int, alternate: Boolean): String = when {
+    scene == "snow" -> if (night) "city" else "alpine"
+    scene == "rain" || scene == "thunder" -> if (night || !alternate) "canal" else "tea"
+    scene == "fog" || scene == "overcast" -> if (night) "canal" else "tea"
+    night -> "beacon"
+    hour < 8 || hour >= 17 -> "coast"
+    alternate -> "rail"
+    else -> "lake"
+}
+
 @Composable
 internal fun MorningBackdrop(scene: String, night: Boolean, hour: Int, animate: Boolean, wind: Double) {
-    val alternate = remember(scene, night) { Random.nextBoolean() }
-    var failed by remember(scene, night) { mutableStateOf(false) }
+    val alternate = remember { Random.nextBoolean() }
+    val vista = morningVista(scene, night, hour, alternate)
+    var failed by remember(vista) { mutableStateOf(false) }
     val bright = !night && (scene == "clear" || scene == "cloud")
-    val distant = remember { if (Random.nextBoolean()) "skyline" else "ridges" }
-    val near = remember { if (Random.nextBoolean()) "park" else "sill" }
-    val sky = when {
-        night -> Color(0xB411203E)
-        hour < 8 -> Color(0x89ED9B76)
-        hour < 12 -> Color(0x454CA8E0)
-        hour < 17 -> Color(0x393876C5)
-        else -> Color(0x99E48156)
+    val shade = when {
+        night -> Color(0xB0061328)
+        hour < 8 || hour >= 17 -> Color(0xAD352439)
+        else -> Color(0xB309233B)
     }
-    BoxWithConstraints(Modifier.fillMaxSize().background(if (night) Color(0xFF101B2D) else Color(0xFF3E7395))) {
+    Box(Modifier.fillMaxSize().background(if (night) Color(0xFF101B2D) else Color(0xFF3E7395))) {
         AsyncImage(
-            model = sceneAsset(scene, night, alternate && !failed),
+            model = if (failed) sceneAsset(scene, night) else "file:///android_asset/vistas/$vista.webp",
             contentDescription = null,
             contentScale = ContentScale.Crop,
+            alignment = Alignment.Center,
             modifier = Modifier.fillMaxSize(),
             onError = { failed = true },
         )
-        val horizon = if (night) Color(0xFF263D5A) else Color(0xFF93B7CD)
-        val tint = if (!night && scene in setOf("snow", "rain", "fog", "thunder")) Color(0x667493AB) else sky
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            .2f to Color.Transparent, .61f to tint, .78f to horizon,
-        )))
-        val wide = maxWidth >= maxHeight
-        val layers = Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.43f)
-        Row(layers) {
-            val count = if (wide && distant == "skyline") 3 else 1
-            repeat(count) {
-                AsyncImage(
-                    model = "file:///android_asset/$distant.svg",
-                    contentDescription = null, contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                )
-            }
-        }
-        val foreground = if (wide) "$near-wide" else near
-        AsyncImage(
-            model = "file:///android_asset/$foreground.svg",
-            contentDescription = null, contentScale = ContentScale.FillBounds, modifier = layers,
-        )
         if (animate) SceneMotion(scene, bright, wind)
+        val middle = if (night && vista == "canal") Color(0x66061535) else Color.Transparent
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
-            0f to Color(0xAE092137), .43f to Color(0x86092137),
-            .71f to if (night) Color(0x66142244) else Color.Transparent, 1f to Color(0xB2081627),
+            0f to shade, .28f to shade.copy(alpha = .59f), .5f to middle,
+            .78f to middle, 1f to Color(0xD2081627),
         )))
     }
 }
