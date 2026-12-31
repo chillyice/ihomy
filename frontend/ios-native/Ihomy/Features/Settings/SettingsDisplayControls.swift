@@ -921,14 +921,27 @@ private struct SettingsMorningPreviewView: View {
     @State private var todos: [ScheduleItem] = []
     @State private var loaded = false
 
-    private var night: Bool {
-        switch scenePeriod {
-        case "night": return true
-        case "day": return false
-        default:
-            let hour = Calendar.current.component(.hour, from: Date())
-            return hour < 6 || hour >= 19
-        }
+    @State private var seed = Int.random(in: 0..<10000)
+    @State private var hour = Calendar.current.component(.hour, from: Date())
+
+    private var skyHour: Int {
+        scenePeriod == "night" ? 22 : scenePeriod == "day" ? 12 : hour
+    }
+
+    private var night: Bool { skyHour < 5 || skyHour >= 19 }
+    private var simulated: Bool { WarmMorningWeather.scenes.contains(sceneCondition) }
+
+    private var condition: String {
+        if simulated { return sceneCondition }
+        let text = weather?.text ?? ""
+        if text.contains("霾") || text.contains("雾") { return "fog" }
+        if text.contains("雷") { return "thunder" }
+        if text.contains("雪") { return "snow" }
+        if text.contains("雨") { return "rain" }
+        if text.contains("阴") { return "overcast" }
+        if text.contains("云") { return "cloud" }
+        if text.contains("晴") { return "clear" }
+        return WarmMorningWeather.resolve(weather)
     }
 
     private var sceneLabel: String {
@@ -945,9 +958,9 @@ private struct SettingsMorningPreviewView: View {
     }
 
     private var sceneSymbol: String {
-        switch sceneCondition {
-        case "clear": return "sun.max.fill"
-        case "cloud": return "cloud.sun.fill"
+        switch condition {
+        case "clear": return night ? "moon.stars.fill" : "sun.max.fill"
+        case "cloud": return night ? "cloud.moon.fill" : "cloud.sun.fill"
         case "overcast": return "cloud.fill"
         case "rain": return "cloud.rain.fill"
         case "snow": return "cloud.snow.fill"
@@ -994,32 +1007,36 @@ private struct SettingsMorningPreviewView: View {
     var body: some View {
         let palette = env.theme.palette
         ZStack {
-            background(palette: palette)
+            MorningLandscape(condition: condition, hour: skyHour, seed: seed)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     HStack {
-                        TagChip(text: automatic ? sceneLabel : "预览 · \(sceneLabel)", tint: palette.brandText, wash: Color.white.opacity(0.18))
+                        if !automatic { Text("预览").font(.headline) }
                         Spacer()
                         Button("关闭") { dismiss() }
-                            .font(.system(size: 13, weight: .semibold))
-                            .foregroundStyle(palette.brandText)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 7)
-                            .background(Color.white.opacity(0.16), in: Capsule())
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 18)
+                            .frame(minHeight: 44)
+                            .background(Color(hex: 0x183249), in: Capsule())
                             .buttonStyle(.plain)
+                    }
+
+                    if prefs.cards["weather"] ?? true {
+                        weatherHeader.padding(.bottom, 10)
                     }
 
                     if prefs.cards["greeting"] ?? true {
                         Text(greetingText)
-                            .font(.system(size: 28, weight: .bold))
-                            .foregroundStyle(palette.text)
+                            .font(.system(size: 24, weight: .bold))
                             .fixedSize(horizontal: false, vertical: true)
                     }
 
                     if prefs.cards["date"] ?? true {
                         Text(dateText)
                             .font(.system(size: sizeValue(prefs.sizes["date"]) == "lg" ? 24 : sizeValue(prefs.sizes["date"]) == "sm" ? 16 : 20, weight: .semibold))
-                            .foregroundStyle(palette.text)
                     }
 
                     if prefs.cards["todo"] ?? true {
@@ -1067,52 +1084,8 @@ private struct SettingsMorningPreviewView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(palette.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                     }
-
-                    if prefs.cards["weather"] ?? true {
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack(spacing: 10) {
-                                Image(systemName: sceneSymbol)
-                                    .font(.system(size: sizeValue(prefs.sizes["weather"]) == "lg" ? 38 : sizeValue(prefs.sizes["weather"]) == "sm" ? 24 : 30))
-                                    .foregroundStyle(palette.brand)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    if let weather {
-                                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                            Text("\(weather.tempText)°")
-                                                .font(.system(size: sizeValue(prefs.sizes["weather"]) == "lg" ? 30 : sizeValue(prefs.sizes["weather"]) == "sm" ? 20 : 24, weight: .bold))
-                                                .foregroundStyle(palette.text)
-                                            Text(sceneCondition == "live" ? (weather.text ?? "") : sceneLabel)
-                                                .font(.system(size: sizeValue(prefs.sizes["weather"]) == "lg" ? 16 : 13))
-                                                .foregroundStyle(palette.textSecondary)
-                                        }
-                                        HStack(spacing: 10) {
-                                            if let now = weather.nowFull {
-                                                if let feels = now.feelsLike {
-                                                    Text("体感 \(Int(feels.rounded()))°")
-                                                }
-                                                if let scale = now.windScale, !scale.isEmpty {
-                                                    Text("\(scale) 级风")
-                                                }
-                                                if let humidity = now.humidity {
-                                                    Text("湿度 \(humidity)%")
-                                                }
-                                            }
-                                        }
-                                        .font(.system(size: 12))
-                                        .foregroundStyle(palette.textTertiary)
-                                    } else {
-                                        Text(loaded ? "天气暂不可用" : "加载中…")
-                                            .font(.system(size: 14))
-                                            .foregroundStyle(palette.textSecondary)
-                                    }
-                                }
-                                Spacer(minLength: 0)
-                            }
-                        }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(palette.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    }
                 }
+                .foregroundStyle(night ? Color.white : Color(hex: 0x102C43))
                 .padding(20)
                 .frame(maxWidth: 620)
                 .frame(maxWidth: .infinity)
@@ -1125,27 +1098,47 @@ private struct SettingsMorningPreviewView: View {
         raw ?? "md"
     }
 
-    @ViewBuilder
-    private func background(palette: ThemePalette) -> some View {
-        let base: [Color] = night
-            ? [Color(hex: 0x17223B), Color(hex: 0x2A3550)]
-            : [palette.background, palette.backgroundSecondary]
-        ZStack {
-            LinearGradient(colors: base, startPoint: .topLeading, endPoint: .bottomTrailing)
-            RadialGradient(
-                colors: [palette.blob2.opacity(night ? 0.22 : 0.4), .clear],
-                center: .init(x: 0.84, y: 0.12),
-                startRadius: 0,
-                endRadius: 320
-            )
-            if sceneCondition == "rain" || sceneCondition == "thunder" || sceneCondition == "snow" {
-                Image(systemName: sceneSymbol)
-                    .font(.system(size: 180, weight: .thin))
-                    .foregroundStyle(Color.white.opacity(0.08))
-                    .offset(x: 90, y: -120)
+    private var weatherHeader: some View {
+        let size = prefs.sizes["weather"]
+        let scale: CGFloat = size == "lg" ? 1.15 : size == "sm" ? 0.82 : 1
+        return VStack(alignment: .leading, spacing: 8) {
+            if weather != nil || simulated {
+                HStack(spacing: 12) {
+                    Image(systemName: sceneSymbol)
+                        .resizable().scaledToFit()
+                        .frame(width: 64 * scale, height: 64 * scale)
+                        .accessibilityHidden(true)
+                    if let weather, weather.temp != nil {
+                        Text("\(weather.tempText)°")
+                            .font(.system(size: 76 * scale, weight: .medium, design: .rounded))
+                            .lineLimit(1).minimumScaleFactor(0.45)
+                    }
+                    Text(sceneLabel)
+                        .font(.system(size: 30 * scale, weight: .bold))
+                        .minimumScaleFactor(0.65)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 105, alignment: .leading)
+                        .layoutPriority(1)
+                }
+                if !metrics.isEmpty {
+                    Text(metrics)
+                        .font(.system(size: 16, weight: .medium))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            } else {
+                Text(loaded ? "天气暂不可用" : "加载中…").font(.title2.bold())
             }
         }
-        .ignoresSafeArea()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var metrics: String {
+        guard let now = weather?.nowFull else { return "" }
+        var values: [String] = []
+        if let feels = now.feelsLike { values.append("体感 \(Int(feels.rounded()))°") }
+        if let wind = now.windScale, !wind.isEmpty { values.append("\(wind) 级风") }
+        if let humidity = now.humidity { values.append("湿度 \(humidity)%") }
+        return values.joined(separator: "   ")
     }
 
     private func load() async {
