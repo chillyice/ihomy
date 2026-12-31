@@ -3,6 +3,13 @@ import XCTest
 @testable import Ihomy
 
 final class WeatherAndTreeParityTests: XCTestCase {
+    func testWeatherCityClockAndLand() throws {
+        let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-31T06:28:00Z"))
+        XCTAssertEqual(WeatherTerminator.localMinutes(date, timezone: "Asia/Shanghai"), 868)
+        XCTAssertEqual(WeatherTerminator.localMinutes(date, timezone: "America/Los_Angeles"), 1348)
+        XCTAssertFalse(WeatherTerminator.land.isEmpty)
+    }
+
     @MainActor
     func testSharedForecastGlyphsAreBundledAndUnknownCodeIsStable() async throws {
         let font = try XCTUnwrap(UIFont(name: WeatherGlyph.fontName, size: 44))

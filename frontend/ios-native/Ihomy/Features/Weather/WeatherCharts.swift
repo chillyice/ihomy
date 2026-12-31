@@ -23,7 +23,7 @@ struct WeatherHourlyChartView: View {
         let palette = env.theme.palette
         GeometryReader { geo in
             let boxW = max(geo.size.width, 1)
-            let width: CGFloat = is72h ? max(boxW, CGFloat(points.count) * 46) : max(boxW, 320)
+            let width: CGFloat = is72h ? max(boxW, CGFloat(points.count) * 46 + padLeft + padRight) : max(boxW, 320)
             ScrollView(.horizontal, showsIndicators: is72h) {
                 ZStack(alignment: .topLeading) {
                     Canvas { context, size in
@@ -129,8 +129,8 @@ struct WeatherHourlyChartView: View {
                 at: CGPoint(x: p.x, y: p.y + 16), anchor: .center
             )
         }
-        // 每 3 小时时间标签
-        for i in stride(from: 0, to: points.count, by: 3) {
+        // 72H 每个采样点相隔两小时，逐点标时。
+        for i in stride(from: 0, to: points.count, by: is72h ? 1 : 3) {
             let x = xOf(i, width: width)
             context.draw(
                 Text(WeatherFormat.hour(points[i].fxTime)).font(.system(size: 10)).foregroundStyle(palette.textTertiary),
@@ -340,7 +340,6 @@ struct WeatherSunCurveView: View {
     private let curveW: CGFloat = 720
     private let curveH: CGFloat = 180
     private let lo: Double = -32
-    private let hi: Double = 80
 
     var body: some View {
         let palette = env.theme.palette
@@ -349,9 +348,9 @@ struct WeatherSunCurveView: View {
             let sy = size.height / curveH
             func px(_ x: CGFloat) -> CGFloat { x * sx }
             func py(_ y: CGFloat) -> CGFloat { y * sy }
+            let hi = max(6, slots.compactMap(\.altitude).max() ?? 80)
             func yOf(_ alt: Double) -> CGFloat {
-                let clamped = min(max(alt, lo), hi)
-                return curveH - 16 - CGFloat((clamped - lo) / (hi - lo)) * (curveH - 32)
+                curveH - CGFloat((alt - lo) / (hi - lo)) * (curveH - 26)
             }
             func xOf(_ i: Int) -> CGFloat {
                 let count = max(slots.count - 1, 1)
@@ -380,15 +379,14 @@ struct WeatherSunCurveView: View {
 
             guard slots.count >= 2 else { return }
             var line = Path()
-            var pts: [CGPoint] = []
+            context.clip(to: Path(CGRect(origin: .zero, size: size)))
             for (i, slot) in slots.enumerated() {
                 let p = CGPoint(x: px(xOf(i)), y: py(yOf(slot.altitude ?? 0)))
-                pts.append(p)
                 if i == 0 { line.move(to: p) } else { line.addLine(to: p) }
             }
             var area = line
-            area.addLine(to: CGPoint(x: pts[pts.count - 1].x, y: size.height))
-            area.addLine(to: CGPoint(x: pts[0].x, y: size.height))
+            area.addLine(to: CGPoint(x: px(xOf(slots.count - 1)), y: size.height))
+            area.addLine(to: CGPoint(x: px(xOf(0)), y: size.height))
             area.closeSubpath()
             context.fill(area, with: .color(palette.brand.opacity(0.12)))
             context.stroke(line, with: .color(palette.brand), style: StrokeStyle(lineWidth: 1.8, lineJoin: .round))
@@ -401,6 +399,7 @@ struct WeatherSunCurveView: View {
             let alt0 = slots[i0].altitude ?? 0
             let alt1 = slots[i1].altitude ?? alt0
             let alt = alt0 + (alt1 - alt0) * Double(f)
+            guard alt >= lo else { return }
             let nx = px(16 + CGFloat(t) / CGFloat(max(slots.count - 1, 1)) * (curveW - 32))
             let ny = py(yOf(alt))
             let below = alt < -0.833
@@ -556,15 +555,8 @@ struct WeatherTerminatorMapView: View {
         return "\(latText) \(lngText)"
     }
 
-    private var timezoneOffsetMinutes: Int {
-        guard let tzId = astro.timezone, let tz = TimeZone(identifier: tzId) else { return 0 }
-        return tz.secondsFromGMT(for: now) / 60
-    }
-
     private var localMinutes: Double {
-        let utc = Calendar.current.dateComponents([.hour, .minute, .second], from: now)
-        let mins = Double((utc.hour ?? 0) * 60 + (utc.minute ?? 0)) + Double(utc.second ?? 0) / 60 + Double(timezoneOffsetMinutes)
-        return (mins.truncatingRemainder(dividingBy: 1440) + 1440).truncatingRemainder(dividingBy: 1440)
+        WeatherTerminator.localMinutes(now, timezone: astro.timezone)
     }
 
     private var marks: [(key: String, time: String)] {
@@ -685,9 +677,6 @@ struct WeatherTerminatorMapView: View {
                     }
 
                     if !marks.isEmpty {
-                        Text("当地今日" + (astro.city.map { " · \($0)" } ?? ""))
-                            .font(.system(size: 11))
-                            .foregroundStyle(palette.textTertiary)
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text("下一阶段")
                                 .font(.system(size: 11))
@@ -698,11 +687,11 @@ struct WeatherTerminatorMapView: View {
                                 Text("\(WeatherTerminator.eventName(e.key)) \(e.time)")
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(palette.text)
-                                + Text(inText)
+                                + Text("  " + inText)
                                     .font(.system(size: 11))
                                     .foregroundColor(palette.textSecondary)
                             } else {
-                                Text("—").font(.system(size: 15, weight: .semibold)).foregroundStyle(palette.text)
+                                Text("今日时段已结束").font(.system(size: 12)).foregroundStyle(palette.textSecondary)
                             }
                         }
                         let shown = showAllTimes ? marks : Array(marks.prefix(9))
@@ -766,35 +755,43 @@ struct WeatherTerminatorMapView: View {
     @ViewBuilder
     private func moonPanel(code: String, palette: ThemePalette) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 13) {
-                WeatherMoonDisc(code: code, phase: astro.moonPhase, illumination: astro.moonIllumination)
-                    .frame(width: 64, height: 64)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(WeatherColors.moonName(code))
-                        .font(.system(size: 19, weight: .bold))
-                        .foregroundStyle(Color(hex: 0xFAF2DF))
-                    HStack(spacing: 12) {
-                        Text("月出 \(Text(WeatherFormat.hm(astro.moonrise).isEmpty ? "—" : WeatherFormat.hm(astro.moonrise)).bold())")
-                        Text("月落 \(Text(WeatherFormat.hm(astro.moonset).isEmpty ? "—" : WeatherFormat.hm(astro.moonset)).bold())")
-                        if let light = astro.moonIllumination {
-                            Text("照明度 \(Text("\(light)%").bold())")
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    WeatherMoonDisc(code: code, phase: astro.moonPhase, illumination: astro.moonIllumination)
+                        .frame(width: 56, height: 56)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(WeatherColors.moonName(code))
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundStyle(Color(hex: 0xFAF2DF))
+                            if let light = astro.moonIllumination {
+                                Text("照明度 \(light)%")
+                            }
+                        }
+                        HStack(spacing: 12) {
+                            Text("月出 \(WeatherFormat.hm(astro.moonrise).isEmpty ? "—" : WeatherFormat.hm(astro.moonrise))")
+                            Text("月落 \(WeatherFormat.hm(astro.moonset).isEmpty ? "—" : WeatherFormat.hm(astro.moonset))")
                         }
                     }
                     .font(.system(size: 12))
                     .foregroundStyle(Color(hex: 0xD3DAE2))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                 }
-                Spacer(minLength: 0)
                 let days = Array((astro.moonDays ?? []).prefix(5))
                 if !days.isEmpty {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 4) {
                         ForEach(days) { day in
                             VStack(spacing: 2) {
                                 WeatherMoonDisc(code: day.moonPhaseCode ?? "", phase: day.moonPhase, illumination: day.moonIllumination)
                                     .frame(width: 26, height: 26)
                                 Text(WeatherFormat.md(day.fxDate))
+                                    .lineLimit(1)
+                                    .fixedSize()
                                     .font(.system(size: 10))
                                     .foregroundStyle(Color(hex: 0xD3DAE2))
                             }
+                            .frame(maxWidth: .infinity)
                         }
                     }
                 }
@@ -836,30 +833,37 @@ struct WeatherTerminatorMapView: View {
         let h = size.height
         // 海洋底色
         context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(palette.cardSecondary))
-        // 晨昏色带:粗网格逐格求太阳高度(4° 一格)
-        let cols = 90
-        let rows = 36
-        let cellW = w / CGFloat(cols)
-        let cellH = h / CGFloat(rows)
-        let thresholds: [(String, Double)] = [
-            ("civil", -0.833), ("nautical", -6), ("astronomical", -12), ("night", -18),
+        let land = WeatherTerminator.land.applying(CGAffineTransform(scaleX: w / mapW, y: h / mapH))
+        context.fill(land, with: .color(palette.green.opacity(0.38)))
+        context.stroke(land, with: .color(palette.textSecondary.opacity(0.55)), lineWidth: 0.5)
+
+        // 由太阳高度反解每条纬线的夜侧经度范围，跨日期变更线时平移补齐。
+        let rad = Double.pi / 180
+        let center = ss.lng > 0 ? ss.lng - 180 : ss.lng + 180
+        let bands: [(String, Double, Double)] = [
+            ("civil", -0.833, 0.23), ("nautical", -6, 0.32),
+            ("astronomical", -12, 0.38), ("night", -18, 0.55),
         ]
-        for row in 0..<rows {
-            let latTop = 84.0 - Double(row) / Double(rows) * 144.0
-            let latBottom = 84.0 - Double(row + 1) / Double(rows) * 144.0
-            let lat = (latTop + latBottom) / 2
-            for col in 0..<cols {
-                let lng = -180 + (Double(col) + 0.5) / Double(cols) * 360
-                let alt = WeatherTerminator.altitude(lat: lat, lng: lng, subsolar: ss)
-                if alt > -0.833 { continue }
-                var stageKey = "night"
-                for (key, threshold) in thresholds {
-                    if alt > threshold { stageKey = key; break }
-                }
-                let color = WeatherColors.stageColor(stageKey, palette: palette, alpha: stageKey == "civil" ? 0.12 : stageKey == "nautical" ? 0.3 : stageKey == "astronomical" ? 0.48 : 0.66)
-                let rect = CGRect(x: CGFloat(col) * cellW, y: CGFloat(row) * cellH, width: cellW + 0.6, height: cellH + 0.6)
-                context.fill(Path(rect), with: .color(color))
+        context.clip(to: Path(CGRect(origin: .zero, size: size)))
+        for (stage, threshold, alpha) in bands {
+            var edge: [CGPoint] = []
+            for row in 0...288 {
+                let lat = (84 - Double(row) / 2) * rad
+                let ratio = (sin(lat) * sin(ss.lat * rad) - sin(threshold * rad)) / (cos(lat) * cos(ss.lat * rad))
+                let halfWidth = acos(min(1, max(-1, ratio))) / rad
+                edge.append(CGPoint(x: CGFloat(halfWidth) * w / 360, y: CGFloat(row) * h / 288))
             }
+            var shade = Path()
+            for shift in [-1, 0, 1] {
+                let x = CGFloat(center + 180) * w / 360 + CGFloat(shift) * w
+                guard x >= -w / 2 && x <= w * 1.5 else { continue }
+                shade.addLines(edge.map { CGPoint(x: x + $0.x, y: $0.y) })
+                for point in edge.reversed() {
+                    shade.addLine(to: CGPoint(x: x - point.x, y: point.y))
+                }
+                shade.closeSubpath()
+            }
+            context.fill(shade, with: .color(WeatherColors.stageColor(stage, palette: palette, alpha: alpha)))
         }
         // 经纬网
         let gridColor = palette.textTertiary.opacity(0.35)
@@ -896,6 +900,30 @@ struct WeatherSunCurveData {
 }
 
 enum WeatherTerminator {
+    static func localMinutes(_ date: Date, timezone: String?) -> Double {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timezone.flatMap { TimeZone(identifier: $0) } ?? .current
+        let parts = calendar.dateComponents([.hour, .minute, .second], from: date)
+        return Double((parts.hour ?? 0) * 60 + (parts.minute ?? 0)) + Double(parts.second ?? 0) / 60
+    }
+
+    // Natural Earth 公共领域轮廓，取自 Web world-land-path.js，720 × 288。
+    static let land: Path = {
+        var path = Path()
+        guard let url = Bundle.main.url(forResource: "world-land", withExtension: "txt"),
+              let raw = try? String(contentsOf: url, encoding: .utf8) else { return path }
+        for ring in raw.split(separator: "Z") {
+            for (index, pair) in ring.dropFirst().split(separator: "L").enumerated() {
+                let values = pair.split(separator: " ").compactMap { Double($0) }
+                guard values.count == 2 else { continue }
+                let point = CGPoint(x: values[0], y: values[1])
+                if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+            }
+            path.closeSubpath()
+        }
+        return path
+    }()
+
     static let lngMin = -180.0
     static let lngMax = 180.0
     static let latMin = -60.0

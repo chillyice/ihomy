@@ -364,7 +364,7 @@ struct WeatherView: View {
                         .foregroundStyle(palette.textSecondary)
                     Spacer()
                     HStack(spacing: 6) {
-                        segment([("24h", "24 小时"), ("72h", "72 小时")], selected: effRange == "24h" ? "24h" : "72h") { key in
+                        segment([("24h", "24H"), ("72h", "72H")], selected: effRange == "24h" ? "24h" : "72h") { key in
                             hourlyRange = key
                         }
                         segment([("chart", "折线"), ("cards", "卡片")], selected: hourlyView == "cards" ? "cards" : "chart") { key in
@@ -401,7 +401,7 @@ struct WeatherView: View {
                         switch key {
                         case "chart": Image(systemName: "chart.xyaxis.line")
                         case "cards": Image(systemName: "square.grid.2x2")
-                        default: Text(title)
+                        default: Text(title).fixedSize()
                         }
                     }
                     .font(.system(size: 12, weight: .medium))
@@ -734,30 +734,52 @@ struct WeatherView: View {
                         Button {
                             activeIndex = ix
                         } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    Text(ix.name ?? "")
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(palette.text)
-                                    Text(ix.category ?? "")
-                                        .font(.system(size: 11, weight: .medium))
-                                        .foregroundStyle(indexToneColor(ix.category, palette: palette))
-                                    Spacer(minLength: 0)
-                                }
-                                Text(ix.text ?? "")
-                                    .font(.system(size: 11))
-                                    .foregroundStyle(palette.textSecondary)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.leading)
+                            HStack(spacing: 6) {
+                                Image(systemName: indexSymbol(ix.name))
+                                    .font(.system(size: 14))
+                                    .foregroundStyle(palette.brand)
+                                    .frame(width: 18)
+                                    .accessibilityHidden(true)
+                                Text(ix.name ?? "")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(palette.text)
+                                Spacer(minLength: 0)
+                                Text(ix.category ?? "")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(indexToneColor(ix.category, palette: palette))
+                                    .layoutPriority(1)
                             }
-                            .padding(10)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .multilineTextAlignment(.leading)
+                            .padding(.horizontal, 8)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .background(palette.cardSecondary.opacity(0.5), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
+        }
+    }
+
+    private func indexSymbol(_ name: String?) -> String {
+        switch name {
+        case "运动指数": return "figure.run"
+        case "洗车指数": return "car"
+        case "穿衣指数": return "tshirt"
+        case "钓鱼指数": return "fish"
+        case "紫外线指数": return "sun.max"
+        case "旅游指数": return "suitcase"
+        case "过敏指数": return "leaf"
+        case "舒适度指数": return "face.smiling"
+        case "感冒指数": return "cross.case"
+        case "空气污染扩散条件指数": return "wind"
+        case "空调开启指数": return "fan"
+        case "太阳镜指数": return "sunglasses"
+        case "化妆指数": return "paintbrush"
+        case "晾晒指数": return "sun.haze"
+        case "交通指数": return "tram"
+        case "防晒指数": return "beach.umbrella"
+        default: return "gauge.medium"
         }
     }
 
