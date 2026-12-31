@@ -18,6 +18,7 @@
         <MorningScene
           v-if="!windowTheme || weather || previewing"
           :condition="sceneCondition"
+          :landscape-hour="now.getHours()"
           :night="sceneNight"
           :sun-scene="sunScene"
           :wind-scale="windScale"
@@ -29,8 +30,19 @@
 
         <div class="mo-body">
           <header class="mo-head">
-            <div v-if="cardOn('greeting')" class="mo-greeting">{{ greeting }}</div>
-            <div v-if="cardOn('greeting') && familyName" class="mo-family">{{ familyName }}</div>
+            <section v-if="cardOn('weather')" class="mo-block mo-weather" :class="sizeClass('weather')">
+              <template v-if="weather">
+                <div class="mo-reading">
+                  <i :class="'qi-' + weatherCode" aria-hidden="true"></i><span class="mo-temp">{{ tempText }}</span>
+                </div>
+                <div class="mo-weather-text">
+                  {{ weather.text || conditionText }}
+                  <span v-if="city" class="mo-city">· {{ city }}</span>
+                </div>
+                <div v-if="weatherSub" class="mo-weather-sub">{{ weatherSub }}</div>
+              </template>
+              <div v-else class="mo-weather-text">{{ $t('morning.weatherUnavailable') }}</div>
+            </section>
             <span v-if="previewing" class="mo-preview-tag">{{ $t('morning.previewTag', { scene: sceneText }) }}</span>
             <el-button class="mo-close" text circle :aria-label="$t('morning.close')" @click="close">
               <el-icon><Close /></el-icon>
@@ -39,21 +51,13 @@
 
           <main class="mo-main">
             <div class="mo-hero">
+              <div v-if="cardOn('greeting')">
+                <div class="mo-greeting">{{ greeting }}</div>
+                <div v-if="familyName" class="mo-family">{{ familyName }}</div>
+              </div>
               <section v-if="cardOn('date')" class="mo-block mo-clock" :class="sizeClass('date')">
                 <div class="mo-time">{{ clock.time }}</div>
                 <div class="mo-date">{{ clock.date }} · {{ clock.week }}</div>
-              </section>
-
-              <section v-if="cardOn('weather')" class="mo-block mo-weather" :class="sizeClass('weather')">
-                <template v-if="weather">
-                  <div class="mo-temp">{{ tempText }}</div>
-                  <div class="mo-weather-text">
-                    {{ weather.text || conditionText }}
-                    <span v-if="city" class="mo-city">· {{ city }}</span>
-                  </div>
-                  <div v-if="weatherSub" class="mo-weather-sub">{{ weatherSub }}</div>
-                </template>
-                <div v-else class="mo-weather-text">{{ $t('morning.weatherUnavailable') }}</div>
               </section>
             </div>
 
@@ -196,11 +200,25 @@ const sunScene = computed(() => (sunLight?.activeSunInfo?.value?.slots?.length ?
 const isNight = computed(() => sunScene.value?.isNight ?? (now.value.getHours() < 6 || now.value.getHours() >= 19))
 const familyName = computed(() => appStore.familyName)
 
+const weatherCode = computed(
+  () =>
+    weather.value?.iconCode ||
+    nowFull.value.icon ||
+    {
+      clear: isNight.value ? '150' : '100',
+      cloud: isNight.value ? '151' : '101',
+      overcast: '104',
+      rain: '305',
+      snow: '400',
+      fog: '501',
+      thunder: '302',
+    }[condition.value],
+)
 const conditionText = computed(() => t(MORNING_SCENE_LABELS[condition.value]))
 const sceneText = computed(() => t(MORNING_SCENE_LABELS[sceneCondition.value]))
 
 const tempText = computed(() => {
-  const n = Number(weather.value?.temp)
+  const n = Number(weather.value?.temp ?? nowFull.value.temp ?? NaN)
   return Number.isFinite(n) ? Math.round(n) + '°' : '—'
 })
 
@@ -481,7 +499,8 @@ onBeforeUnmount(() => {
   height: 100%;
   max-width: 1080px;
   margin: 0 auto;
-  padding: clamp(20px, 4vw, 40px) clamp(18px, 4vw, 40px) calc(clamp(20px, 4vw, 40px) + env(safe-area-inset-bottom, 0px));
+  padding: calc(clamp(20px, 4vw, 40px) + env(safe-area-inset-top, 0px)) clamp(18px, 4vw, 40px)
+    calc(clamp(20px, 4vw, 40px) + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -493,11 +512,12 @@ onBeforeUnmount(() => {
 .mo-head {
   position: relative;
   flex: 0 0 auto;
-  padding-right: 44px;
+  padding-right: 48px;
+  min-height: 44px;
 }
 .mo-greeting {
-  font-size: clamp(30px, 5.2vw, 54px);
-  font-weight: 300;
+  font-size: clamp(23px, 3.2vw, 34px);
+  font-weight: 500;
   line-height: 1.15;
   letter-spacing: 0.01em;
   text-shadow: 0 2px 18px rgba(8, 16, 32, 0.35);
@@ -508,14 +528,18 @@ onBeforeUnmount(() => {
   opacity: 0.78;
   letter-spacing: 0.08em;
 }
-.mo-close {
+.mo-head .mo-close {
+  width: 44px;
+  height: 44px;
+  background: #142f46;
   position: absolute;
   top: -6px;
   right: -6px;
-  color: rgba(255, 255, 255, 0.82);
+  color: white;
   font-size: 20px;
 }
-.mo-close:hover {
+.mo-head .mo-close:hover {
+  background: #214862;
   color: #fff;
 }
 /* 设置页预览场景时的角标:说明画面是挑的场景,天气数字仍是实况 */
@@ -532,20 +556,18 @@ onBeforeUnmount(() => {
 }
 
 .mo-main {
-  flex: 1 1 auto;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: clamp(16px, 3.5vh, 32px);
+  gap: clamp(14px, 2vh, 22px);
 }
 
 .mo-hero {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: flex-start;
+  flex-direction: column;
   flex-wrap: wrap;
-  gap: clamp(14px, 3vw, 40px);
+  gap: 10px;
 }
 .mo-block {
   min-width: 0;
@@ -557,41 +579,55 @@ onBeforeUnmount(() => {
 .mo-size-lg {
   --mo-scale: 1.25;
 }
+.mo-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
 .mo-time {
-  font-size: calc(clamp(58px, 12vw, 128px) * var(--mo-scale, 1));
-  font-weight: 200;
+  font-size: calc(clamp(23px, 3vw, 38px) * var(--mo-scale, 1));
+  font-weight: 500;
   line-height: 0.92;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 4px 26px rgba(8, 16, 32, 0.35);
 }
 .mo-date {
-  margin-top: 10px;
+  margin-top: 5px;
   font-size: calc(clamp(14px, 2vw, 19px) * var(--mo-scale, 1));
   opacity: 0.85;
 }
 .mo-weather {
-  text-align: right;
+  text-align: left;
+}
+.mo-reading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: calc(clamp(38px, 13vw, 74px) * var(--mo-scale, 1));
+  line-height: 1;
 }
 .mo-temp {
-  font-size: calc(clamp(40px, 7vw, 76px) * var(--mo-scale, 1));
-  font-weight: 300;
+  font-size: calc(clamp(48px, 17vw, 94px) * var(--mo-scale, 1));
+  font-weight: 500;
   line-height: 1;
   font-variant-numeric: tabular-nums;
   text-shadow: 0 4px 24px rgba(8, 16, 32, 0.3);
 }
 .mo-weather-text {
   margin-top: 8px;
-  font-size: calc(clamp(15px, 2vw, 20px) * var(--mo-scale, 1));
-  opacity: 0.92;
+  font-size: calc(clamp(23px, 3vw, 36px) * var(--mo-scale, 1));
+  font-weight: 600;
 }
 .mo-city {
-  opacity: 0.72;
+  font-size: 0.77em;
+  font-weight: 400;
 }
 .mo-weather-sub {
   margin-top: 6px;
-  font-size: calc(clamp(12.5px, 1.5vw, 15px) * var(--mo-scale, 1));
-  opacity: 0.72;
+  font-size: calc(clamp(15px, 1.5vw, 18px) * var(--mo-scale, 1));
+  opacity: 0.98;
 }
 
 /* 待办卡片:实色半透明底,长开页不用 backdrop-filter */
@@ -599,7 +635,7 @@ onBeforeUnmount(() => {
   flex: 0 1 auto;
   min-height: 0;
   border-radius: var(--radius);
-  background: rgba(10, 18, 32, 0.34);
+  background: rgba(10, 25, 45, 0.55);
   border: 1px solid rgba(255, 255, 255, 0.16);
   padding: 14px 16px;
   max-width: 720px;
@@ -608,7 +644,7 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
-  opacity: 0.72;
+  opacity: 0.98;
   margin-bottom: 4px;
 }
 .mo-list {
@@ -662,7 +698,7 @@ onBeforeUnmount(() => {
 .mo-empty {
   padding: 10px 0 4px;
   font-size: 14px;
-  opacity: 0.72;
+  opacity: 0.98;
 }
 .mo-more {
   margin-top: 8px;
@@ -708,6 +744,14 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
+@media (max-width: 360px) {
+  .mo-reading {
+    gap: 7px;
+  }
+  .mo-reading .mo-temp {
+    font-size: min(18vw, calc(17vw * var(--mo-scale, 1)));
+  }
+}
 @media (max-width: 640px) {
   .mo-hero {
     align-items: flex-start;
@@ -733,9 +777,7 @@ onBeforeUnmount(() => {
 .mo-window.mo-plain {
   color: var(--color-text);
 }
-.mo-window.mo-plain .mo-close {
-  color: var(--color-text);
-}
+
 .mo-window .mo-next {
   display: block;
   color: var(--color-text-secondary);
@@ -808,7 +850,7 @@ onBeforeUnmount(() => {
     align-self: start;
   }
   .mo-window .mo-time {
-    font-size: calc(clamp(38px, 7vw, 94px) * var(--mo-scale, 1));
+    font-size: calc(clamp(22px, 3vw, 34px) * var(--mo-scale, 1));
   }
 }
 @media (max-height: 490px) and (orientation: landscape) {

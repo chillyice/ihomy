@@ -232,13 +232,13 @@ internal fun MorningSurface(
     val palette = LocalPalette.current
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            MorningBackdrop(scene, night, prefs.animation && LocalWindowInfo.current.isWindowFocused, weather?.nowFull?.windScale?.toDoubleOrNull() ?: 0.0)
+            MorningBackdrop(scene, night, now.hour, prefs.animation && LocalWindowInfo.current.isWindowFocused, weather?.nowFull?.windScale?.toDoubleOrNull() ?: 0.0)
             BoxWithConstraints(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentAlignment = Alignment.Center) {
                 val width = maxWidth.value
                 val compact = width <= 640f
                 val padX = (width * .04f).coerceIn(18f, 40f).dp
                 val padY = (width * .04f).coerceIn(20f, 40f).dp
-                val gap = (maxHeight.value * .035f).coerceIn(16f, 32f).dp
+                val gap = (maxHeight.value * .018f).coerceIn(12f, 20f).dp
                 val listHeight = minOf(maxHeight * .33f, 300.dp)
                 Column(
                     Modifier.widthIn(max = 1080.dp).fillMaxSize().padding(horizontal = padX, vertical = padY),
@@ -246,50 +246,39 @@ internal fun MorningSurface(
                 ) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
                         Column(Modifier.weight(1f)) {
-                            if (showGreeting) {
-                                val size = (width * .052f).coerceIn(30f, 54f)
-                                Text(
-                                    text = if (name.isBlank()) greeting else "$greeting,$name",
-                                    color = Color.White, fontWeight = FontWeight.Light,
-                                    fontSize = size.sp, lineHeight = (size * 1.15f).sp,
-                                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                )
-                                if (familyName.isNotBlank()) {
-                                    Spacer(Modifier.height(8.dp))
-                                    Text(familyName, color = Color.White.copy(alpha = .8f), fontSize = (width * .016f).coerceIn(13f, 16f).sp, letterSpacing = 1.sp, maxLines = 1)
-                                }
-                            }
+                            if (showWeather) MorningWeather(weather, width, prefs.scale("weather"), morningScene(weather), night)
                             if (sceneCondition != "live" || scenePeriod != "live") {
                                 Text("场景预览", color = Color.White.copy(alpha = .8f), fontSize = 12.sp)
                             }
                         }
                         Box(
-                            Modifier.size(40.dp).semantics { contentDescription = "关闭早安页" }
+                            Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF142F46)).semantics { contentDescription = "关闭早安页" }
                                 .clickable(role = Role.Button, onClick = onDismiss),
                             contentAlignment = Alignment.Center,
                         ) { Text("×", color = Color.White.copy(alpha = .9f), fontSize = 24.sp) }
                     }
                     Column(
                         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
+                        verticalArrangement = Arrangement.spacedBy(gap),
                     ) {
-                        if (showClock || showWeather) {
-                            if (compact) {
-                                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    if (showClock) MorningClock(now, width, prefs.scale("date"))
-                                    if (showWeather) MorningWeather(weather, width, prefs.scale("weather"), true)
-                                }
-                            } else {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Bottom) {
-                                    if (showClock) MorningClock(now, width, prefs.scale("date"))
-                                    if (showWeather) MorningWeather(weather, width, prefs.scale("weather"), !showClock)
-                                }
+                        if (showGreeting) {
+                            val size = (width * .042f).coerceIn(23f, 34f)
+                            Text(
+                                text = if (name.isBlank()) greeting else "$greeting,$name",
+                                color = Color.White, fontWeight = FontWeight.Medium,
+                                fontSize = size.sp, lineHeight = (size * 1.15f).sp,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                            if (familyName.isNotBlank()) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(familyName, color = Color.White.copy(alpha = .8f), fontSize = (width * .016f).coerceIn(13f, 16f).sp, letterSpacing = 1.sp, maxLines = 1)
                             }
                         }
+                        if (showClock) MorningClock(now, width, prefs.scale("date"))
                         if (showTodo) {
                             val shape = RoundedCornerShape(10.dp)
                             Column(
-                                Modifier.widthIn(max = 720.dp).fillMaxWidth().clip(shape).background(Color(0x570A1220))
+                                Modifier.widthIn(max = 720.dp).fillMaxWidth().clip(shape).background(Color(0x990A2033))
                                     .border(1.dp, Color.White.copy(alpha = .16f), shape).padding(horizontal = 16.dp, vertical = 14.dp),
                             ) {
                                 Text("今日待办", color = Color.White.copy(alpha = .72f), fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp, letterSpacing = 1.sp)
@@ -336,12 +325,12 @@ internal fun MorningSurface(
 
 @Composable
 private fun MorningClock(now: LocalDateTime, width: Float, scale: Float) {
-    val clockSize = (width * .12f).coerceIn(58f, 128f) * scale
+    val clockSize = (width * .054f).coerceIn(23f, 38f) * scale
     Column {
         Text(
             text = now.format(DateTimeFormatter.ofPattern("HH:mm")),
             color = Color.White,
-            fontWeight = FontWeight.ExtraLight,
+            fontWeight = FontWeight.Medium,
             fontSize = clockSize.sp,
             lineHeight = clockSize.sp,
         )
@@ -354,7 +343,7 @@ private fun MorningClock(now: LocalDateTime, width: Float, scale: Float) {
 }
 
 @Composable
-private fun MorningWeather(detail: WeatherDetail?, width: Float, scale: Float, left: Boolean) {
+private fun MorningWeather(detail: WeatherDetail?, width: Float, scale: Float, scene: String, night: Boolean) {
     val now = detail?.now
     val full = detail?.nowFull
     val temp = now?.temp ?: full?.temp?.roundToInt()
@@ -363,16 +352,30 @@ private fun MorningWeather(detail: WeatherDetail?, width: Float, scale: Float, l
         full?.feelsLike?.let { add("体感 ${it.roundToInt()}°") }
         full?.humidity?.let { add("湿度 $it%") }
     }
-    val size = (width * .07f).coerceIn(40f, 76f) * scale
-    Column(horizontalAlignment = if (left) Alignment.Start else Alignment.End) {
-        Text(
-            text = temp?.let { "$it°" } ?: "—",
-            color = Color.White, fontWeight = FontWeight.Light, fontSize = size.sp, lineHeight = size.sp,
-        )
-        val description = listOfNotNull(now?.text ?: full?.text, now?.city).filter { it.isNotBlank() }.joinToString(" · ")
-        Text(description.ifBlank { "暂无天气数据" }, color = Color.White.copy(alpha = .9f), fontSize = ((width * .02f).coerceIn(15f, 20f) * scale).sp)
+    val size = (width * .17f).coerceIn(48f, 88f) * scale.coerceIn(.8f, 1.1f)
+    val code = when (scene) {
+        "cloud" -> if (night) "151" else "101"
+        "overcast" -> "104"
+        "rain" -> "305"
+        "snow" -> "400"
+        "fog" -> "501"
+        "thunder" -> "302"
+        else -> if (night) "150" else "100"
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (detail != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                WeatherGlyph(now?.iconCode ?: full?.icon ?: code, sizeSp = (size * .75f).roundToInt(), color = Color.White)
+                Text(temp?.let { "$it°" } ?: "—", color = Color.White, fontWeight = FontWeight.Medium,
+                    fontSize = size.sp, lineHeight = size.sp, maxLines = 1)
+            }
+            val description = listOfNotNull(now?.text ?: full?.text, now?.city).filter { it.isNotBlank() }
+            Text(description.joinToString(" · "), color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = (23f * scale).sp)
+        } else {
+            Text("暂无天气数据", color = Color.White, fontSize = 18.sp)
+        }
         if (secondary.isNotEmpty()) {
-            Text(secondary.joinToString(" · "), color = Color.White.copy(alpha = .75f), fontSize = ((width * .015f).coerceIn(12.5f, 15f) * scale).sp)
+            Text(secondary.joinToString(" · "), color = Color.White, fontSize = (15f * scale).sp)
         }
     }
 }

@@ -27,10 +27,23 @@
       </div>
     </div>
 
+    <template v-if="landscapeHour != null">
+      <div class="ms-tint" :style="{ '--sky': skyTint }"></div>
+      <div
+        class="ms-land ms-distance"
+        :class="{ 'ms-city': distant === skyline }"
+        :style="{ backgroundImage: 'url(' + JSON.stringify(distant) + ')' }"
+      ></div>
+      <picture
+        ><source media="(min-aspect-ratio: 1/1)" :srcset="near === park ? parkWide : sillWide" />
+        <img class="ms-land" :src="near" alt=""
+      /></picture>
+    </template>
     <div v-if="particles.length" :key="'particles-' + sceneKey" class="ms-motion" :style="particleFlow">
       <span v-for="(style, i) in particles" :key="i" class="ms-particle" :class="'ms-' + motion" :style="style"></span>
     </div>
-    <div class="ms-scrim"></div>
+    <div v-if="landscapeHour == null" class="ms-scrim"></div>
+    <div v-else class="ms-morning-shade"></div>
   </div>
 </template>
 
@@ -38,12 +51,28 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { MORNING_SCENES } from '@/utils/morning'
 import { getSunScene } from '@/utils/windowLight'
+import parkWide from '@/assets/morning/park-wide.svg'
+import sillWide from '@/assets/morning/sill-wide.svg'
+import ridges from '@/assets/morning/ridges.svg'
+import skyline from '@/assets/morning/skyline.svg'
+import park from '@/assets/morning/park.svg'
+import sill from '@/assets/morning/sill.svg'
 import lightning from '@/assets/morning/lightning.webp'
 import { pickMorningBackdrop } from './backdrops'
 import { morningWindVector } from './cloudMotion'
 import RandomClouds from './RandomClouds.vue'
 
+const distant = Math.random() < 0.5 ? ridges : skyline
+const near = Math.random() < 0.5 ? park : sill
+const skyTint = computed(() => {
+  const hour = props.landscapeHour
+  if (props.night) return '#11203eb4'
+  if (hour < 8) return '#ed9b7689'
+  if (hour < 12) return '#4ca8e045'
+  return hour < 17 ? '#3876c539' : '#e4815699'
+})
 const props = defineProps({
+  landscapeHour: { type: Number, default: null },
   condition: { type: String, default: 'clear' },
   night: { type: Boolean, default: false },
   sunScene: { type: Object, default: null },
@@ -444,5 +473,45 @@ watch(
     animation: none;
     transition: none;
   }
+}
+.ms-land,
+.ms-tint,
+.ms-morning-shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.ms-land {
+  top: auto;
+  height: 43%;
+}
+.ms-tint {
+  --sky: #4ca8e045;
+  background: linear-gradient(transparent 20%, var(--sky) 61%, #93b7cd 78%);
+}
+.ms-cond-snow .ms-tint,
+.ms-cond-rain .ms-tint,
+.ms-cond-fog .ms-tint,
+.ms-cond-thunder .ms-tint {
+  background: linear-gradient(transparent 25%, #7493ab66 54%, #91aabb 76%);
+}
+.ms-night .ms-tint {
+  background: linear-gradient(transparent 20%, #11203e99 55%, #263d5a 77%);
+}
+.ms-distance {
+  background-size: 100% 100%;
+}
+@media (min-aspect-ratio: 1/1) {
+  .ms-city {
+    background-size: auto 100%;
+    background-repeat: repeat-x;
+  }
+}
+.ms-morning-shade {
+  background: linear-gradient(#092137ae, #09213786 43%, transparent 71%, #081627b2);
+}
+.ms-night .ms-morning-shade {
+  background: linear-gradient(#09192caf, #14224466 71%, #081627bc);
 }
 </style>

@@ -9,7 +9,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,16 +48,20 @@ internal fun sceneAsset(scene: String, night: Boolean, alternate: Boolean = fals
 }
 
 @Composable
-internal fun MorningBackdrop(scene: String, night: Boolean, animate: Boolean, wind: Double) {
+internal fun MorningBackdrop(scene: String, night: Boolean, hour: Int, animate: Boolean, wind: Double) {
     val alternate = remember(scene, night) { Random.nextBoolean() }
     var failed by remember(scene, night) { mutableStateOf(false) }
     val bright = !night && (scene == "clear" || scene == "cloud")
-    val shade = when {
-        night -> listOf(Color(0x26050A16), Color(0x21050A16), Color(0x73050A16))
-        bright -> listOf(Color(0x590B1724), Color(0x610B1724), Color(0x9108101C))
-        else -> listOf(Color(0x820B1724), Color(0x780B1724), Color(0xAB08101C))
+    val distant = remember { if (Random.nextBoolean()) "skyline" else "ridges" }
+    val near = remember { if (Random.nextBoolean()) "park" else "sill" }
+    val sky = when {
+        night -> Color(0xB411203E)
+        hour < 8 -> Color(0x89ED9B76)
+        hour < 12 -> Color(0x454CA8E0)
+        hour < 17 -> Color(0x393876C5)
+        else -> Color(0x99E48156)
     }
-    Box(Modifier.fillMaxSize().background(if (night) Color(0xFF101B2D) else Color(0xFF3E7395))) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(if (night) Color(0xFF101B2D) else Color(0xFF3E7395))) {
         AsyncImage(
             model = sceneAsset(scene, night, alternate && !failed),
             contentDescription = null,
@@ -60,8 +69,33 @@ internal fun MorningBackdrop(scene: String, night: Boolean, animate: Boolean, wi
             modifier = Modifier.fillMaxSize(),
             onError = { failed = true },
         )
+        val horizon = if (night) Color(0xFF263D5A) else Color(0xFF93B7CD)
+        val tint = if (!night && scene in setOf("snow", "rain", "fog", "thunder")) Color(0x667493AB) else sky
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            .2f to Color.Transparent, .61f to tint, .78f to horizon,
+        )))
+        val wide = maxWidth >= maxHeight
+        val layers = Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.43f)
+        Row(layers) {
+            val count = if (wide && distant == "skyline") 3 else 1
+            repeat(count) {
+                AsyncImage(
+                    model = "file:///android_asset/$distant.svg",
+                    contentDescription = null, contentScale = ContentScale.FillBounds,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        }
+        val foreground = if (wide) "$near-wide" else near
+        AsyncImage(
+            model = "file:///android_asset/$foreground.svg",
+            contentDescription = null, contentScale = ContentScale.FillBounds, modifier = layers,
+        )
         if (animate) SceneMotion(scene, bright, wind)
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to shade[0], 0.55f to shade[1], 1f to shade[2])))
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(
+            0f to Color(0xAE092137), .43f to Color(0x86092137),
+            .71f to if (night) Color(0x66142244) else Color.Transparent, 1f to Color(0xB2081627),
+        )))
     }
 }
 
