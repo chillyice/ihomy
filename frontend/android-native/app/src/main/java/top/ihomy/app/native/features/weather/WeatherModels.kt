@@ -206,6 +206,14 @@ data class SunInfo(
     val moonDays: List<SolarMoonDay> = emptyList(),
     val slots: List<SolarSlot> = emptyList(),
     val timeline: List<SolarSlot> = emptyList(),
+    val twilightEvents: List<SolarEvent>? = null,
+)
+
+@Serializable
+data class SolarEvent(
+    val key: String,
+    val time: String,
+    val epochMillis: Long,
 )
 
 @Serializable
@@ -632,14 +640,21 @@ internal fun parseHm(value: String?): Int? {
     return m.groupValues[1].toInt() * 60 + m.groupValues[2].toInt()
 }
 
-internal data class TwilightEvent(val key: String, val time: String, val minutes: Int)
+internal data class TwilightEvent(val key: String, val time: String, val remaining: Int, val tomorrow: Boolean = false)
 
-internal fun nextTwilightEvent(astro: SunInfo?, nowMinutes: Int): TwilightEvent? {
+internal fun nextTwilightEvent(astro: SunInfo?, nowMinutes: Int, now: Long): TwilightEvent? {
     if (astro == null) return null
+    astro.twilightEvents?.let { events ->
+        val event = events.firstOrNull { it.epochMillis > now } ?: return null
+        val midnight = astro.nextMidnight?.epochMillis
+        val tomorrow = midnight != null && now < midnight && event.epochMillis >= midnight
+        val remaining = (event.epochMillis / 60_000L - now / 60_000L).toInt()
+        return TwilightEvent(event.key, event.time, remaining, tomorrow)
+    }
     for (key in TWILIGHT_KEYS) {
         val time = astroTimeOf(astro, key)
         val minutes = parseHm(time) ?: continue
-        if (minutes > nowMinutes) return TwilightEvent(key, time, minutes)
+        if (minutes > nowMinutes) return TwilightEvent(key, time, minutes - nowMinutes)
     }
     return null
 }

@@ -35,4 +35,23 @@ class SunServiceTest {
         assertThat(springSlots).hasSize(276);
         assertThat(springSlots.get(24).get("time")).isEqualTo("03:00");
     }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void tomorrowUsesItsOwnLocalDateAndOffset() {
+        String[] family = { "40.71", "-74.0", "纽约" };
+        for (var date : List.of(LocalDate.of(2026, 12, 31), LocalDate.of(2026, 3, 7), LocalDate.of(2026, 10, 31))) {
+            var day = service.getSunInfo(null, date, family);
+            var events = (List<SunService.TwilightEvent>) day.get("twilightEvents");
+            assertThat(events).hasSize(18).isSortedAccordingTo(java.util.Comparator.comparingLong(SunService.TwilightEvent::epochMillis));
+            var first = events.get(9);
+            var tomorrow = date.plusDays(1);
+            var next = service.getSunInfo(null, tomorrow, family);
+            assertThat(first.key()).isEqualTo("astronomicalDawn");
+            assertThat(first.time()).isEqualTo(next.get(first.key()));
+            var local = java.time.Instant.ofEpochMilli(first.epochMillis()).atZone(java.time.ZoneId.of("America/New_York"));
+            assertThat(local.toLocalDate()).isEqualTo(tomorrow);
+            assertThat(local.toLocalTime().toString()).isEqualTo(first.time());
+        }
+    }
 }

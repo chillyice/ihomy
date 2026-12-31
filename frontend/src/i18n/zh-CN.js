@@ -10507,6 +10507,7 @@ export default {
       azimuth: '方位',
       nextStage: '下一阶段',
       nowAt: '此刻',
+      tomorrow: '明天',
       eventsEnded: '今日时段已结束',
       todayCurve: '今日太阳高度',
       afterHm: '{h} 小时 {m} 分后',

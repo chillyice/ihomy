@@ -78,16 +78,24 @@ export function parseHm(s) {
   return Number(m[1]) * 60 + Number(m[2])
 }
 
-/**
- * 当前时刻之后最近的晨昏/日月事件,返回 {key, time, minutes};当日无后续事件返回 null。
- * astroTimes 即 /public/sun-info 的 9 个时刻(空串表示当日不发生,直接跳过)。
- */
-export function nextTwilightEvent(astroTimes, nowMinutes) {
+/** 新日表按绝对时间跨日倒计时，老日表仍可查当天。 */
+export function nextTwilightEvent(astroTimes, nowMinutes, nowMillis) {
   if (!astroTimes) return null
+  if (Array.isArray(astroTimes.twilightEvents) && Number.isFinite(nowMillis)) {
+    const event = astroTimes.twilightEvents.find((e) => e.epochMillis > nowMillis)
+    if (!event) return null
+    const midnight = astroTimes.nextMidnight?.epochMillis
+    return {
+      key: event.key,
+      time: event.time,
+      tomorrow: nowMillis < midnight && event.epochMillis >= midnight,
+      remaining: Math.floor(event.epochMillis / 60000) - Math.floor(nowMillis / 60000),
+    }
+  }
   for (const key of TWILIGHT_KEYS) {
     const minutes = parseHm(astroTimes[key])
     if (minutes != null && minutes > nowMinutes) {
-      return { key, time: astroTimes[key], minutes }
+      return { key, time: astroTimes[key], minutes, remaining: minutes - nowMinutes }
     }
   }
   return null

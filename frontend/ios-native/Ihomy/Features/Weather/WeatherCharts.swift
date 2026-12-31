@@ -566,11 +566,15 @@ struct WeatherTerminatorMapView: View {
         }
     }
 
-    private var nextEvent: (key: String, time: String, minutes: Int)? {
+    private var nextEvent: (key: String, time: String, remaining: Int, tomorrow: Bool)? {
+        if let events = astro.twilightEvents {
+            return WeatherTerminator.upcoming(events, midnight: astro.nextMidnight?.epochMillis, now: now)
+        }
+        let minutes = Int(localMinutes)
         for key in eventKeys {
             let time = WeatherTerminator.eventTime(key, astro: astro)
-            guard let m = WeatherTerminator.parseMinutes(time), Double(m) > localMinutes else { continue }
-            return (key, time, m)
+            guard let m = WeatherTerminator.parseMinutes(time), m > minutes else { continue }
+            return (key, time, m - minutes, false)
         }
         return nil
     }
@@ -676,15 +680,15 @@ struct WeatherTerminatorMapView: View {
                         }
                     }
 
-                    if !marks.isEmpty {
+                    if !marks.isEmpty || nextEvent != nil {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text("下一阶段")
                                 .font(.system(size: 11))
                                 .foregroundStyle(palette.textSecondary)
                             if let e = nextEvent {
-                                let diff = e.minutes - Int(localMinutes)
+                                let diff = e.remaining
                                 let inText = diff >= 60 ? "\(diff / 60) 小时 \(diff % 60) 分后" : "\(max(diff, 0)) 分后"
-                                Text("\(WeatherTerminator.eventName(e.key)) \(e.time)")
+                                Text("\(e.tomorrow ? "明天 " : "")\(WeatherTerminator.eventName(e.key)) \(e.time)")
                                     .font(.system(size: 15, weight: .semibold))
                                     .foregroundStyle(palette.text)
                                 + Text("  " + inText)
@@ -729,7 +733,8 @@ struct WeatherTerminatorMapView: View {
         }
         .task {
             while !Task.isCancelled {
-                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                let delay = 60 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
                 if Task.isCancelled { break }
                 now = Date()
             }
@@ -900,6 +905,15 @@ struct WeatherSunCurveData {
 }
 
 enum WeatherTerminator {
+    static func upcoming(_ events: [WeatherSolarEvent], midnight: Double?, now: Date)
+        -> (key: String, time: String, remaining: Int, tomorrow: Bool)? {
+        let ms = now.timeIntervalSince1970 * 1000
+        guard let event = events.first(where: { $0.epochMillis > ms }) else { return nil }
+        let tomorrow = midnight.map { ms < $0 && event.epochMillis >= $0 } ?? false
+        let remaining = Int(event.epochMillis / 60000) - Int(ms / 60000)
+        return (event.key, event.time, remaining, tomorrow)
+    }
+
     static func localMinutes(_ date: Date, timezone: String?) -> Double {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timezone.flatMap { TimeZone(identifier: $0) } ?? .current

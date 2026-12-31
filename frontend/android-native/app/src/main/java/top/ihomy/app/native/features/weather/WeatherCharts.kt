@@ -1139,9 +1139,9 @@ internal fun WeatherTerminatorMap(
     }
 
     val nowMin = localNowMinutes(astro.timezone, now)
-    val nextEvent = nextTwilightEvent(astro, nowMin)
+    val nextEvent = nextTwilightEvent(astro, nowMin, now)
     val nextInText = nextEvent?.let { e ->
-        val d = e.minutes - nowMin
+        val d = e.remaining
         if (d >= 60) "${d / 60} 小时 ${d % 60} 分后" else "${d} 分后"
     }.orEmpty()
     val marks = TWILIGHT_KEYS.mapNotNull { key ->
@@ -1318,13 +1318,13 @@ internal fun WeatherTerminatorMap(
                 }
             }
 
-            if (marks.isNotEmpty()) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            if (marks.isNotEmpty() || nextEvent != null) {
+                FlowRow(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                     Text(text = "下一阶段", color = palette.text2, fontSize = 11.sp)
                     Spacer(Modifier.width(10.dp))
                     if (nextEvent != null) {
                         Text(
-                            text = "${twilightLabel(nextEvent.key)} ${nextEvent.time}",
+                            text = (if (nextEvent.tomorrow) "明天 " else "") + "${twilightLabel(nextEvent.key)} ${nextEvent.time}",
                             color = palette.text,
                             fontSize = 15.sp,
                             fontWeight = FontWeight.SemiBold,

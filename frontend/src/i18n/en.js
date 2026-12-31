@@ -10660,6 +10660,7 @@ export default {
       azimuth: 'Azimuth',
       nextStage: 'Next stage',
       nowAt: 'Now',
+      tomorrow: 'Tomorrow',
       eventsEnded: 'No more events today',
       todayCurve: "Today's sun altitude",
       afterHm: 'in {h}h {m}m',

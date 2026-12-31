@@ -126,6 +126,22 @@ describe('当日下一个晨昏事件', () => {
     expect(nextTwilightEvent(times, 4 * 60 + 46).time).toBe('05:16')
   })
 
+  it('跨年午夜移除明天标记，事件到点后切换到下一项', () => {
+    const midnight = Date.parse('2027-01-01T00:00:00+08:00')
+    const day = {
+      ...times,
+      nextMidnight: { epochMillis: midnight },
+      twilightEvents: [
+        { key: 'astronomicalDawn', time: '05:51', epochMillis: midnight + 351 * 60000 },
+        { key: 'nauticalDawn', time: '06:22', epochMillis: midnight + 382 * 60000 },
+      ],
+    }
+    expect(nextTwilightEvent(day, 1439, midnight - 1)).toMatchObject({ tomorrow: true, remaining: 352, time: '05:51' })
+    expect(nextTwilightEvent(day, 0, midnight)).toMatchObject({ tomorrow: false, remaining: 351 })
+    expect(nextTwilightEvent(day, 351, midnight + 351 * 60000)).toMatchObject({ key: 'nauticalDawn', remaining: 31 })
+    expect(nextTwilightEvent({ ...day, twilightEvents: [] }, 0, midnight)).toBeNull()
+  })
+
   it('当日无后续事件返回 null(夜间末尾/极昼),空串事件被跳过', () => {
     expect(nextTwilightEvent(times, 23 * 60)).toBeNull()
     // 极昼:日出日落与太阳正午当日都不发生 → 剩下的晨昏始末仍照常返回

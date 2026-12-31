@@ -44,12 +44,15 @@
         </div>
 
         <!-- 当地今日:9 个时刻 / 下一阶段 / 高度曲线 / 月亮 —— 与晨昏地图同源的一份 sun-info -->
-        <template v-if="twilightMarks.length">
+        <template v-if="twilightMarks.length || nextEvent">
           <div class="wtm-next">
             <span class="wtm-l">{{ $t('weatherPage.map.nextStage') }}</span>
             <span class="wtm-v">
               <template v-if="nextEvent">
-                {{ $t('weatherPage.' + nextEvent.key) }} {{ nextEvent.time }}<em>{{ nextInText }}</em>
+                <span
+                  >{{ nextEvent.tomorrow ? $t('weatherPage.map.tomorrow') + ' ' : '' }}{{ $t('weatherPage.' + nextEvent.key) }}
+                  {{ nextEvent.time }}</span
+                ><em>{{ nextInText }}</em>
               </template>
               <template v-else>{{ $t('weatherPage.map.eventsEnded') }}</template>
             </span>
@@ -218,11 +221,11 @@ const twilightMarks = computed(() => TWILIGHT_KEYS.map((key) => ({ key, time: pr
 // (computed 内不直接读 Date.now / new Date,否则长开后不会重算)
 const currentTime = ref(Date.now())
 const nowMin = computed(() => solarClock(props.astro?.timezone, new Date(currentTime.value)).minutes)
-const nextEvent = computed(() => nextTwilightEvent(props.astro, nowMin.value))
+const nextEvent = computed(() => nextTwilightEvent(props.astro, nowMin.value, currentTime.value))
 const nextInText = computed(() => {
   const e = nextEvent.value
   if (!e) return ''
-  const d = e.minutes - nowMin.value
+  const d = e.remaining
   return d >= 60 ? t('weatherPage.map.afterHm', { h: Math.floor(d / 60), m: d % 60 }) : t('weatherPage.map.afterM', { m: d })
 })
 
@@ -421,14 +424,15 @@ onMounted(() => {
   ro = new ResizeObserver(() => draw())
   if (canvasEl.value) ro.observe(canvasEl.value)
   document.addEventListener('visibilitychange', onVisible)
-  timer = setInterval(() => {
-    if (document.hidden) return
-    syncClock()
-  }, 60000)
+  const tick = () => {
+    if (!document.hidden) syncClock()
+    timer = setTimeout(tick, 60000 - (Date.now() % 60000))
+  }
+  timer = setTimeout(tick, 60000 - (Date.now() % 60000))
 })
 
 onBeforeUnmount(() => {
-  clearInterval(timer)
+  clearTimeout(timer)
   document.removeEventListener('visibilitychange', onVisible)
   ro?.disconnect()
 })
@@ -587,6 +591,14 @@ watch(
   display: flex;
   align-items: baseline;
   gap: 10px;
+}
+.wtm-next .wtm-l {
+  flex: none;
+}
+.wtm-next .wtm-v {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
 }
 .wtm-next .wtm-v em {
   font-style: normal;

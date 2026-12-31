@@ -236,7 +236,14 @@ struct WeatherMoonDay: Decodable, Identifiable {
     var id: String { fxDate ?? moonPhaseCode ?? UUID().uuidString }
 }
 
+struct WeatherSolarEvent: Decodable {
+    let key: String
+    let time: String
+    let epochMillis: Double
+}
+
 struct WeatherSunInfo: Decodable {
+    var twilightEvents: [WeatherSolarEvent]?
     var date: String?
     var timezone: String?
     var city: String?

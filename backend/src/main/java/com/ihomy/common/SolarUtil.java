@@ -106,8 +106,19 @@ public class SolarUtil {
      */
     public static Map<String, String> astroTimes(double lat, double lng, LocalDate date, ZoneId tz) {
         Instant dayStart = date.atStartOfDay(tz).toInstant();
-        ToDoubleFunction<Instant> sunAlt = t -> sunAltitudeAt(lat, lng, t);
+        Map<String, String> m = solarTimes(lat, lng, date, tz);
         ToDoubleFunction<Instant> moonAlt = t -> moonAltitudeAt(lat, lng, t);
+        m.put("moonrise", hm(crossing(moonAlt, dayStart, tz, MOON_H0, true)));
+        m.put("moonset", hm(crossing(moonAlt, dayStart, tz, MOON_H0, false)));
+        m.put("moonTransit", hm(extremum(moonAlt, dayStart, tz, true)));
+        m.put("moonUnderfoot", hm(extremum(moonAlt, dayStart, tz, false)));
+        return m;
+    }
+
+    /** 仅计算日出、日落、正午子夜与晨昏，供次日预告复用。 */
+    public static Map<String, String> solarTimes(double lat, double lng, LocalDate date, ZoneId tz) {
+        Instant dayStart = date.atStartOfDay(tz).toInstant();
+        ToDoubleFunction<Instant> sunAlt = t -> sunAltitudeAt(lat, lng, t);
 
         double sunrise = crossing(sunAlt, dayStart, tz, SUN_H0_DAY, true);
         double sunset = crossing(sunAlt, dayStart, tz, SUN_H0_DAY, false);
@@ -124,10 +135,6 @@ public class SolarUtil {
         m.put("nauticalDusk", hm(crossing(sunAlt, dayStart, tz, SUN_H0_NAUTICAL, false)));
         m.put("astronomicalDawn", hm(crossing(sunAlt, dayStart, tz, SUN_H0_ASTRONOMICAL, true)));
         m.put("astronomicalDusk", hm(crossing(sunAlt, dayStart, tz, SUN_H0_ASTRONOMICAL, false)));
-        m.put("moonrise", hm(crossing(moonAlt, dayStart, tz, MOON_H0, true)));
-        m.put("moonset", hm(crossing(moonAlt, dayStart, tz, MOON_H0, false)));
-        m.put("moonTransit", hm(extremum(moonAlt, dayStart, tz, true)));
-        m.put("moonUnderfoot", hm(extremum(moonAlt, dayStart, tz, false)));
         return m;
     }
 

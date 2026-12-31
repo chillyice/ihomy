@@ -3,6 +3,17 @@ import XCTest
 @testable import Ihomy
 
 final class WeatherAndTreeParityTests: XCTestCase {
+    func testTwilightAtMidnight() {
+        let events = [WeatherSolarEvent(key: "civilDawn", time: "05:00", epochMillis: 18_600_000)]
+        let before = WeatherTerminator.upcoming(events, midnight: 600_000, now: Date(timeIntervalSince1970: 599))
+        XCTAssertEqual(before?.tomorrow, true)
+        XCTAssertEqual(before?.remaining, 301)
+        let after = WeatherTerminator.upcoming(events, midnight: 600_000, now: Date(timeIntervalSince1970: 600))
+        XCTAssertEqual(after?.tomorrow, false)
+        XCTAssertEqual(after?.remaining, 300)
+        XCTAssertNil(WeatherTerminator.upcoming(events, midnight: 600_000, now: Date(timeIntervalSince1970: 18600)))
+    }
+
     func testWeatherCityClockAndLand() throws {
         let date = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-31T06:28:00Z"))
         XCTAssertEqual(WeatherTerminator.localMinutes(date, timezone: "Asia/Shanghai"), 868)

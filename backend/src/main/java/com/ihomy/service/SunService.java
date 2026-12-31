@@ -61,7 +61,15 @@ public class SunService {
         data.put("current", SolarUtil.sunPosition(lat, lng, now));
 
         // 日月与晨昏时刻(纯天文计算,不经任何天气 API):日出日落/太阳正午子夜 + 民用航海天文三档晨昏 + 月出月落/月中天月下中天
-        data.putAll(SolarUtil.astroTimes(lat, lng, today, tz));
+        var times = SolarUtil.astroTimes(lat, lng, today, tz);
+        data.putAll(times);
+        // 同时提供次日时段，让跨午夜的页面在刷新日表前也能继续倒计时。
+        var events = new ArrayList<TwilightEvent>();
+        appendEvents(events, times, today, tz);
+        LocalDate tomorrow = today.plusDays(1);
+        appendEvents(events, SolarUtil.solarTimes(lat, lng, tomorrow, tz), tomorrow, tz);
+        events.sort(java.util.Comparator.comparingLong(TwilightEvent::epochMillis));
+        data.put("twilightEvents", events);
 
         // 月相:当前时刻的相位/8 档代码/照明比例(含向后兼容的 moonPhase 0~1 数值)
         data.putAll(SolarUtil.moonPhaseInfo(now));
@@ -106,6 +114,18 @@ public class SunService {
         } catch (Exception ignored) {}
 
         return data;
+    }
+
+    public record TwilightEvent(String key, String time, long epochMillis) {}
+
+    private static void appendEvents(List<TwilightEvent> events, Map<String, String> times, LocalDate date, ZoneId zone) {
+        for (String key : List.of("astronomicalDawn", "nauticalDawn", "civilDawn", "sunrise", "solarNoon",
+                "sunset", "civilDusk", "nauticalDusk", "astronomicalDusk")) {
+            String time = times.get(key);
+            if (time == null || time.isBlank()) continue;
+            long epoch = date.atTime(LocalTime.parse(time)).atZone(zone).toInstant().toEpochMilli();
+            events.add(new TwilightEvent(key, time, epoch));
+        }
     }
 
     /** IP → [lat, lng, timezone];家庭位置优先,IP 定位走共享的 IpGeoService(失败回落济南) */
