@@ -90,33 +90,33 @@ struct MobileHomeFeedView: View {
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
 
-                    if let doing = doingEntries.first {
-                        ScrollView(.horizontal) {
-                            HStack(spacing: 8) {
-                                MobileLastDoingCard(entry: doing, now: doingNow) {
-                                    goDoing(doing)
-                                }
-                                .containerRelativeFrame(.horizontal)
-                                Button(role: .destructive) {
-                                    guard let uid = env.session.user?.id else { return }
-                                    MobileLastDoingStore.dismiss(doing, uid: uid)
-                                    readDoing()
-                                } label: {
-                                    Label(MobileLocale.t("清理", "Clear", locale: .current), systemImage: "trash")
-                                        .frame(minWidth: 64, minHeight: 44)
-                                }
-                                .buttonStyle(.bordered)
-                            }
-                            .scrollTargetLayout()
-                        }
-                        .scrollIndicators(.hidden)
-                        .scrollTargetBehavior(.viewAligned)
-                        .id(doing.at)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 2)
-                    }
-
                     Section {
+                        if let doing = doingEntries.first {
+                            ScrollView(.horizontal) {
+                                HStack(spacing: 8) {
+                                    MobileLastDoingCard(entry: doing, now: doingNow) {
+                                        goDoing(doing)
+                                    }
+                                    .containerRelativeFrame(.horizontal)
+                                    Button(role: .destructive) {
+                                        guard let uid = env.session.user?.id else { return }
+                                        MobileLastDoingStore.dismiss(doing, uid: uid)
+                                        readDoing()
+                                    } label: {
+                                        Label(MobileLocale.t("清理", "Clear", locale: .current), systemImage: "trash")
+                                            .frame(minWidth: 64, minHeight: 44)
+                                    }
+                                    .buttonStyle(.bordered)
+                                }
+                                .scrollTargetLayout()
+                            }
+                            .scrollIndicators(.hidden)
+                            .scrollTargetBehavior(.viewAligned)
+                            .id(doing.at)
+                            .padding(.horizontal, 12)
+                            .padding(.bottom, 2)
+                        }
+
                         feedBody(palette)
                     } header: {
                         filterBar(palette)
