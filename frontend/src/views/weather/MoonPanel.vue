@@ -108,7 +108,8 @@ const fmtMD = (date) => {
 }
 .moon-days {
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr);
+  white-space: nowrap;
   gap: 10px;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
@@ -159,6 +160,7 @@ const fmtMD = (date) => {
     padding: 12px;
   }
   .moon-days {
+    gap: 4px;
     width: 100%;
     padding-top: 10px;
     border-top: 1px solid #ffffff25;

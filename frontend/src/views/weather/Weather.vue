@@ -479,10 +479,10 @@
           <div class="wt-indices">
             <button v-for="(ix, i) in detail.indices" :key="i" class="wt-index" type="button" @click="openIndex(ix)">
               <span class="wi-head">
+                <span aria-hidden="true">{{ indexIcons[ix.name] || '📋' }}</span>
                 <span class="wi-name">{{ ix.name }}</span
                 ><span class="wi-cat" :class="indexCatTone(ix.category)">{{ ix.category }}</span>
               </span>
-              <span class="wi-text">{{ ix.text }}</span>
             </button>
           </div>
         </div>
@@ -594,6 +594,24 @@ const openWarning = (w) => {
 }
 
 // ── 生活指数(紧凑网格 + 全文弹窗) ──
+const indexIcons = {
+  运动指数: '🏃',
+  洗车指数: '🚗',
+  穿衣指数: '👕',
+  钓鱼指数: '🎣',
+  紫外线指数: '☀️',
+  旅游指数: '🧳',
+  过敏指数: '🌿',
+  舒适度指数: '🌡️',
+  感冒指数: '🤧',
+  空气污染扩散条件指数: '🍃',
+  空调开启指数: '❄️',
+  太阳镜指数: '🕶️',
+  化妆指数: '💄',
+  晾晒指数: '👚',
+  交通指数: '🚦',
+  防晒指数: '⛱️',
+}
 const indexDialog = ref(false)
 const activeIndex = ref(null)
 const openIndex = (ix) => {
@@ -610,7 +628,7 @@ const setHourlyView = (v) => {
   hourlyView.value = v
   localStorage.setItem('ihomy:hourly-view', v)
 }
-// 72h 为逐 2 小时(后端每小时采样一点);数据缺失(凭证不支持 hours 参数)时回落 24h,避免空图
+// 72h 为逐 2 小时(后端每两小时采样一点);数据缺失(凭证不支持 hours 参数)时回落 24h,避免空图
 const hourlyRange = ref(localStorage.getItem('ihomy:hourly-range') === '72h' ? '72h' : '24h')
 const setHourlyRange = (r) => {
   hourlyRange.value = r
@@ -742,10 +760,10 @@ const extremeLabels = computed(() => {
   return out
 })
 
-// 底部时间标签(每 3 小时)
+// 底部时间标签(72H 逐点显示)
 const timeLabels = computed(() => {
   if (!chartData.value) return []
-  return chartData.value.pts.filter((_, i) => i % 3 === 0).map((p) => ({ x: p.x, label: fmtHour(p.h.fxTime) }))
+  return chartData.value.pts.filter((_, i) => effRange.value === '72h' || i % 3 === 0).map((p) => ({ x: p.x, label: fmtHour(p.h.fxTime) }))
 })
 
 // 悬浮 tooltip 定位(百分比相对 .wt-chart-inner,内层宽度即 chartW,横向滚动时仍跟随)
@@ -1164,6 +1182,7 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 .wt-vt-text {
+  white-space: nowrap;
   width: auto;
   padding: 0 10px;
   font-size: 12px;
@@ -1666,7 +1685,7 @@ onBeforeUnmount(() => {
 /* ── 生活指数(紧凑网格) ── */
 .wt-indices {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
   gap: 10px;
 }
 .wt-index {
@@ -1690,8 +1709,7 @@ onBeforeUnmount(() => {
 }
 .wi-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
 }
 .wi-name {
@@ -1699,6 +1717,7 @@ onBeforeUnmount(() => {
   font-weight: 600;
 }
 .wi-cat {
+  margin-left: auto;
   font-size: 12px;
   color: var(--color-brand);
   font-weight: 600;
@@ -1721,22 +1740,11 @@ onBeforeUnmount(() => {
   font-size: 12px;
   line-height: 1.6;
   color: var(--color-text-secondary);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 .wt-index-dialog {
   display: flex;
   flex-direction: column;
   gap: 10px;
-}
-.wt-index-dialog .wi-text {
-  -webkit-line-clamp: unset;
-  line-clamp: unset;
-  display: block;
-  overflow: visible;
 }
 /* 深色模式横条轨道(别写 :global(html.dark)——本版 scoped 编译会丢掉后代选择器) */
 html.dark .wt-tbar-track {

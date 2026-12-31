@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -433,10 +434,10 @@ internal fun HourlyTempChart(
                         )
                     }
 
-                    // 底部时间标签(每 3 小时)
+                    // 底部时间标签(72H 逐点显示)
                     val labelY = chartHeightPx - 10.dp.toPx()
                     for (i in pts.indices) {
-                        if (i % 3 == 0) {
+                        if (effRange == 72 || i % 3 == 0) {
                             drawCanvasText(
                                 text = fmtHour(items[i].fxTime),
                                 x = pts[i].x,
@@ -1318,12 +1319,6 @@ internal fun WeatherTerminatorMap(
             }
 
             if (marks.isNotEmpty()) {
-                Text(
-                    text = "当地今日" + if (city.isNotBlank()) " · $city" else "",
-                    color = palette.text3,
-                    fontSize = 11.sp,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Text(text = "下一阶段", color = palette.text2, fontSize = 11.sp)
                     Spacer(Modifier.width(10.dp))
@@ -1339,7 +1334,7 @@ internal fun WeatherTerminatorMap(
                             Text(text = nextInText, color = palette.text2, fontSize = 11.sp)
                         }
                     } else {
-                        Text(text = "—", color = palette.text, fontSize = 15.sp)
+                        Text(text = "今日时段已结束", color = palette.text2, fontSize = 12.sp)
                     }
                 }
                 // 9 个晨昏时刻(3 列)
@@ -1440,16 +1435,15 @@ private fun SunAltitudeCurve(
     palette: Palette,
     modifier: Modifier = Modifier,
 ) {
-    Canvas(modifier = modifier) {
+    Canvas(modifier = modifier.clipToBounds()) {
         if (size.width <= 0f) return@Canvas
         val unit = size.width / 720f
         val curveW = 720f
         val curveH = 90f
         val lo = -30f
-        val hi = 90f
+        val hi = maxOf(6f, list.maxOf { it.altitude }.toFloat())
         fun yOf(a: Double): Float {
-            val clamped = a.toFloat().coerceIn(lo, hi)
-            return curveH - 16f - ((clamped - lo) / (hi - lo)) * (curveH - 32f)
+            return curveH - ((a.toFloat() - lo) / (hi - lo)) * (curveH - 16f)
         }
         fun xOf(t: Double): Float = 16f + (t.toFloat() / (list.size - 1).toFloat()) * (curveW - 32f)
         val t = minOf(
@@ -1510,6 +1504,7 @@ private fun SunAltitudeCurve(
                 style = Stroke(width = 1.8f, join = StrokeJoin.Round),
             )
             // 此刻太阳
+            if (alt < lo) return@withTransform
             val nowX = xOf(t)
             val nowY = yOf(alt)
             drawCircle(sunColor.copy(alpha = 0.14f), 15f, Offset(nowX, nowY))

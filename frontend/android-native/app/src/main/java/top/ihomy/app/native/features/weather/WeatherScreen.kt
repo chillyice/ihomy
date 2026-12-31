@@ -875,12 +875,12 @@ private fun HourlyCard(
             ) {
                 SegToggle {
                     SegTextButton(
-                        text = "24 小时",
+                        text = "24H",
                         active = effRange == "24h",
                         onClick = { onRangeChange("24h") },
                     )
                     SegTextButton(
-                        text = "72 小时",
+                        text = "72H",
                         active = effRange == "72h",
                         enabled = has72Hours,
                         onClick = { onRangeChange("72h") },
@@ -1829,47 +1829,55 @@ private fun IndicesCard(indices: List<WeatherIndex>, onClick: (WeatherIndex) -> 
     }
 }
 
+private fun indexIcon(name: String?): String = when (name) {
+    "运动指数" -> "🏃"
+    "洗车指数" -> "🚗"
+    "穿衣指数" -> "👕"
+    "钓鱼指数" -> "🎣"
+    "紫外线指数" -> "☀️"
+    "旅游指数" -> "🧳"
+    "过敏指数" -> "🌿"
+    "舒适度指数" -> "🌡️"
+    "感冒指数" -> "🤧"
+    "空气污染扩散条件指数" -> "🍃"
+    "空调开启指数" -> "❄️"
+    "太阳镜指数" -> "🕶️"
+    "化妆指数" -> "💄"
+    "晾晒指数" -> "👚"
+    "交通指数" -> "🚦"
+    "防晒指数" -> "⛱️"
+    else -> "📋"
+}
+
 @Composable
 private fun IndexCell(index: WeatherIndex, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(10.dp)
-    Column(
+    Row(
         modifier = modifier
             .clip(shape)
             .background(palette.card2, shape)
             .epClickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = index.name.orEmpty(),
-                color = palette.text,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
-            if (!index.category.isNullOrBlank()) {
-                Text(
-                    text = index.category,
-                    color = indexCatColor(index.category, palette),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
+        Text(text = indexIcon(index.name), fontSize = 16.sp)
         Text(
-            text = index.text.orEmpty(),
-            color = palette.text2,
-            fontSize = 12.sp,
-            lineHeight = 19.sp,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
+            text = index.name.orEmpty(),
+            color = palette.text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
         )
+        if (!index.category.isNullOrBlank()) {
+            Text(
+                text = index.category,
+                color = indexCatColor(index.category, palette),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
     }
 }
 

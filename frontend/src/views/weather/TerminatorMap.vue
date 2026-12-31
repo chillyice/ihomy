@@ -45,16 +45,13 @@
 
         <!-- 当地今日:9 个时刻 / 下一阶段 / 高度曲线 / 月亮 —— 与晨昏地图同源的一份 sun-info -->
         <template v-if="twilightMarks.length">
-          <div class="wtm-sub">
-            {{ $t('weatherPage.map.todayAt') }}<span v-if="cityName"> · {{ cityName }}</span>
-          </div>
           <div class="wtm-next">
             <span class="wtm-l">{{ $t('weatherPage.map.nextStage') }}</span>
             <span class="wtm-v">
               <template v-if="nextEvent">
                 {{ $t('weatherPage.' + nextEvent.key) }} {{ nextEvent.time }}<em>{{ nextInText }}</em>
               </template>
-              <template v-else>—</template>
+              <template v-else>{{ $t('weatherPage.map.eventsEnded') }}</template>
             </span>
           </div>
           <div class="wtm-times">
@@ -84,6 +81,7 @@
             <path :d="curve.line" fill="none" :stroke="curve.stroke" stroke-width="1.8" stroke-linejoin="round" />
             <!-- 此刻太阳:落在高度曲线上,代替原来的竖直虚线;地平线以下转暗 -->
             <g
+              v-if="curve.nowY <= CURVE_H"
               class="wtm-curve-sun"
               :class="{ 'is-below': curve.sunBelow }"
               :transform="`translate(${curve.nowX.toFixed(1)} ${curve.nowY.toFixed(1)})`"
@@ -215,7 +213,6 @@ const markerStyle = computed(() => {
 })
 
 // ── 当地今日(与晨昏地图同源的一份 sun-info) ──
-const cityName = computed(() => props.city || '')
 const twilightMarks = computed(() => TWILIGHT_KEYS.map((key) => ({ key, time: props.astro?.[key] || '' })).filter((m) => m.time))
 // 当前时刻(本地分钟):地图、今日高度曲线与「下一阶段」共用,每分钟与回到前台时刷新
 // (computed 内不直接读 Date.now / new Date,否则长开后不会重算)
@@ -232,14 +229,14 @@ const nextInText = computed(() => {
 // ── 今日太阳高度曲线(地图之外的第二条晨昏读数) ──
 const CURVE_W = 720,
   CURVE_H = 90,
-  CURVE_LO = -30,
-  CURVE_HI = 90
+  CURVE_LO = -30
 // 当前时刻与地图一起每分钟刷新(computed 内不直接读 Date.now)
 const curve = computed(() => {
   const list = props.astro?.timeline ?? props.astro?.slots ?? []
   if (list.length < 2) return null
-  // 上下各留 16 的余量:太阳图标(射线到 15)在正午最高点与半夜最低点都不会被 viewBox 裁掉
-  const yOf = (a) => CURVE_H - 16 - ((Math.max(CURVE_LO, Math.min(CURVE_HI, a)) - CURVE_LO) / (CURVE_HI - CURVE_LO)) * (CURVE_H - 32)
+  // 按当天峰值缩放，低于底边的轨迹交给 SVG 裁切。
+  const peak = Math.max(6, ...list.map((slot) => slot.altitude))
+  const yOf = (a) => CURVE_H - ((a - CURVE_LO) / (peak - CURVE_LO)) * (CURVE_H - 16)
   const xOf = (slot) => 16 + (slot / (list.length - 1)) * (CURVE_W - 32)
   const pts = list.map((s, i) => ({ x: xOf(i), y: yOf(s.altitude) }))
   const line = pts.map((p, i) => `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join('')
@@ -624,6 +621,7 @@ watch(
   color: var(--color-text-secondary);
 }
 .wtm-curve-svg {
+  overflow: hidden;
   width: 100%;
   height: auto;
   display: block;
